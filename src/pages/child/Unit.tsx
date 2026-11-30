@@ -370,7 +370,7 @@ function ExplainStep(props: {
 
   return (
     <div className="page" aria-live="polite" aria-busy={streaming}>
-      <h2>Erklärung</h2>
+      <h2>Erklärung <span className="hint-label small">(von der KI)</span></h2>
       {messages.map((m, i) =>
         m.role === "user" ? (
           <p key={i} className="question-bubble">Deine Frage: {m.content}</p>

@@ -34,6 +34,10 @@ export default function Login() {
         {error && <p className="error" role="alert">{error}</p>}
         <p><button type="submit" className="block" disabled={busy}>{busy ? "Einen Moment …" : "Anmelden"}</button></p>
         <p className="muted small">Passwort vergessen? Deine Eltern können es im Elternbereich neu setzen.</p>
+        <p className="muted small">
+          Private Familien-App. Erklärungen, Aufgaben und Korrekturen kommen von einer KI (Claude von Anthropic), nicht von einem Menschen.
+          Die KI kann sich irren. Deine Eltern sehen alles, was du hier eingibst und hochlädst. Konten legen nur die Eltern an.
+        </p>
       </form>
     </main>
   );

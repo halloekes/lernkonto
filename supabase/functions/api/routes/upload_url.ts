@@ -56,10 +56,16 @@ export default async function handler(req: Request, body: Record<string, unknown
     const { data: blob, error } = await db().storage.from("photos").download(path);
     if (error || !blob) throw new HttpError(404, "Das Foto ist nicht angekommen. Versuch es noch einmal.", error?.message);
     const bytes = new Uint8Array(await blob.arrayBuffer());
-    if (bytes.length > MAX_BYTES) throw new HttpError(413, "Das Foto ist zu groß.");
     const info = inspectJpeg(bytes);
-    if (!info) throw new HttpError(415, "Das Foto konnte nicht gelesen werden.");
-    if (info.hasExif) throw new HttpError(422, "Das Foto enthält noch Standortdaten. Bitte lade die App neu und versuch es noch einmal.");
+    // Ungültige Uploads (zu groß, kein JPEG, mit EXIF/GPS) werden nicht gespeichert, sondern sofort entfernt.
+    // Das ist kein Löschen von Nutzerdaten: die Datei wurde nie angenommen.
+    const reject = async (status: number, msg: string) => {
+      await db().storage.from("photos").remove([path]);
+      throw new HttpError(status, msg);
+    };
+    if (bytes.length > MAX_BYTES) await reject(413, "Das Foto ist zu groß.");
+    if (!info) return await reject(415, "Das Foto konnte nicht gelesen werden.");
+    if (info.hasExif) await reject(422, "Das Foto enthält noch Standortdaten. Bitte lade die App neu und versuch es noch einmal.");
     const sha256 = await sha256Hex(bytes);
 
     const row = {
