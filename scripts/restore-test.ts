@@ -35,7 +35,8 @@ try {
       const rows = dump[t] ?? [];
       if (!rows.length) continue;
       await tx.unsafe(
-        `insert into public.${t} select * from jsonb_populate_recordset(null::public.${t}, $1::jsonb) on conflict do nothing`,
+        // $1 als Text übergeben, sonst kodiert der Treiber das JSON doppelt
+        `insert into public.${t} select * from jsonb_populate_recordset(null::public.${t}, $1::text::jsonb) on conflict do nothing`,
         [JSON.stringify(rows)],
       );
     }
