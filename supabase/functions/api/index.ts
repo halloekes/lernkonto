@@ -1,0 +1,37 @@
+// Eine Edge Function mit Routen: /functions/v1/api/<route>
+// Routen: session, upload_url, explain, generate_tasks, grade, complete, today, family_admin, backup_export.
+// verify_jwt ist aus, weil Ersteinrichtung und Backup ohne Nutzer-JWT laufen;
+// jede Route prüft ihre Berechtigung selbst (getCaller / Einmal-Code / Backup-Token).
+import { serve, HttpError } from "../_shared/http.ts";
+import session from "./routes/session.ts";
+import uploadUrl from "./routes/upload_url.ts";
+import explain from "./routes/explain.ts";
+import generateTasks from "./routes/generate_tasks.ts";
+import grade from "./routes/grade.ts";
+import complete from "./routes/complete.ts";
+import today from "./routes/today.ts";
+import familyAdmin from "./routes/family_admin.ts";
+import backupExport from "./routes/backup_export.ts";
+
+type Handler = (req: Request, body: Record<string, unknown>) => Promise<Response>;
+
+const routes: Record<string, Handler> = {
+  session,
+  upload_url: uploadUrl,
+  explain,
+  generate_tasks: generateTasks,
+  grade,
+  complete,
+  today,
+  family_admin: familyAdmin,
+  backup_export: backupExport,
+};
+
+serve((req, body) => {
+  const path = new URL(req.url).pathname.split("/").filter(Boolean);
+  const name = path[path.length - 1] ?? "";
+  const handler = routes[name];
+  if (!handler) throw new HttpError(404, "Unbekannte Funktion.");
+  if (req.method !== "POST") throw new HttpError(405, "Nur POST.");
+  return handler(req, body);
+});
