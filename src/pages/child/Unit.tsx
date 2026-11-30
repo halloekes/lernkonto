@@ -1,0 +1,583 @@
+// Lerneinheit (SPEC 5.2): Stoff → Erklärung → Aufgaben → Zusammenfassung → Gutschrift.
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { api, streamExplain } from "../../lib/api";
+import { dayWord, euro } from "../../lib/format";
+import { prepareImage, uploadPhoto, type PreparedImage } from "../../lib/image";
+import { supabase, type Profile } from "../../lib/supabase";
+
+type Step = "stoff" | "erklaerung" | "aufgaben" | "zusammenfassung" | "fertig" | "sorge" | "beendet";
+
+interface SessionRow {
+  id: string;
+  subject: string;
+  status: "started" | "tasks_done" | "completed" | "abandoned";
+  follow_ups: number;
+  flagged: boolean;
+  mode: string;
+}
+
+interface Msg {
+  role: "user" | "assistant";
+  content: string;
+}
+
+interface Task {
+  idx: number;
+  question: string;
+  hint: string;
+  answer_1: string | null;
+  correct_1: boolean | null;
+  comment_1: string | null;
+  answer_2: string | null;
+  correct_2: boolean | null;
+  comment_2: string | null;
+  solution?: string;
+}
+
+interface CompleteResult {
+  ok: boolean;
+  kommentar: string;
+  credited_cents?: number;
+  bonus_cents?: number;
+  already_booked_today?: boolean;
+  balance_cents?: number;
+  streak?: number;
+}
+
+const MAX_FOLLOW_UPS = 5;
+const SORGE_TEXT =
+  "Lass uns heute mal nicht weiterüben. Wenn dich etwas beschäftigt, sprich mit deinen Eltern oder einer Vertrauensperson. Du kannst auch die Nummer gegen Kummer anrufen: 116 111 – kostenlos und anonym.";
+
+const STEP_LABELS: [Step, string][] = [
+  ["stoff", "Stoff"],
+  ["erklaerung", "Erklärung"],
+  ["aufgaben", "Aufgaben"],
+  ["zusammenfassung", "Zusammenfassung"],
+];
+
+export default function Unit({ profile }: { profile: Profile }) {
+  const { id } = useParams();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+
+  const [step, setStep] = useState<Step>(id ? ("loading" as Step) : "stoff");
+  const [session, setSession] = useState<SessionRow | null>(null);
+  const [messages, setMessages] = useState<Msg[]>([]);
+  const [streaming, setStreaming] = useState(false);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [photoSubjects, setPhotoSubjects] = useState<string[]>([]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState("");
+  const [result, setResult] = useState<CompleteResult | null>(null);
+  const startedExplain = useRef(false);
+
+  // Einstellungen: in welchen Fächern ist ein Foto vom Rechenweg Pflicht?
+  useEffect(() => {
+    supabase.from("family_settings").select("photo_required_subjects").maybeSingle()
+      .then(({ data }) => setPhotoSubjects((data?.photo_required_subjects as string[]) ?? []));
+  }, []);
+
+  const runExplain = useCallback(async (sessionId: string, question?: string) => {
+    setError("");
+    setStreaming(true);
+    if (question) setMessages((m) => [...m, { role: "user", content: question }, { role: "assistant", content: "" }]);
+    else setMessages([{ role: "assistant", content: "" }]);
+    try {
+      const final = await streamExplain({ session_id: sessionId, question }, (t) => {
+        setMessages((m) => {
+          const copy = [...m];
+          const last = copy[copy.length - 1];
+          copy[copy.length - 1] = { ...last, content: last.content + t };
+          return copy;
+        });
+      });
+      if (question) setSession((s) => (s ? { ...s, follow_ups: s.follow_ups + 1 } : s));
+      if (final.flagged) setStep("sorge");
+    } catch (e) {
+      setError((e as Error).message);
+      // leere Antwortblase wieder entfernen
+      setMessages((m) => (m.length && !m[m.length - 1].content ? m.slice(0, question ? -2 : -1) : m));
+    } finally {
+      setStreaming(false);
+    }
+  }, []);
+
+  // Bestehende Einheit laden und an der richtigen Stelle weitermachen
+  useEffect(() => {
+    if (!id) return;
+    (async () => {
+      const { data: s } = await supabase.from("sessions").select("id, subject, status, follow_ups, flagged, mode").eq("id", id).maybeSingle();
+      if (!s) {
+        setError("Diese Einheit gibt es nicht.");
+        setStep("beendet");
+        return;
+      }
+      setSession(s as SessionRow);
+      if (s.status === "abandoned") return setStep("beendet");
+      const [{ data: msgs }, { data: t }] = await Promise.all([
+        supabase.from("session_messages").select("role, content").eq("session_id", id).order("created_at"),
+        supabase.from("session_tasks_public").select("*").eq("session_id", id).order("idx"),
+      ]);
+      const m = (msgs ?? []) as Msg[];
+      // Der erste Nutzer-Eintrag ist die technische Einleitung – nur Nachfragen anzeigen
+      setMessages(m.filter((x, i) => !(i === 0 && x.role === "user")).map((x) => ({ ...x, content: x.content.replace(/^Nachfrage: <kind>|<\/kind>$/g, "") })));
+      setTasks((t ?? []) as Task[]);
+      if (s.status === "completed") return setStep("fertig");
+      if (s.status === "tasks_done") return setStep("zusammenfassung");
+      if ((t ?? []).length) return setStep("aufgaben");
+      if (m.length) return setStep(s.flagged ? "sorge" : "erklaerung");
+      setStep("erklaerung");
+      if (!startedExplain.current) {
+        startedExplain.current = true;
+        runExplain(id);
+      }
+    })();
+  }, [id, runExplain]);
+
+  async function abandon() {
+    if (!session) return navigate("/");
+    if (!window.confirm("Einheit wirklich abbrechen? Deine Fotos und Texte bleiben gespeichert.")) return;
+    await api("session", { action: "abandon", session_id: session.id }).catch(() => undefined);
+    navigate("/");
+  }
+
+  const needsPhoto = session ? photoSubjects.some((x) => x.toLowerCase() === session.subject.toLowerCase()) : false;
+  const stepIndex = STEP_LABELS.findIndex(([s]) => s === step);
+
+  return (
+    <main className="wrap">
+      <div className="topbar">
+        <h1>{session?.subject ?? params.get("fach") ?? "Lerneinheit"}</h1>
+        {step !== "fertig" && step !== "beendet" ? (
+          <button className="link" onClick={abandon}>Abbrechen</button>
+        ) : (
+          <button className="link" onClick={() => navigate("/")}>Zur Startseite</button>
+        )}
+      </div>
+
+      {stepIndex >= 0 && (
+        <ol className="steps" aria-label="Fortschritt">
+          {STEP_LABELS.map(([s, label], i) => (
+            <li key={s} aria-current={s === step ? "step" : undefined} className={i < stepIndex ? "done" : ""}>{label}</li>
+          ))}
+        </ol>
+      )}
+
+      {error && <p className="error" role="alert">{error}</p>}
+      {busy && <p className="muted" aria-live="polite">{busy}</p>}
+
+      {step === "stoff" && (
+        <StoffStep
+          initialSubject={params.get("fach") ?? ""}
+          onStarted={(sid) => navigate(`/einheit/${sid}`, { replace: true })}
+          setError={setError}
+        />
+      )}
+
+      {step === "erklaerung" && session && (
+        <ExplainStep
+          messages={messages}
+          streaming={streaming}
+          followUpsLeft={MAX_FOLLOW_UPS - session.follow_ups}
+          onAsk={(q) => runExplain(session.id, q)}
+          onRetry={() => runExplain(session.id)}
+          onNext={() => setStep("aufgaben")}
+        />
+      )}
+
+      {step === "aufgaben" && session && (
+        <TasksStep
+          sessionId={session.id}
+          tasks={tasks}
+          setTasks={setTasks}
+          needsPhoto={needsPhoto}
+          setError={setError}
+          setBusy={setBusy}
+          onFlagged={() => setStep("sorge")}
+          onDone={() => setStep("zusammenfassung")}
+        />
+      )}
+
+      {step === "zusammenfassung" && session && (
+        <SummaryStep
+          sessionId={session.id}
+          setError={setError}
+          onDone={(r) => {
+            setResult(r);
+            setStep("fertig");
+          }}
+        />
+      )}
+
+      {step === "fertig" && (
+        <div className="page">
+          <h2>Geschafft!</h2>
+          {result ? (
+            <>
+              {result.kommentar && <p className="hand">{result.kommentar}</p>}
+              {result.already_booked_today ? (
+                <p>Für heute hattest du dein Geld schon verdient – trotzdem stark, dass du noch geübt hast.</p>
+              ) : (
+                <p>
+                  Gutgeschrieben: <span className="marker">{euro(result.credited_cents ?? 0)}</span>
+                  {(result.bonus_cents ?? 0) > 0 && <> plus Serienbonus <span className="marker">{euro(result.bonus_cents ?? 0)}</span></>}
+                </p>
+              )}
+              <p className="stats">
+                <span>Kontostand: <strong>{euro(result.balance_cents ?? 0)}</strong></span>
+                <span>Serie: <strong>{result.streak ?? 0} {dayWord(result.streak ?? 0)}</strong></span>
+              </p>
+            </>
+          ) : (
+            <p>Diese Einheit ist abgeschlossen.</p>
+          )}
+          <button className="block" onClick={() => navigate("/")}>Zur Startseite</button>
+        </div>
+      )}
+
+      {step === "sorge" && (
+        <div className="notice" role="status">
+          <p>{SORGE_TEXT}</p>
+          <button className="secondary" onClick={() => navigate("/")}>Zur Startseite</button>
+        </div>
+      )}
+
+      {step === "beendet" && (
+        <div className="page">
+          <p>Diese Einheit ist beendet. Starte einfach eine neue.</p>
+          <button onClick={() => navigate("/")}>Zur Startseite</button>
+        </div>
+      )}
+
+      {(step as string) === "loading" && <p className="muted">Lädt …</p>}
+      <span className="sr-only">{profile.display_name}</span>
+    </main>
+  );
+}
+
+// ---------------------------------------------------------------- Schritt 1: Stoff
+
+function StoffStep({ initialSubject, onStarted, setError }: { initialSubject: string; onStarted: (id: string) => void; setError: (s: string) => void }) {
+  const [subject, setSubject] = useState(initialSubject);
+  const [struggle, setStruggle] = useState("");
+  const [notes, setNotes] = useState("");
+  const [exam, setExam] = useState(false);
+  const [topics, setTopics] = useState("");
+  const [photos, setPhotos] = useState<PreparedImage[]>([]);
+  const [busy, setBusy] = useState("");
+
+  async function addPhotos(files: FileList | null) {
+    if (!files) return;
+    setError("");
+    const room = 5 - photos.length;
+    const list = Array.from(files).slice(0, room);
+    setBusy("Fotos werden vorbereitet …");
+    try {
+      const prepared: PreparedImage[] = [];
+      for (const f of list) prepared.push(await prepareImage(f));
+      setPhotos((p) => [...p, ...prepared]);
+    } catch {
+      setError("Ein Foto konnte nicht gelesen werden. Probier ein anderes.");
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    if (!photos.length) return setError("Mach mindestens ein Foto vom Stoff (Heft, Buch oder Tafel).");
+    try {
+      setBusy("Einheit wird angelegt …");
+      const { session } = await api<{ session: { id: string } }>("session", {
+        action: "start",
+        subject,
+        struggle,
+        notes,
+        mode: exam ? "exam_prep" : "daily",
+        topics: exam ? topics : "",
+      });
+      for (let i = 0; i < photos.length; i++) {
+        setBusy(`Foto ${i + 1} von ${photos.length} wird hochgeladen …`);
+        await uploadPhoto(session.id, photos[i], "material");
+      }
+      setBusy("");
+      onStarted(session.id);
+    } catch (err) {
+      setBusy("");
+      setError((err as Error).message);
+    }
+  }
+
+  return (
+    <form className="page" onSubmit={submit}>
+      <h2>Worum geht’s heute?</h2>
+      <label htmlFor="subject">Fach</label>
+      <input id="subject" type="text" value={subject} onChange={(e) => setSubject(e.target.value)} required maxLength={60} />
+
+      <label htmlFor="struggle">Wo hängst du? <span className="hint-label">(Pflicht)</span></label>
+      <textarea id="struggle" value={struggle} onChange={(e) => setStruggle(e.target.value)} required minLength={3} maxLength={1000}
+        placeholder="Zum Beispiel: Ich verstehe nicht, wie man Brüche mit verschiedenen Nennern addiert." />
+
+      <label htmlFor="notes">Worum ging es im Unterricht? <span className="hint-label">(optional)</span></label>
+      <textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} />
+
+      <label className="row" style={{ fontWeight: 400 }}>
+        <input type="checkbox" checked={exam} onChange={(e) => setExam(e.target.checked)} /> Ich übe für eine Klassenarbeit
+      </label>
+      {exam && (
+        <>
+          <label htmlFor="topics">Welche Themen kommen dran?</label>
+          <textarea id="topics" value={topics} onChange={(e) => setTopics(e.target.value)} maxLength={1000} />
+        </>
+      )}
+
+      <label htmlFor="photos">Fotos vom Stoff <span className="hint-label">(1 bis 5)</span></label>
+      <input id="photos" type="file" accept="image/*" multiple disabled={photos.length >= 5 || !!busy}
+        onChange={(e) => { addPhotos(e.target.files); e.target.value = ""; }} />
+      <div className="thumbs">
+        {photos.map((p, i) => (
+          <div className="thumb" key={p.previewUrl}>
+            <img src={p.previewUrl} alt={`Foto ${i + 1}`} />
+            <button type="button" className="remove" aria-label={`Foto ${i + 1} entfernen`}
+              onClick={() => setPhotos((ps) => ps.filter((_, j) => j !== i))}>×</button>
+          </div>
+        ))}
+      </div>
+      <p className="muted small">Fotos werden verkleinert und ohne Standortdaten gespeichert. Nur du und deine Eltern können sie sehen.</p>
+
+      {busy && <p className="muted" aria-live="polite">{busy}</p>}
+      <p><button type="submit" className="block" disabled={!!busy}>Erklär’s mir</button></p>
+    </form>
+  );
+}
+
+// ---------------------------------------------------------------- Schritt 2: Erklärung
+
+function ExplainStep(props: {
+  messages: Msg[];
+  streaming: boolean;
+  followUpsLeft: number;
+  onAsk: (q: string) => void;
+  onRetry: () => void;
+  onNext: () => void;
+}) {
+  const [q, setQ] = useState("");
+  const { messages, streaming } = props;
+  const hasExplanation = messages.some((m) => m.role === "assistant" && m.content);
+
+  return (
+    <div className="page" aria-live="polite" aria-busy={streaming}>
+      <h2>Erklärung</h2>
+      {messages.map((m, i) =>
+        m.role === "user" ? (
+          <p key={i} className="question-bubble">Deine Frage: {m.content}</p>
+        ) : (
+          <div key={i} className={`explanation${streaming && i === messages.length - 1 ? " typing" : ""}`}>{m.content}</div>
+        )
+      )}
+      {!streaming && !hasExplanation && (
+        <p><button onClick={props.onRetry}>Erklärung laden</button></p>
+      )}
+      {!streaming && hasExplanation && (
+        <>
+          {props.followUpsLeft > 0 ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (q.trim()) {
+                  props.onAsk(q.trim());
+                  setQ("");
+                }
+              }}
+            >
+              <label htmlFor="followup">Noch eine Frage? <span className="hint-label">(noch {props.followUpsLeft})</span></label>
+              <div className="row">
+                <input id="followup" type="text" value={q} onChange={(e) => setQ(e.target.value)} maxLength={800} style={{ flex: 1 }} />
+                <button type="submit" className="secondary" disabled={!q.trim()}>Fragen</button>
+              </div>
+            </form>
+          ) : (
+            <p className="muted small">Alle Nachfragen verbraucht – jetzt helfen die Aufgaben am meisten.</p>
+          )}
+          <p><button className="block" onClick={props.onNext}>Ich probier die Aufgaben</button></p>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Schritt 3: Aufgaben
+
+function TasksStep(props: {
+  sessionId: string;
+  tasks: Task[];
+  setTasks: (t: Task[]) => void;
+  needsPhoto: boolean;
+  setError: (s: string) => void;
+  setBusy: (s: string) => void;
+  onFlagged: () => void;
+  onDone: () => void;
+}) {
+  const { tasks, sessionId } = props;
+  const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [hints, setHints] = useState<Set<number>>(new Set());
+  const [photos, setPhotos] = useState<PreparedImage[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [finished, setFinished] = useState(false);
+
+  const round: 1 | 2 = tasks.length && tasks.every((t) => t.correct_1 !== null) ? 2 : 1;
+  const due = round === 1 ? tasks : tasks.filter((t) => t.correct_1 === false && t.correct_2 === null);
+  const allDone = tasks.length > 0 && (tasks.every((t) => t.correct_1 === true) || (round === 2 && due.length === 0));
+
+  useEffect(() => {
+    if (tasks.length) return;
+    setLoading(true);
+    props.setBusy("Aufgaben werden erstellt …");
+    api<{ tasks: Task[]; flagged?: boolean }>("generate_tasks", { session_id: sessionId })
+      .then((r) => {
+        if (r.flagged) props.onFlagged();
+        else props.setTasks(r.tasks);
+      })
+      .catch((e) => props.setError(e.message))
+      .finally(() => {
+        setLoading(false);
+        props.setBusy("");
+      });
+  }, [sessionId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function addPhotos(files: FileList | null) {
+    if (!files) return;
+    const list = Array.from(files).slice(0, 4 - photos.length);
+    for (const f of list) {
+      try {
+        const p = await prepareImage(f);
+        setPhotos((ps) => [...ps, p]);
+      } catch {
+        props.setError("Ein Foto konnte nicht gelesen werden.");
+      }
+    }
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    props.setError("");
+    if (due.some((t) => !answers[t.idx]?.trim())) return props.setError("Bitte beantworte jede Aufgabe – auch ein Versuch zählt.");
+    if (props.needsPhoto && !photos.length) return props.setError("Lade ein Foto von deinem Rechenweg hoch.");
+    try {
+      for (let i = 0; i < photos.length; i++) {
+        props.setBusy(`Foto ${i + 1} von ${photos.length} wird hochgeladen …`);
+        await uploadPhoto(sessionId, photos[i], "solution", round);
+      }
+      props.setBusy("Wird korrigiert …");
+      const r = await api<{ results: Task[]; next: string; flagged?: boolean }>("grade", {
+        session_id: sessionId,
+        round,
+        answers: due.map((t) => ({ idx: t.idx, answer: answers[t.idx] })),
+        hints_used: hints.size,
+      });
+      props.setTasks(r.results.map((x) => ({ ...tasks.find((t) => t.idx === x.idx)!, ...x })));
+      setAnswers({});
+      setPhotos([]);
+      if (r.next === "summary") setFinished(true);
+      if (r.flagged) props.onFlagged();
+    } catch (err) {
+      props.setError((err as Error).message);
+    } finally {
+      props.setBusy("");
+    }
+  }
+
+  if (loading || !tasks.length) return <div className="page"><p className="muted">Aufgaben werden erstellt …</p></div>;
+
+  return (
+    <form className="page" onSubmit={submit}>
+      <h2>{round === 1 ? "Übungsaufgaben" : "Zweiter Versuch"}</h2>
+      {round === 2 && !allDone && <p className="muted small">Versuch die Aufgaben mit „f“ noch einmal. Danach siehst du die Lösung.</p>}
+      {tasks.map((t) => {
+        const isDue = due.some((d) => d.idx === t.idx) && !allDone && !finished;
+        const final = t.correct_2 ?? t.correct_1;
+        return (
+          <div className="task" key={t.idx}>
+            {final !== null && <span className="mark" aria-label={final ? "richtig" : "falsch"}>{final ? "✓" : "f"}</span>}
+            <div className="task-q">{t.idx}. {t.question}</div>
+            {t.answer_1 && <div className="small">Deine Antwort: {t.answer_1}</div>}
+            {t.comment_1 && <div className="hand">{t.comment_1}</div>}
+            {t.answer_2 && <div className="small">Zweiter Versuch: {t.answer_2}</div>}
+            {t.comment_2 && <div className="hand">{t.comment_2}</div>}
+            {t.solution && <div className="small"><strong>Lösung:</strong> {t.solution}</div>}
+            {isDue && (
+              <>
+                {round === 1 && (hints.has(t.idx) ? (
+                  <p className="muted small">Tipp: {t.hint}</p>
+                ) : (
+                  <button type="button" className="link" onClick={() => setHints(new Set(hints).add(t.idx))}>Tipp zeigen</button>
+                ))}
+                <label htmlFor={`a${t.idx}`} className="sr-only">Antwort zu Aufgabe {t.idx}</label>
+                <input id={`a${t.idx}`} type="text" value={answers[t.idx] ?? ""} placeholder="Deine Antwort"
+                  onChange={(e) => setAnswers({ ...answers, [t.idx]: e.target.value })} maxLength={500} autoComplete="off" />
+              </>
+            )}
+          </div>
+        );
+      })}
+
+      {!allDone && !finished ? (
+        <>
+          {props.needsPhoto && (
+            <>
+              <label htmlFor="solphotos">Foto von deinem Rechenweg <span className="hint-label">(Pflicht)</span></label>
+              <input id="solphotos" type="file" accept="image/*" multiple onChange={(e) => { addPhotos(e.target.files); e.target.value = ""; }} />
+              <div className="thumbs">
+                {photos.map((p, i) => (
+                  <div className="thumb" key={p.previewUrl}>
+                    <img src={p.previewUrl} alt={`Rechenweg ${i + 1}`} />
+                    <button type="button" className="remove" aria-label="Foto entfernen" onClick={() => setPhotos((ps) => ps.filter((_, j) => j !== i))}>×</button>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+          <p><button type="submit" className="block">Abgeben</button></p>
+        </>
+      ) : (
+        <p><button type="button" className="block" onClick={props.onDone}>Weiter zur Zusammenfassung</button></p>
+      )}
+    </form>
+  );
+}
+
+// ---------------------------------------------------------------- Schritt 4: Zusammenfassung
+
+function SummaryStep({ sessionId, setError, onDone }: { sessionId: string; setError: (s: string) => void; onDone: (r: CompleteResult) => void }) {
+  const [text, setText] = useState("");
+  const [feedback, setFeedback] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    setFeedback("");
+    setBusy(true);
+    try {
+      const r = await api<CompleteResult>("complete", { session_id: sessionId, summary: text });
+      if (r.ok) onDone(r);
+      else setFeedback(r.kommentar);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="page" onSubmit={submit}>
+      <h2>Zusammenfassung</h2>
+      <label htmlFor="summary">Was hast du heute verstanden? Ein bis zwei Sätze in deinen eigenen Worten.</label>
+      <textarea id="summary" value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} required />
+      {feedback && <p className="hand" role="status">{feedback}</p>}
+      <p><button type="submit" className="block" disabled={busy || text.trim().length < 5}>{busy ? "Wird geprüft …" : "Fertig"}</button></p>
+    </form>
+  );
+}

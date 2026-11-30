@@ -1,0 +1,144 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { api } from "../../lib/api";
+import { dayWord, euro } from "../../lib/format";
+import { supabase } from "../../lib/supabase";
+import type { Child } from "./Parent";
+
+interface ChildStatus {
+  id: string;
+  display_name: string;
+  balance_cents: number;
+  paid_out_cents: number;
+  streak: number;
+  done_today: boolean;
+}
+
+interface BackupRun {
+  finished_at: string | null;
+  ok: boolean;
+  photo_count: number | null;
+  restore_ok: boolean | null;
+  details: string | null;
+}
+
+function mondayIso(): string {
+  const now = new Date();
+  const berlin = new Date(now.toLocaleString("en-US", { timeZone: "Europe/Berlin" }));
+  const wd = (berlin.getDay() + 6) % 7;
+  berlin.setDate(berlin.getDate() - wd);
+  return `${berlin.getFullYear()}-${String(berlin.getMonth() + 1).padStart(2, "0")}-${String(berlin.getDate()).padStart(2, "0")}`;
+}
+
+export default function Overview({ children }: { children: Child[] }) {
+  const [status, setStatus] = useState<ChildStatus[]>([]);
+  const [weekCounts, setWeekCounts] = useState<Record<string, number>>({});
+  const [flagged, setFlagged] = useState<{ id: string; child_id: string; date: string; subject: string }[]>([]);
+  const [backup, setBackup] = useState<BackupRun | null | undefined>(undefined);
+  const [lastOkBackup, setLastOkBackup] = useState<BackupRun | null>(null);
+  const [error, setError] = useState("");
+  const [payout, setPayout] = useState<ChildStatus | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const r = await api<{ children: ChildStatus[] }>("today");
+      setStatus(r.children);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    const { data: week } = await supabase.from("sessions").select("child_id").eq("status", "completed").gte("date", mondayIso());
+    const counts: Record<string, number> = {};
+    for (const s of week ?? []) counts[s.child_id] = (counts[s.child_id] ?? 0) + 1;
+    setWeekCounts(counts);
+    const { data: fl } = await supabase.from("sessions").select("id, child_id, date, subject").eq("flagged", true).order("date", { ascending: false }).limit(5);
+    setFlagged(fl ?? []);
+    const { data: runs } = await supabase.from("backup_runs").select("finished_at, ok, photo_count, restore_ok, details").order("started_at", { ascending: false }).limit(1);
+    setBackup((runs?.[0] as BackupRun) ?? null);
+    const { data: okRuns } = await supabase.from("backup_runs").select("finished_at, ok, photo_count, restore_ok, details").eq("ok", true).order("started_at", { ascending: false }).limit(1);
+    setLastOkBackup((okRuns?.[0] as BackupRun) ?? null);
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load, children.length]);
+
+  async function confirmPayout() {
+    if (!payout) return;
+    const { data, error } = await supabase.rpc("pay_out", { p_child: payout.id });
+    setPayout(null);
+    if (error) setError("Auszahlung hat nicht geklappt.");
+    else if (data === 0) setError("Es gibt nichts auszuzahlen.");
+    load();
+  }
+
+  const name = (id: string) => children.find((c) => c.id === id)?.display_name ?? "";
+
+  return (
+    <>
+      {error && <p className="error" role="alert">{error}</p>}
+      {flagged.length > 0 && (
+        <div className="notice">
+          <strong>Bitte ansehen:</strong> Die KI hat in diesen Einheiten Anzeichen von Belastung bemerkt und nicht weitergeübt.
+          <ul>
+            {flagged.map((f) => (
+              <li key={f.id}><Link to={`/eltern/einheiten/${f.id}`}>{name(f.child_id)} · {f.subject} · {f.date}</Link></li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {children.length === 0 && (
+        <div className="page">
+          <h2>Noch keine Kinder angelegt</h2>
+          <p>Leg unter <Link to="/eltern/konten">Konten</Link> die Kinderkonten an.</p>
+        </div>
+      )}
+
+      {status.map((c) => (
+        <section className="card" key={c.id}>
+          <div className="row">
+            <h2 style={{ margin: 0, fontSize: "1.1rem" }}>{c.display_name}</h2>
+            <span className="spacer" />
+            <span className={c.done_today ? "success" : "muted"}>{c.done_today ? "heute geschafft ✓" : "heute noch offen"}</span>
+          </div>
+          <div className="balance"><span className="marker">{euro(c.balance_cents)}</span></div>
+          <div className="stats">
+            <span>Serie: <strong>{c.streak} {dayWord(c.streak)}</strong></span>
+            <span>Einheiten diese Woche: <strong>{weekCounts[c.id] ?? 0}</strong></span>
+            <span>Ausgezahlt gesamt: <strong>{euro(c.paid_out_cents)}</strong></span>
+          </div>
+          <p className="row">
+            <button className="secondary" disabled={c.balance_cents <= 0} onClick={() => setPayout(c)}>Auszahlen</button>
+            <Link className="button secondary" to={`/eltern/einheiten?kind=${c.id}`}>Einheiten ansehen</Link>
+          </p>
+        </section>
+      ))}
+
+      <section className="card">
+        <h2 style={{ margin: "0 0 6px", fontSize: "1.05rem" }}>Sicherung</h2>
+        {backup === undefined ? (
+          <p className="muted">Lädt …</p>
+        ) : !lastOkBackup ? (
+          <p className="muted">Noch keine erfolgreiche Sicherung.{backup && !backup.ok ? ` Letzter Versuch fehlgeschlagen: ${backup.details ?? ""}` : ""}</p>
+        ) : (
+          <p>
+            Letzte erfolgreiche Sicherung: <strong>{new Date(lastOkBackup.finished_at ?? "").toLocaleString("de-DE")}</strong>, {lastOkBackup.photo_count ?? 0} Fotos gesichert
+            {lastOkBackup.restore_ok ? ", Test-Wiederherstellung erfolgreich." : "."}
+            {backup && !backup.ok && <><br /><span className="error">Letzter Lauf fehlgeschlagen: {backup.details}</span></>}
+          </p>
+        )}
+      </section>
+
+      {payout && (
+        <dialog open aria-labelledby="payout-title">
+          <h2 id="payout-title" style={{ marginTop: 0 }}>Auszahlen?</h2>
+          <p>{payout.display_name} bekommt <strong>{euro(payout.balance_cents)}</strong> bar ausgezahlt. Der Kontostand steht danach auf 0,00 €.</p>
+          <p className="row">
+            <button onClick={confirmPayout}>Ja, ausgezahlt</button>
+            <button className="secondary" onClick={() => setPayout(null)}>Abbrechen</button>
+          </p>
+        </dialog>
+      )}
+    </>
+  );
+}
