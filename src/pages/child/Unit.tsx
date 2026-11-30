@@ -318,7 +318,7 @@ function StoffStep({ initialSubject, onStarted, setError }: { initialSubject: st
 
       <label htmlFor="struggle">Wo hängst du? <span className="hint-label">(Pflicht)</span></label>
       <textarea id="struggle" value={struggle} onChange={(e) => setStruggle(e.target.value)} required minLength={3} maxLength={1000}
-        placeholder="Zum Beispiel: Ich verstehe nicht, wie man Brüche mit verschiedenen Nennern addiert." />
+        placeholder="Zum Beispiel: Ich verstehe nicht, warum man hier … / Ich weiß nicht, wann man … nimmt." />
 
       <label htmlFor="notes">Worum ging es im Unterricht? <span className="hint-label">(optional)</span></label>
       <textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} />
@@ -333,9 +333,10 @@ function StoffStep({ initialSubject, onStarted, setError }: { initialSubject: st
         </>
       )}
 
-      <label htmlFor="photos">Fotos vom Stoff <span className="hint-label">(1 bis 5)</span></label>
-      <input id="photos" type="file" accept="image/*" multiple disabled={photos.length >= 5 || !!busy}
+      <div style={{ fontWeight: 700, margin: "12px 0 4px" }}>Fotos vom Stoff <span className="hint-label">(1 bis 5: Heft, Buch oder Tafel)</span></div>
+      <input id="photos" className="file-input" type="file" accept="image/*" multiple disabled={photos.length >= 5 || !!busy}
         onChange={(e) => { addPhotos(e.target.files); e.target.value = ""; }} />
+      <label htmlFor="photos" className="button secondary file-button">📷 {photos.length ? "Noch ein Foto" : "Foto aufnehmen oder auswählen"}</label>
       <div className="thumbs">
         {photos.map((p, i) => (
           <div className="thumb" key={p.previewUrl}>
@@ -527,8 +528,9 @@ function TasksStep(props: {
         <>
           {props.needsPhoto && (
             <>
-              <label htmlFor="solphotos">Foto von deinem Rechenweg <span className="hint-label">(Pflicht)</span></label>
-              <input id="solphotos" type="file" accept="image/*" multiple onChange={(e) => { addPhotos(e.target.files); e.target.value = ""; }} />
+              <div style={{ fontWeight: 700, margin: "12px 0 4px" }}>Foto von deinem Rechenweg <span className="hint-label">(Pflicht in diesem Fach)</span></div>
+              <input id="solphotos" className="file-input" type="file" accept="image/*" multiple onChange={(e) => { addPhotos(e.target.files); e.target.value = ""; }} />
+              <label htmlFor="solphotos" className="button secondary file-button">📷 {photos.length ? "Noch ein Foto" : "Rechenweg fotografieren"}</label>
               <div className="thumbs">
                 {photos.map((p, i) => (
                   <div className="thumb" key={p.previewUrl}>

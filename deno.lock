@@ -5,6 +5,7 @@
     "jsr:@std/internal@^1.0.12": "1.0.14",
     "npm:@fontsource/atkinson-hyperlegible@^5.3.0": "5.3.0",
     "npm:@fontsource/caveat@^5.3.0": "5.3.0",
+    "npm:@supabase/supabase-js@2.119.2": "2.119.2",
     "npm:@supabase/supabase-js@^2.119.2": "2.119.2",
     "npm:@types/react-dom@^19.3.0": "19.3.0_@types+react@19.3.3",
     "npm:@types/react@^19.3.3": "19.3.3",

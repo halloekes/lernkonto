@@ -201,7 +201,7 @@ button.block { width: 100%; }
 
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
-.subjects { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.subjects { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
 .subjects button { background: var(--page); color: var(--ink); border-color: var(--line); font-weight: 400; text-align: left; }
 .subjects button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); font-weight: 700; }
 
@@ -241,3 +241,9 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
 }
 
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Foto-Knopf statt nacktem Dateifeld */
+.file-button { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; }
+input.file-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+input.file-input:focus-visible + .file-button { outline: 3px solid var(--focus); outline-offset: 2px; }
+input.file-input:disabled + .file-button { opacity: 0.55; cursor: default; }
