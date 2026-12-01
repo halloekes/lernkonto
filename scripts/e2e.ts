@@ -1,6 +1,6 @@
 // Ende-zu-Ende-Abnahmetest Phase 1 gegen das echte Projekt (nur vor echten Daten bzw. mit Testfamilie).
 // Prüft: komplette Einheit inkl. KI, Gutschrift, zweite Einheit bucht nichts, Musterlösung über keine API
-// lesbar, keine Fotos der Schwester lesbar, niemand kann Fotos löschen, EXIF-Fotos werden abgelehnt.
+// lesbar, keine Fotos der Geschwisterkind lesbar, niemand kann Fotos löschen, EXIF-Fotos werden abgelehnt.
 //
 // Env: E2E_SETUP_CODE (Einmal-Code für die Testfamilie), E2E_PASSWORD, E2E_IMG_STOFF, E2E_IMG_WEG
 // Aufruf: deno run --node-modules-dir=none -A scripts/e2e.ts
@@ -220,17 +220,17 @@ check(done2.data.balance_cents === 100, "Kontostand bleibt 1,00 €");
 const ledger = await parent.from("ledger").select("kind, cents").eq("kind", "day");
 check(ledger.data!.length === 1, "Genau eine Tagesbuchung im Ledger");
 
-// ---------------------------------------------------------------- Fotos: Schwester und Löschen
+// ---------------------------------------------------------------- Fotos: Geschwisterkind und Löschen
 const photos = await parent.from("session_photos").select("storage_path").eq("session_id", sid);
 const path = photos.data![0].storage_path as string;
 const sisDl = await sister.storage.from("photos").download(path);
-check(sisDl.error !== null, "Schwester kann Foto nicht herunterladen");
+check(sisDl.error !== null, "Geschwisterkind kann Foto nicht herunterladen");
 const sisUrl = await sister.storage.from("photos").createSignedUrl(path, 60);
-check(sisUrl.error !== null, "Schwester bekommt keine signierte URL");
+check(sisUrl.error !== null, "Geschwisterkind bekommt keine signierte URL");
 const sisRows = await sister.from("session_photos").select("id");
-check(sisRows.data!.length === 0, "Schwester sieht keine Fotozeilen");
+check(sisRows.data!.length === 0, "Geschwisterkind sieht keine Fotozeilen");
 const sisSessions = await sister.from("sessions").select("id");
-check(sisSessions.data!.length === 0, "Schwester sieht keine Einheiten");
+check(sisSessions.data!.length === 0, "Geschwisterkind sieht keine Einheiten");
 const ownDl = await kid.storage.from("photos").download(path);
 check(!ownDl.error, "Kind kann eigenes Foto laden");
 const parentDl = await parent.storage.from("photos").download(path);

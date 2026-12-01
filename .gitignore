@@ -9,3 +9,7 @@ supabase/.temp
 supabase/.branches
 !.env.production
 !.env.development
+
+# lokale Werkzeug-Einstellungen (enthalten Pfade dieses Rechners)
+.claude/
+*.tsbuildinfo

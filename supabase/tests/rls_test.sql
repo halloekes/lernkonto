@@ -9,7 +9,7 @@ declare
   fam_b uuid := gen_random_uuid();
   p_a  uuid := gen_random_uuid();  -- Elternteil Familie A
   c1   uuid := gen_random_uuid();  -- Kind 1 Familie A
-  c2   uuid := gen_random_uuid();  -- Kind 2 Familie A (Schwester)
+  c2   uuid := gen_random_uuid();  -- Kind 2 Familie A (Geschwisterkind)
   p_b  uuid := gen_random_uuid();  -- Elternteil Familie B
   d1   uuid := gen_random_uuid();  -- Kind Familie B
   s_c1 uuid := gen_random_uuid();
@@ -133,11 +133,11 @@ begin
   exception when insufficient_privilege then checks := checks + 1;
   end;
 
-  -- Storage: nur eigene Fotos, keine der Schwester
+  -- Storage: nur eigene Fotos, keine der Geschwisterkind
   select count(*) into n from storage.objects where bucket_id = 'photos';
   if n <> 1 then raise exception 'FAIL: Kind sieht % Fotos statt 1', n; end if; checks := checks + 1;
   select count(*) into n from storage.objects where bucket_id = 'photos' and name like fam_a || '/' || c2 || '/%';
-  if n <> 0 then raise exception 'FAIL: Kind sieht Fotos der Schwester'; end if; checks := checks + 1;
+  if n <> 0 then raise exception 'FAIL: Kind sieht Fotos der Geschwisterkind'; end if; checks := checks + 1;
   select count(*) into n from public.session_photos;
   if n <> 1 then raise exception 'FAIL: Kind sieht % Fotozeilen statt 1', n; end if; checks := checks + 1;
   -- Löschen/Ändern eigener Fotos geht nicht
@@ -159,7 +159,7 @@ begin
   begin
     insert into storage.objects (bucket_id, name, owner)
     values ('photos', fam_a || '/' || c2 || '/2026/11/x/material-9.jpg', c1);
-    raise exception 'FAIL: Kind konnte in den Ordner der Schwester hochladen';
+    raise exception 'FAIL: Kind konnte in den Ordner der Geschwisterkind hochladen';
   exception when insufficient_privilege or check_violation then checks := checks + 1;
   end;
   -- Auch in den eigenen Ordner nicht direkt: Uploads nur über signierte URLs (Sicherheitsreview 2026-12-01)
@@ -296,7 +296,7 @@ begin
   select count(*) into n from public.school_free_days;
   if n <> 1 then raise exception 'FAIL: Kind sieht % schulfreie Tage statt 1', n; end if; checks := checks + 1;
   select count(*) into n from public.school_events;
-  if n <> 1 then raise exception 'FAIL: Kind sieht % Termine statt 1 (keine der Schwester)', n; end if; checks := checks + 1;
+  if n <> 1 then raise exception 'FAIL: Kind sieht % Termine statt 1 (keine der Geschwisterkind)', n; end if; checks := checks + 1;
   select count(*) into n from public.lessons;
   if n <> 1 then raise exception 'FAIL: Kind sieht % Stunden statt 1', n; end if; checks := checks + 1;
   select count(*) into n from public.school_links;

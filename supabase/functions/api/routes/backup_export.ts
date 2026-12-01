@@ -38,6 +38,8 @@ export default async function handler(req: Request, body: Record<string, unknown
       table_rows: Number(body.table_rows) || 0,
       photo_count: Number(body.photo_count) || 0,
       photo_bytes: Number(body.photo_bytes) || 0,
+      // Größe des Sicherungs-Repos laut GitHub (Bytes); fehlt sie, bleibt das Feld leer
+      repo_bytes: typeof body.repo_bytes === "number" && Number.isSafeInteger(body.repo_bytes) && body.repo_bytes >= 0 ? body.repo_bytes : null,
       restore_ok: typeof body.restore_ok === "boolean" ? body.restore_ok : null,
       details: typeof body.details === "string" ? body.details.slice(0, 2000) : null,
     };

@@ -122,7 +122,7 @@ export default async function handler(req: Request, body: Record<string, unknown
     sessionId: session.id,
     purpose: `grade_${round}`,
     kind: "main",
-    system: systemPrompt(caller.profile.grade, rules),
+    system: systemPrompt(caller.profile.grade, rules, settings.school_state),
     messages: [{ role: "user", content }],
     schema: SCHEMA,
     maxTokens: 4000,

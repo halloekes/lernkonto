@@ -96,7 +96,7 @@ export default async function handler(req: Request, body: Record<string, unknown
           caller,
           sessionId: session.id,
           purpose: isFirst ? "explain" : "explain_follow_up",
-          system: systemPrompt(caller.profile.grade, systemExtra),
+          system: systemPrompt(caller.profile.grade, systemExtra, settings.school_state),
           messages,
           maxTokens: isFirst ? 4000 : 2500,
           onText: (t) => send({ t }),

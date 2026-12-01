@@ -82,7 +82,7 @@ Setze „sorge“ auf true, wenn das Kind in seinen Texten Anzeichen von Belastu
     sessionId: session.id,
     purpose: "generate_tasks",
     kind: "main",
-    system: systemPrompt(caller.profile.grade, rules + memoryRules),
+    system: systemPrompt(caller.profile.grade, rules + memoryRules, settings.school_state),
     messages: [{
       role: "user",
       content: memoryImages.length ? [...memoryImages, { type: "text", text: userText }] : userText,

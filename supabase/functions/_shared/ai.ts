@@ -24,10 +24,17 @@ export function model(kind: "main" | "quick"): string {
   return name;
 }
 
-/** Gemeinsame Regeln für alle Prompts (SPEC 7). */
-export function systemPrompt(grade: number | null, extra: string): string {
+const STATES: Record<string, string> = {
+  BW: "Baden-Württemberg", BY: "Bayern", BE: "Berlin", BB: "Brandenburg", HB: "Bremen", HH: "Hamburg", HE: "Hessen",
+  MV: "Mecklenburg-Vorpommern", NI: "Niedersachsen", NW: "Nordrhein-Westfalen", RP: "Rheinland-Pfalz", SL: "Saarland",
+  SN: "Sachsen", ST: "Sachsen-Anhalt", SH: "Schleswig-Holstein", TH: "Thüringen",
+};
+
+/** Gemeinsame Regeln für alle Prompts (SPEC 7). Bundesland aus den Familieneinstellungen (Lehrplan). */
+export function systemPrompt(grade: number | null, extra: string, state: string): string {
   const klasse = grade ? `der Klasse ${grade}` : "einer weiterführenden Schule";
-  return `Du bist Nachhilfelehrer für ein Kind ${klasse} in Sachsen (Deutschland). Du hilfst ausschließlich bei Schulstoff. Bei anderen Themen führst du freundlich zum Stoff zurück.
+  const land = STATES[state] ? `in ${STATES[state]} (Deutschland)` : "in Deutschland";
+  return `Du bist Nachhilfelehrer für ein Kind ${klasse} ${land}. Du hilfst ausschließlich bei Schulstoff. Bei anderen Themen führst du freundlich zum Stoff zurück.
 
 Ton: Sprich das Kind mit „du“ an. Altersgerecht, kurz, klar und ermutigend, aber nicht kindisch und ohne übertriebenes Lob.
 

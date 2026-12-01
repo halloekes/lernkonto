@@ -162,6 +162,26 @@ try {
   check("backup_dump enthält keine Passwort-Hashes", users.every((u) => !("encrypted_password" in u)) && !JSON.stringify(dump).includes("$2a$"));
   check("backup_dump für Kind/Eltern nicht aufrufbar", !!(await child.client.rpc("backup_dump")).error && !!(await parent.client.rpc("backup_dump")).error);
 
+  // Backup-Bericht mit Repo-Größe (Anzeige im Elternbereich, Warnung ab 1 GB)
+  const backupToken = crypto.randomUUID() + crypto.randomUUID();
+  const tokenHash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(backupToken))))
+    .map((b) => b.toString(16).padStart(2, "0")).join("");
+  await sql`insert into private.backup_tokens (token_sha256) values (${tokenHash})`;
+  const reportRes = await fetch(`${API_URL}/functions/v1/api/backup_export`, {
+    method: "POST",
+    headers: { "content-type": "application/json", apikey: ANON, "x-backup-token": backupToken },
+    body: JSON.stringify({ action: "report", ok: true, restore_ok: true, photo_count: 1, repo_bytes: 1_234_567_890, details: "ok" }),
+  });
+  await reportRes.body?.cancel();
+  const { data: runRows } = await parent.client.from("backup_runs").select("repo_bytes").order("finished_at", { ascending: false }).limit(1);
+  check("Backup-Bericht: Repo-Größe gespeichert und für Eltern lesbar", reportRes.status === 200 && runRows?.[0]?.repo_bytes === 1_234_567_890, { status: reportRes.status, runRows });
+  const badRes = await fetch(`${API_URL}/functions/v1/api/backup_export`, {
+    method: "POST", headers: { "content-type": "application/json", apikey: ANON, "x-backup-token": "x".repeat(40) },
+    body: JSON.stringify({ action: "report", ok: true, repo_bytes: 1 }),
+  });
+  await badRes.body?.cancel();
+  check("Backup-Bericht: falsches Token abgelehnt", badRes.status === 401, badRes.status);
+
   // --- 5. beste.schule (Phase 2) gegen den Ersatzserver mit echten, anonymisierten Antworten ---
   if (Deno.env.get("WITH_BESTE_SCHULE_MOCK")) {
     const bad = await call("school_admin", { action: "preview", token: "FALSCHER-TOKEN-0123456789abc" }, parent.token);

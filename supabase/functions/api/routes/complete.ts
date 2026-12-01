@@ -46,7 +46,7 @@ export default async function handler(req: Request, body: Record<string, unknown
     sessionId: session.id,
     purpose: "complete",
     kind: "quick",
-    system: systemPrompt(caller.profile.grade, rules),
+    system: systemPrompt(caller.profile.grade, rules, settings.school_state),
     messages: [{
       role: "user",
       content: `Fach: ${session.subject}\nWo das Kind hing: ${kindText(session.struggle)}\nAufgaben waren:\n${(tasks ?? []).map((t) => `– ${t.question}`).join("\n")}\n\nZusammenfassung des Kindes: ${kindText(summary)}`,
