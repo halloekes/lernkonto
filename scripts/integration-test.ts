@@ -1,0 +1,160 @@
+// Integrationstest gegen eine lokale Supabase-Instanz (supabase start + functions serve), nie gegen Produktion.
+// Prüft die Punkte aus dem Sicherheitsreview vom 2026-12-01:
+//  - Kinder (und Eltern) können nicht direkt per Storage-API in den Bucket `photos` schreiben.
+//  - Upload über die signierte URL aus `upload_url` funktioniert weiter; das Kind kann sein Foto lesen.
+//  - Fotos mit EXIF/XMP/IPTC werden beim Bestätigen abgelehnt und aus dem Speicher entfernt.
+//  - backup_dump enthält keine Passwort-Hashes.
+//
+// Aufruf (nach `eval "$(supabase status -o env)"`):
+//   deno run --allow-net --allow-env scripts/integration-test.ts
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.119.2";
+import postgres from "npm:postgres@3.4.7";
+
+const env = (...names: string[]) => {
+  for (const n of names) {
+    const v = Deno.env.get(n);
+    if (v) return v;
+  }
+  throw new Error(`Umgebungsvariable fehlt: ${names.join(" / ")}`);
+};
+const API_URL = env("API_URL");
+const ANON = env("ANON_KEY", "PUBLISHABLE_KEY");
+const SERVICE = env("SERVICE_ROLE_KEY", "SECRET_KEY");
+const DB_URL = env("DB_URL");
+if (!/127\.0\.0\.1|localhost/.test(API_URL) || !/127\.0\.0\.1|localhost/.test(DB_URL)) {
+  throw new Error("Nur gegen eine lokale Instanz ausführen.");
+}
+
+let failed = 0;
+let passed = 0;
+function check(name: string, ok: boolean, detail?: unknown) {
+  if (ok) passed++;
+  else failed++;
+  console.log(`${ok ? "OK  " : "FAIL"} ${name}${!ok && detail !== undefined ? ` – ${JSON.stringify(detail)}` : ""}`);
+}
+
+async function call(route: string, body: unknown, token?: string): Promise<{ status: number; data: Record<string, unknown> }> {
+  const res = await fetch(`${API_URL}/functions/v1/api/${route}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", apikey: ANON, ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(body),
+  });
+  const text = await res.text();
+  let data: Record<string, unknown> = {};
+  try {
+    data = JSON.parse(text);
+  } catch {
+    data = { raw: text };
+  }
+  return { status: res.status, data };
+}
+
+async function signIn(email: string, password: string): Promise<{ client: SupabaseClient; token: string }> {
+  const client = createClient(API_URL, ANON, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data, error } = await client.auth.signInWithPassword({ email, password });
+  if (error || !data.session) throw new Error(`Anmeldung fehlgeschlagen: ${email}: ${error?.message}`);
+  return { client, token: data.session.access_token };
+}
+
+// --- JPEG-Bausteine (Kopf reicht für die Server-Prüfung) ---
+const enc = (s: string) => Array.from(new TextEncoder().encode(s));
+function segment(marker: number, payload: number[]): number[] {
+  const len = payload.length + 2;
+  return [0xff, marker, len >> 8, len & 0xff, ...payload];
+}
+function jpeg(extra: number[][] = []): Blob {
+  const parts: number[] = [0xff, 0xd8];
+  parts.push(...segment(0xe0, [...enc("JFIF"), 0, 1, 1, 0, 0, 1, 0, 1, 0, 0]));
+  for (const e of extra) parts.push(...e);
+  parts.push(...segment(0xdb, [0, 0]));
+  parts.push(...segment(0xc0, [0x08, 0x00, 0x10, 0x00, 0x10, 0x01, 0x01, 0x11, 0x00])); // 16×16
+  parts.push(0xff, 0xda, 0x00, 0x02, 0x00, 0xff, 0xd9);
+  return new Blob([new Uint8Array(parts)], { type: "image/jpeg" });
+}
+const XMP = segment(0xe1, [
+  ...enc("http://ns.adobe.com/xap/1.0/"), 0,
+  ...enc('<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:exif="http://ns.adobe.com/exif/1.0/" exif:GPSLatitude="51,3.0N"/></rdf:RDF></x:xmpmeta>'),
+]);
+
+const sql = postgres(DB_URL, { max: 1, onnotice: () => {} });
+const admin = createClient(API_URL, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
+const stamp = Date.now();
+const parentMail = `it-parent-${stamp}@example.com`;
+const childMail = `it-child-${stamp}@example.com`;
+const pw = `Test-${crypto.randomUUID()}`;
+
+try {
+  // --- Familie anlegen wie in Produktion: Einmal-Code → bootstrap → Kind anlegen ---
+  const code = `IT-${crypto.randomUUID()}`;
+  const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code))))
+    .map((x) => x.toString(16).padStart(2, "0")).join("");
+  await sql`insert into private.setup_codes (code_sha256) values (${hash})`;
+  const boot = await call("family_admin", {
+    action: "bootstrap", setup_code: code, family_name: "IT", display_name: "Elternteil", email: parentMail, password: pw,
+  });
+  check("Ersteinrichtung per Einmal-Code", boot.status === 200, boot);
+  const parent = await signIn(parentMail, pw);
+  const created = await call("family_admin", { action: "create_child", display_name: "Kind", grade: 6, email: childMail, password: pw }, parent.token);
+  check("Kind anlegen", created.status === 200, created);
+  const child = await signIn(childMail, pw);
+  const childId = String(created.data.id);
+  const { data: prof } = await admin.from("profiles").select("family_id").eq("id", childId).single();
+  const familyId = String(prof?.family_id);
+
+  const started = await call("session", { action: "start", subject: "Mathe", struggle: "Brüche kürzen" }, child.token);
+  check("Einheit starten", started.status === 200, started);
+  const session = started.data.session as { id: string; date: string };
+  const [yyyy, mm] = session.date.split("-");
+  const folder = `${familyId}/${childId}/${yyyy}/${mm}/${session.id}`;
+
+  // --- 1. Direkter Upload per Storage-API ist verboten ---
+  const direct = await child.client.storage.from("photos").upload(`${folder}/material-1.jpg`, jpeg(), { contentType: "image/jpeg" });
+  check("Kind: direkter Upload in eigenen Ordner wird abgelehnt", !!direct.error, direct.data);
+  const directOther = await child.client.storage.from("photos").upload(`${folder}/material-99.jpg`, jpeg(), { contentType: "image/jpeg", upsert: true });
+  check("Kind: direkter Upload mit upsert wird abgelehnt", !!directOther.error, directOther.data);
+  const parentDirect = await parent.client.storage.from("photos").upload(`${folder}/material-2.jpg`, jpeg(), { contentType: "image/jpeg" });
+  check("Elternteil: direkter Upload wird abgelehnt", !!parentDirect.error, parentDirect.data);
+  const { data: listed } = await admin.storage.from("photos").list(folder);
+  check("Nach den Versuchen liegt nichts im Ordner", (listed ?? []).length === 0, listed);
+
+  // --- 2. Upload über signierte URL funktioniert ---
+  const sign = await call("upload_url", { action: "sign", session_id: session.id, kind: "material" }, child.token);
+  check("Signierte Upload-URL ausstellen", sign.status === 200 && typeof sign.data.token === "string", sign);
+  const path = String(sign.data.path);
+  const up = await child.client.storage.from("photos").uploadToSignedUrl(path, String(sign.data.token), jpeg(), { contentType: "image/jpeg" });
+  check("Upload über signierte URL", !up.error, up.error?.message);
+  const conf = await call("upload_url", { action: "confirm", session_id: session.id, kind: "material", path }, child.token);
+  check("Foto bestätigen", conf.status === 200 && typeof conf.data.photo_id === "string", conf);
+  const read = await child.client.storage.from("photos").createSignedUrl(path, 60);
+  check("Kind kann eigenes Foto lesen (signierte URL)", !read.error && !!read.data?.signedUrl, read.error?.message);
+  const overwrite = await child.client.storage.from("photos").uploadToSignedUrl(path, String(sign.data.token), jpeg(), { contentType: "image/jpeg" });
+  check("Signierte URL kann ein Foto nicht überschreiben", !!overwrite.error);
+
+  // --- 3. Foto mit XMP wird abgelehnt und entfernt ---
+  const sign2 = await call("upload_url", { action: "sign", session_id: session.id, kind: "material" }, child.token);
+  const path2 = String(sign2.data.path);
+  const up2 = await child.client.storage.from("photos").uploadToSignedUrl(path2, String(sign2.data.token), jpeg([XMP]), { contentType: "image/jpeg" });
+  check("Upload mit XMP kommt an (wird erst beim Bestätigen geprüft)", !up2.error, up2.error?.message);
+  const conf2 = await call("upload_url", { action: "confirm", session_id: session.id, kind: "material", path: path2 }, child.token);
+  check("Foto mit XMP wird abgelehnt (422)", conf2.status === 422, conf2);
+  const { data: after } = await admin.storage.from("photos").list(folder);
+  check("Abgelehntes Foto ist aus dem Speicher entfernt", !(after ?? []).some((o) => path2.endsWith(o.name)), after);
+  const { count } = await admin.from("session_photos").select("id", { count: "exact", head: true }).eq("session_id", session.id);
+  check("Genau ein Foto gespeichert", count === 1, count);
+
+  // --- 4. Backup ohne Passwort-Hashes ---
+  const { data: dump, error: dumpErr } = await admin.rpc("backup_dump");
+  check("backup_dump läuft", !dumpErr && !!dump, dumpErr?.message);
+  const users = (dump?.auth_users ?? []) as Record<string, unknown>[];
+  check("backup_dump enthält die Konten", users.some((u) => u.email === childMail) && users.some((u) => u.email === parentMail));
+  check("backup_dump enthält keine Passwort-Hashes", users.every((u) => !("encrypted_password" in u)) && !JSON.stringify(dump).includes("$2a$"));
+  check("backup_dump für Kind/Eltern nicht aufrufbar", !!(await child.client.rpc("backup_dump")).error && !!(await parent.client.rpc("backup_dump")).error);
+} catch (e) {
+  failed++;
+  console.log(`FAIL Abbruch – ${e instanceof Error ? e.message : String(e)}`);
+} finally {
+  await sql.end();
+}
+
+console.log(`\n${passed} OK, ${failed} fehlgeschlagen`);
+if (failed) Deno.exit(1);

@@ -65,7 +65,7 @@ export default async function handler(req: Request, body: Record<string, unknown
     };
     if (bytes.length > MAX_BYTES) await reject(413, "Das Foto ist zu groß.");
     if (!info) return await reject(415, "Das Foto konnte nicht gelesen werden.");
-    if (info.hasExif) await reject(422, "Das Foto enthält noch Standortdaten. Bitte lade die App neu und versuch es noch einmal.");
+    if (info.metadata.length) await reject(422, "Das Foto enthält noch Zusatzdaten (z. B. Standort). Bitte lade die App neu und versuch es noch einmal.");
     const sha256 = await sha256Hex(bytes);
 
     const row = {

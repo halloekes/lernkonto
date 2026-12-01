@@ -1,22 +1,49 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import { inspectJpeg, sha256Hex } from "./jpeg.ts";
 
-// Minimaler JPEG-Kopf: SOI, optional APP1/Exif, SOF0 mit 1500×2000, SOS
-function fakeJpeg(withExif: boolean): Uint8Array<ArrayBuffer> {
+function segment(marker: number, payload: number[]): number[] {
+  const len = payload.length + 2;
+  return [0xff, marker, len >> 8, len & 0xff, ...payload];
+}
+const bytes = (s: string) => Array.from(new TextEncoder().encode(s));
+
+// Minimaler JPEG-Kopf: SOI, optionale Metadaten-Segmente, DQT, SOF0 mit 1500×2000, SOS
+function fakeJpeg(extra: number[][] = []): Uint8Array<ArrayBuffer> {
   const parts: number[] = [0xff, 0xd8];
-  if (withExif) parts.push(0xff, 0xe1, 0x00, 0x08, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00); // "Exif\0\0"
-  parts.push(0xff, 0xdb, 0x00, 0x04, 0x00, 0x00); // DQT (Dummy)
-  parts.push(0xff, 0xc0, 0x00, 0x0b, 0x08, 0x07, 0xd0, 0x05, 0xdc, 0x01, 0x01, 0x11, 0x00); // SOF0: h=2000, w=1500
+  parts.push(...segment(0xe0, [...bytes("JFIF"), 0, 1, 1, 0, 0, 1, 0, 1, 0, 0])); // APP0 JFIF (wie vom Browser)
+  for (const e of extra) parts.push(...e);
+  parts.push(...segment(0xdb, [0, 0])); // DQT (Dummy)
+  parts.push(...segment(0xc0, [0x08, 0x07, 0xd0, 0x05, 0xdc, 0x01, 0x01, 0x11, 0x00])); // SOF0: h=2000, w=1500
   parts.push(0xff, 0xda, 0x00, 0x02);
   return new Uint8Array(parts);
 }
 
-Deno.test("JPEG: Maße werden gelesen, ohne EXIF", () => {
-  assertEquals(inspectJpeg(fakeJpeg(false)), { width: 1500, height: 2000, hasExif: false });
+const EXIF = segment(0xe1, [...bytes("Exif"), 0, 0, 0x4d, 0x4d, 0, 0x2a]);
+const XMP = segment(0xe1, [...bytes("http://ns.adobe.com/xap/1.0/"), 0, ...bytes('<x:xmpmeta xmlns:x="adobe:ns:meta/"/>')]);
+const XMP_EXT = segment(0xe1, [...bytes("http://ns.adobe.com/xmp/extension/"), 0, ...bytes("ABCDEF")]);
+const IPTC = segment(0xed, [...bytes("Photoshop 3.0"), 0, ...bytes("8BIM")]);
+const ICC = segment(0xe2, [...bytes("ICC_PROFILE"), 0, 1, 1]);
+
+Deno.test("JPEG: Maße werden gelesen, ohne Metadaten", () => {
+  assertEquals(inspectJpeg(fakeJpeg()), { width: 1500, height: 2000, metadata: [] });
 });
 
 Deno.test("JPEG: EXIF wird erkannt (Upload wird abgelehnt)", () => {
-  assertEquals(inspectJpeg(fakeJpeg(true))?.hasExif, true);
+  assertEquals(inspectJpeg(fakeJpeg([EXIF]))?.metadata, ["Exif"]);
+});
+
+Deno.test("JPEG: XMP und erweitertes XMP werden erkannt", () => {
+  assertEquals(inspectJpeg(fakeJpeg([XMP]))?.metadata, ["XMP"]);
+  assertEquals(inspectJpeg(fakeJpeg([XMP_EXT]))?.metadata, ["XMP"]);
+});
+
+Deno.test("JPEG: IPTC (APP13) wird erkannt", () => {
+  assertEquals(inspectJpeg(fakeJpeg([IPTC]))?.metadata, ["IPTC"]);
+});
+
+Deno.test("JPEG: alles zusammen, Farbprofil (ICC) ist keine Metadaten-Angabe", () => {
+  assertEquals(inspectJpeg(fakeJpeg([EXIF, XMP, IPTC, ICC]))?.metadata, ["Exif", "XMP", "IPTC"]);
+  assertEquals(inspectJpeg(fakeJpeg([ICC]))?.metadata, []);
 });
 
 Deno.test("JPEG: kein JPEG → null", () => {
