@@ -176,7 +176,7 @@ try {
     const [{ n: lessonCount }] = await sql`select count(*)::int as n from public.lessons where child_id = ${childId} and source = 'beste_schule'`;
     const [{ n: examCount }] = await sql`select count(*)::int as n from public.school_events where child_id = ${childId} and kind = 'exam'`;
     const [{ n: freeCount }] = await sql`select count(*)::int as n from public.school_free_days where child_id = ${childId}`;
-    check("beste.schule: Stunden gespeichert (48 aus dem Fixture)", lessonCount === 48, lessonCount);
+    check("beste.schule: Stunden gespeichert (47 aus dem Fixture, eine Stunde ohne Fach übersprungen)", lessonCount === 47, lessonCount);
     check("beste.schule: Klassenarbeiten/Tests gespeichert (3)", examCount === 3, examCount);
     check("beste.schule: schulfreie Tage gespeichert", freeCount >= 60, freeCount);
 

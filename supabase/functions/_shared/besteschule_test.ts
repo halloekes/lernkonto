@@ -89,3 +89,12 @@ Deno.test("beste.schule-Client: blättert durch alle Seiten", async () => {
   const d = await besteSchuleClient("t", "https://example.test/api", fake).days("7", "2026-12-01", "2026-12-02");
   assertEquals(d.lessons.map((l) => [l.date, l.subject_short, l.cancelled]), [["2026-12-01", "MA", false], ["2026-12-02", "DE", true]]);
 });
+
+Deno.test("beste.schule: Stunde ohne Fach (echte Antwort, Kind 1 am 26.11., 7. Stunde) wird übersprungen", async () => {
+  const body = await fx("student1-journal-days");
+  const raw = body.data.flatMap((d: { lessons?: unknown[] }) => d.lessons ?? []).length;
+  const d = parseJournalDays(body);
+  assertEquals(raw, 48);
+  assertEquals(d.lessons.length, 47);
+  assert(!d.lessons.some((l) => l.date === "2026-11-26" && l.period === 7));
+});
