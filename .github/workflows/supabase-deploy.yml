@@ -46,7 +46,7 @@ jobs:
           cat functions.log; exit 1
       - name: Integrationstest (Storage-Uploads, Metadaten, Backup)
         run: |
-          eval "$(supabase status -o env)"
+          set -a; eval "$(supabase status -o env)"; set +a
           deno run --node-modules-dir=none --allow-net --allow-env scripts/integration-test.ts
       - name: Funktions-Log bei Fehler
         if: failure()
