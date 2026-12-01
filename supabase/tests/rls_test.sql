@@ -158,12 +158,12 @@ begin
     raise exception 'FAIL: Kind konnte in den Ordner der Schwester hochladen';
   exception when insufficient_privilege or check_violation then checks := checks + 1;
   end;
+  -- Auch in den eigenen Ordner nicht direkt: Uploads nur über signierte URLs (Sicherheitsreview 2026-12-01)
   begin
     insert into storage.objects (bucket_id, name, owner)
     values ('photos', fam_a || '/' || c1 || '/2026/11/' || s_c1 || '/material-2.jpg', c1);
-    checks := checks + 1;
-  exception when others then
-    raise exception 'FAIL: Kind konnte nicht in eigenen Ordner hochladen: %', sqlerrm;
+    raise exception 'FAIL: Kind konnte direkt in den eigenen Ordner hochladen';
+  exception when insufficient_privilege or check_violation then checks := checks + 1;
   end;
 
   execute 'reset role';
@@ -187,7 +187,7 @@ begin
   if n <> 0 then raise exception 'FAIL: Eltern bekommen Lösungen fremder Familie'; end if; checks := checks + 1;
 
   select count(*) into n from storage.objects where bucket_id = 'photos';
-  if n <> 3 then raise exception 'FAIL: Eltern sehen % Fotos statt 3 (2 + 1 Testupload)', n; end if; checks := checks + 1;
+  if n <> 2 then raise exception 'FAIL: Eltern sehen % Fotos statt 2', n; end if; checks := checks + 1;
   begin
     delete from storage.objects where bucket_id = 'photos';
     get diagnostics n = row_count;
@@ -285,6 +285,10 @@ begin
   select count(*) into n from information_schema.role_table_grants
    where table_schema = 'public' and grantee = 'anon';
   if n <> 0 then raise exception 'FAIL: % Grants an anon gefunden', n; end if; checks := checks + 1;
+
+  -- Keine INSERT-Policy auf dem Foto-Bucket (Sicherheitsreview 2026-12-01)
+  select count(*) into n from pg_policies where schemaname = 'storage' and policyname like 'photos%' and cmd in ('INSERT', 'UPDATE');
+  if n <> 0 then raise exception 'FAIL: % INSERT/UPDATE-Policies auf photos', n; end if; checks := checks + 1;
 
   raise exception 'RLS-TESTS OK: % Prüfungen', checks;
 end

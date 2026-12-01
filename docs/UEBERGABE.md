@@ -41,17 +41,30 @@ Elternbereich → **Konten**:
 - **Sicherung:** jede Nacht um ca. 3 Uhr in das private GitHub-Repo `lernkonto-backup` (Datenbank + alle Fotos), danach automatische Test-Wiederherstellung. Ergebnis siehst du in der Übersicht.
 - **Kosten:** Supabase und GitHub kostenlos; Anthropic ca. 5–6 Cent pro Einheit (bei 2 Kindern und 5 Einheiten/Woche ca. 2–3 € im Monat). Dein Ausgabenlimit in der Anthropic Console begrenzt das.
 - **Supabase-Free-Plan:** Ein Projekt pausiert nach 7 Tagen ohne Nutzung. Bei täglicher Nutzung und dem nächtlichen Backup passiert das nicht.
+- **Passwörter nach einer Wiederherstellung:** Die Sicherung enthält seit dem 1.12.2026 keine Passwort-Hashes mehr (Sicherheitsreview). Nach einer Wiederherstellung sind alle Konten, Daten und Fotos da, aber niemand kann sich anmelden, bis neue Passwörter gesetzt sind: dein eigenes über *Passwort vergessen*/Supabase-Dashboard (*Authentication → Users → … → Send password recovery* oder neues Passwort setzen), die der Kinder danach im Elternbereich unter *Konten → Ändern*. Ältere Stände im Backup-Repo (bis 30.11.2026) enthalten noch Hashes, aber nur von gelöschten Testkonten.
 
-## 6. Was in Phase 2 (beste.schule) von dir gebraucht wird
+## 6. Sicherheitseinstellungen
 
-1. **beste.schule-Token:** pro beste.schule-Konto im Benutzerkonto unter *API → Personal Access Token* einen Token erstellen. Ich sage dir dann, wo du ihn sicher einträgst (nicht in den Chat).
-2. **Deploy-Zugang für Supabase** (weil mein direkter Zugang jetzt abgeschaltet ist):
-   - Supabase-Dashboard → oben rechts Avatar → *Account preferences* → **Access Tokens** → *Generate new token* → kopieren.
-   - github.com/halloekes/lernkonto → *Settings* → *Secrets and variables* → *Actions* → *New repository secret*: Name `SUPABASE_ACCESS_TOKEN`, Wert einfügen.
-   - Dasselbe mit Name `SUPABASE_DB_PASSWORD` und dem Datenbank-Passwort des Projekts (Supabase → *Project Settings* → *Database*; falls unbekannt: *Reset database password*).
+- **Schutz vor geleakten Passwörtern** (Supabase *Authentication → Sign In / Providers → Email → Prevent use of leaked passwords*): prüft neue Passwörter gegen HaveIBeenPwned. Gibt es bei Supabase erst ab dem **Pro-Plan**; im Free-Plan ist der Schalter gesperrt. **Vorgemerkt: beim Wechsel auf Pro sofort einschalten.** Bis dahin prüft die App nur die Mindestlänge (8 Zeichen) – vergib für dich und die Kinder Passwörter, die du nirgends sonst benutzt.
+- **Neue Registrierungen aus** (*Authentication → Sign In / Providers → Allow new users to sign up* aus), falls noch nicht geschehen. Konten legst du ohnehin im Elternbereich an.
+
+## 7. Deploy-Zugang für Supabase (für Änderungen an Datenbank und Server)
+
+Mein direkter Zugang ist seit dem Go-live abgeschaltet. Änderungen gehen über GitHub; dafür braucht es einmalig zwei Einträge:
+
+1. Supabase-Dashboard → oben rechts Avatar → *Account preferences* → **Access Tokens** → *Generate new token* (Name z. B. `github-deploy`) → kopieren.
+2. github.com/halloekes/lernkonto → *Settings* → *Secrets and variables* → *Actions* → *New repository secret*: Name `SUPABASE_ACCESS_TOKEN`, Wert einfügen, *Add secret*.
+3. Dasselbe mit Name `SUPABASE_DB_PASSWORD` und dem Datenbank-Passwort des Projekts (Supabase → *Project Settings* → *Database*; falls unbekannt: *Reset database password*, neues Passwort direkt in das GitHub-Secret einfügen).
+
+Vor jedem Deploy laufen automatisch alle Tests gegen eine leere lokale Datenbank auf GitHub (nie gegen eure echten Daten).
+
+## 8. Was in Phase 2 (beste.schule) von dir gebraucht wird
+
+1. **beste.schule-Token:** pro beste.schule-Konto im Benutzerkonto unter *API → Personal Access Token*, nur **Lesezugriff auf die API** (`api:read`) ankreuzen. Bis Phase 2 im Passwort-Manager aufbewahren; ich zeige dir dann, wo du ihn sicher einträgst (nicht in den Chat).
+2. Den Deploy-Zugang aus Abschnitt 7.
 3. Eine kurze Bestätigung, ob beide Kinder Stundenplan, Vertretungen und Klassenarbeiten in beste.schule sehen.
 
-## 7. Technisches (für später)
+## 9. Technisches (für später)
 
 - Code: github.com/halloekes/lernkonto · Entscheidungen: `docs/DECISIONS.md` · Wiederherstellung: `docs/WIEDERHERSTELLUNG.md`
-- Abnahmetests: `supabase/tests/rls_test.sql` (50 Prüfungen RLS/Grants/Storage), `supabase/functions/_shared/*_test.ts` (Verdienstlogik u. a.), `scripts/e2e.ts` (50 Prüfungen Ende-zu-Ende).
+- Abnahmetests: `supabase/tests/rls_test.sql` (RLS/Grants/Storage), `supabase/functions/_shared/*_test.ts` (Verdienstlogik, JPEG-Metadaten), `scripts/integration-test.ts` (Uploads, Metadaten, Backup gegen lokale Supabase; läuft vor jedem Deploy), `scripts/browser-metadata-check.js` (Neukodierung im Browser), `scripts/e2e.ts` (50 Prüfungen Ende-zu-Ende).
