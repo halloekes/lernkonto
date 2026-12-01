@@ -103,6 +103,10 @@ begin
   exception when insufficient_privilege then checks := checks + 1;
   end;
   -- Kinder schreiben nichts direkt
+  -- Spitzname: Kind kann ihn nicht selbst setzen (Policy lässt nur Eltern zu)
+  update public.profiles set nickname = 'Boss' where id = c1;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: Kind konnte eigenen Spitznamen setzen'; end if; checks := checks + 1;
   begin
     insert into public.sessions (child_id, date, subject, struggle) values (c1, current_date, 'X', 'Y');
     raise exception 'FAIL: Kind durfte sessions einfügen';
@@ -228,6 +232,12 @@ begin
   update public.profiles set display_name = 'Kind Eins' where id = c1;
   get diagnostics n = row_count;
   if n <> 1 then raise exception 'FAIL: Eltern konnten Kind nicht umbenennen'; end if; checks := checks + 1;
+  update public.profiles set nickname = 'Eins' where id = c1;
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL: Eltern konnten Spitznamen nicht setzen'; end if; checks := checks + 1;
+  update public.profiles set nickname = 'X' where id = d1;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: Eltern konnten Spitznamen eines fremden Kindes setzen'; end if; checks := checks + 1;
   begin
     update public.profiles set role = 'parent' where id = c1;
     raise exception 'FAIL: Eltern konnten Rolle ändern';

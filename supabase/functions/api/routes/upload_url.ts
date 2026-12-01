@@ -4,7 +4,9 @@ import { db, loadOwnSession, requireChild } from "../../_shared/db.ts";
 import { HttpError, json, str, uuid } from "../../_shared/http.ts";
 import { inspectJpeg, sha256Hex } from "../../_shared/jpeg.ts";
 
-const MAX_MATERIAL = 5;
+// Keine sichtbare Grenze für Kinder (Wunsch 1.12.2026). Technische Obergrenze, damit eine KI-Anfrage
+// mit allen Fotos (2000 px, je ~0,3–0,6 MB, base64) plus Gedächtnis-Fotos unter dem Anfrage-Limit bleibt.
+const MAX_MATERIAL = 20;
 const MAX_SOLUTION_PER_ROUND = 4;
 const MAX_BYTES = 5 * 1024 * 1024;
 
@@ -40,7 +42,7 @@ export default async function handler(req: Request, body: Record<string, unknown
       .eq("session_id", session.id)
       .eq("kind", kind)
       .filter("round", round === null ? "is" : "eq", round === null ? null : round);
-    if ((confirmed ?? 0) >= max) throw new HttpError(409, `Mehr als ${max} Fotos gehen hier nicht.`);
+    if ((confirmed ?? 0) >= max) throw new HttpError(409, kind === "material" ? `${max} Fotos sind das Maximum für eine Einheit – das reicht dicke! Mach mit den Fotos weiter, die du schon hast.` : `Mehr als ${max} Fotos gehen hier nicht.`);
 
     const path = `${folder}/${prefix}${existing + 1}.jpg`;
     const { data, error } = await db().storage.from("photos").createSignedUploadUrl(path);

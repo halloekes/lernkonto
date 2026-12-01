@@ -5,6 +5,7 @@ import { HttpError, json } from "../../_shared/http.ts";
 import { accountStatus } from "../../_shared/account.ts";
 import { addDays, berlinHour, berlinToday } from "../../_shared/dates.ts";
 import { schoolDay } from "../../_shared/schoolday.ts";
+import { childProgress } from "../../_shared/progress.ts";
 
 export default async function handler(req: Request, body: Record<string, unknown>): Promise<Response> {
   const caller = await getCaller(req);
@@ -31,6 +32,11 @@ export default async function handler(req: Request, body: Record<string, unknown
     return json({
       ...status,
       display_name: caller.profile.display_name,
+      nickname: caller.profile.nickname,
+      progress: await childProgress(caller.userId, settings, status.today, status.streak, status.done_today).catch((e) => {
+        console.error("today/progress:", e instanceof Error ? e.message : String(e));
+        return null;
+      }),
       after_15: hour >= 15,
       open_session: open ?? null,
       photo_required_subjects: settings.photo_required_subjects,
@@ -41,7 +47,7 @@ export default async function handler(req: Request, body: Record<string, unknown
   // Eltern: Status für alle Kinder der Familie
   const { data: kids, error } = await db()
     .from("profiles")
-    .select("id, display_name, grade, login_email, active")
+    .select("id, display_name, nickname, grade, login_email, active")
     .eq("family_id", caller.profile.family_id)
     .eq("role", "child")
     .order("created_at");

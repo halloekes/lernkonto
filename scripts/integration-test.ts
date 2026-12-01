@@ -102,6 +102,17 @@ try {
   const { data: prof } = await admin.from("profiles").select("family_id").eq("id", childId).single();
   const familyId = String(prof?.family_id);
 
+  // Spitzname: Eltern setzen ihn (RLS), Kind sieht ihn in „today“; Kind selbst kann ihn nicht setzen
+  const nickSet = await parent.client.from("profiles").update({ nickname: "Kiki" }).eq("id", childId).select("id");
+  check("Spitzname: Eltern können ihn setzen", !nickSet.error && (nickSet.data ?? []).length === 1, nickSet.error?.message);
+  const nickChild = await child.client.from("profiles").update({ nickname: "Boss" }).eq("id", childId).select("id");
+  check("Spitzname: Kind kann ihn nicht selbst setzen", (nickChild.data ?? []).length === 0, nickChild);
+  const t0 = await call("today", {}, child.token);
+  const p0 = t0.data.progress as { week?: unknown[]; level?: { name?: string }; stickers?: { earned: boolean }[]; bonus?: { of?: number } } | null;
+  check("Heute: Spitzname und Spielelemente (Woche, Stufe, Sticker, Bonusweg)",
+    t0.status === 200 && t0.data.nickname === "Kiki" && (p0?.week ?? []).length >= 5 && p0?.level?.name === "Samenkorn" &&
+      (p0?.stickers ?? []).length > 10 && (p0?.stickers ?? []).every((x) => !x.earned) && p0?.bonus?.of === 5, t0.data);
+
   const started = await call("session", { action: "start", subject: "Mathe", struggle: "Brüche kürzen" }, child.token);
   check("Einheit starten", started.status === 200, started);
   const session = started.data.session as { id: string; date: string };
@@ -188,6 +199,8 @@ try {
     const today = await call("today", {}, child.token);
     const school = today.data.school as { connected?: boolean; lessons?: unknown[]; exams?: unknown[] } | undefined;
     check("beste.schule: Heute-Screen meldet Verbindung", today.status === 200 && school?.connected === true, today.data.school);
+    const [{ n: topicCount }] = await sql`select count(*)::int as n from public.lessons where child_id = ${childId} and source = 'beste_schule' and note is not null`;
+    check("beste.schule: Stundenberichte als Thema der Stunde gespeichert (39 von 47)", topicCount >= 39 && topicCount <= 40, topicCount);
 
     // erneuter Abgleich (idempotent) und Cron-Zugang
     const again = await call("sync_school", {}, parent.token);

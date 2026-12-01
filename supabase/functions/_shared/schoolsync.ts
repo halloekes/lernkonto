@@ -53,7 +53,7 @@ export async function syncLink(link: LinkRow, tokenCache = new Map<string, strin
     if (days.lessons.length) {
       const rows = days.lessons.map((l) => ({
         child_id: link.child_id, date: l.date, period: l.period, subject: l.subject, subject_short: l.subject_short,
-        cancelled: l.cancelled, source: SOURCE, active: true,
+        cancelled: l.cancelled, note: l.topic, source: SOURCE, active: true,
       }));
       const { error } = await db().from("lessons").upsert(rows, { onConflict: "child_id,date,period,source" });
       if (error) throw new Error(`lessons: ${error.message}`);

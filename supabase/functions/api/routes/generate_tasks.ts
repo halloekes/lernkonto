@@ -3,6 +3,7 @@ import { db, loadOwnSession, loadSettings, requireChild, requireStatus, setFlagg
 import { HttpError, json, uuid } from "../../_shared/http.ts";
 import { callJson, checkDailyLimit, kindText, photoBlocks, systemPrompt } from "../../_shared/ai.ts";
 import { loadExamMemory, MEMORY_RULES } from "../../_shared/memory.ts";
+import { classbookContext } from "../../_shared/schoolday.ts";
 
 interface Task {
   frage: string;
@@ -68,7 +69,8 @@ Setze „sorge“ auf true, wenn das Kind in seinen Texten Anzeichen von Belastu
   const memory = session.mode === "exam_prep"
     ? await loadExamMemory(caller.userId, session.subject, session.date, session.id)
     : { text: "", photoPaths: [] };
-  const userText = `Fach: ${session.subject}\nWo das Kind hängt: ${kindText(session.struggle)}\n${session.topics ? `Themen der Klassenarbeit: ${kindText(session.topics)}\n` : ""}\nBisheriger Verlauf:\n${verlauf}` +
+  const classbook = await classbookContext(caller.userId, session.subject, session.date, session.mode === "exam_prep");
+  const userText = `Fach: ${session.subject}\nWo das Kind hängt: ${kindText(session.struggle)}\n${session.topics ? `Themen der Klassenarbeit: ${kindText(session.topics)}\n` : ""}${classbook ? `${classbook}\n` : ""}\nBisheriger Verlauf:\n${verlauf}` +
     (memory.text ? `\n\nFrühere Einheiten in diesem Fach:\n${memory.text}` : "");
   const memoryImages = memory.photoPaths.length ? await photoBlocks(memory.photoPaths) : [];
   const memoryRules = memory.text

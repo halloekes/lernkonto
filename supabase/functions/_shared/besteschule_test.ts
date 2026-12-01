@@ -98,3 +98,19 @@ Deno.test("beste.schule: Stunde ohne Fach (echte Antwort, Kind 1 am 26.11., 7. S
   assertEquals(d.lessons.length, 47);
   assert(!d.lessons.some((l) => l.date === "2026-11-26" && l.period === 7));
 });
+
+Deno.test("beste.schule: Stundenbericht (STU) wird Thema der Stunde", async () => {
+  // echte Abdeckung: Kind 1 hat in 40 von 48 Stunden einen Stundenbericht (eine davon ohne Fach), Kind 2 in 34 von 44
+  const d1 = parseJournalDays(await fx("student1-journal-days"));
+  const d2 = parseJournalDays(await fx("student2-journal-days"));
+  assert(d1.lessons.filter((l) => l.topic).length >= 39);
+  assertEquals(d2.lessons.filter((l) => l.topic).length, 34);
+  assert(d2.lessons.every((l) => l.topic === null || (l.topic.length > 0 && l.topic.length <= 300)));
+  // Stundenberichte sind keine Termine
+  assert(d2.events.every((e) => e.kind === "exam" || e.kind === "homework"));
+  const own = parseJournalDays({
+    data: [{ date: "2026-12-01", lessons: [{ nr: 2, status: "hold", subject: { name: "Mathematik", local_id: "MA" },
+      notes: [{ description: "  Brüche   erweitern,\n S. 45 ", type: { local_id: "STU" } }] }] }],
+  });
+  assertEquals(own.lessons[0].topic, "Brüche erweitern, S. 45");
+});

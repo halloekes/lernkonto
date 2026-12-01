@@ -5,6 +5,7 @@ import { HttpError, json, str, uuid } from "../../_shared/http.ts";
 import { callJson, checkDailyLimit, kindText, systemPrompt } from "../../_shared/ai.ts";
 import { accountStatus, earningFor } from "../../_shared/account.ts";
 import { berlinToday } from "../../_shared/dates.ts";
+import { childProgress } from "../../_shared/progress.ts";
 
 const SCHEMA = {
   type: "object",
@@ -79,7 +80,9 @@ export default async function handler(req: Request, body: Record<string, unknown
   const bonusBooked = Boolean((booked as { bonus_booked?: boolean })?.bonus_booked);
   const status = await accountStatus(caller.userId, settings);
   return json({
+    progress: await childProgress(caller.userId, settings, status.today, status.streak, status.done_today).catch(() => null),
     ok: true,
+    nickname: caller.profile.nickname,
     kommentar: result.kommentar,
     credited_cents: dayBooked ? earning.dayCents : 0,
     bonus_cents: bonusBooked ? earning.bonusCents : 0,

@@ -5,13 +5,16 @@
 // Datenquellen:
 //  - GET /students                       → Kinder im Konto (id, Vorname, Klasse über meta_groups)
 //  - GET /journal/days?filter[student]=… → je Tag die Stunden des Kindes mit status hold|initial|canceled
-//                                          und Notizen (KLA/KLA2/LK/LEI = Arbeit/Test, HAU = Hausaufgabe)
+//                                          und Notizen (KLA/KLA2/LK/LEI = Arbeit/Test, HAU = Hausaufgabe,
+//                                          STU = Stundenbericht → Thema der Stunde)
 //  - GET /time-tables/current            → no_school_dates (Ferien, Feiertage, schulfreie Tage)
 
 export const BESTE_SCHULE_BASE = "https://beste.schule/api";
 
 const EXAM_CODES = new Set(["KLA", "KLA2", "LK", "LEI"]);
 const HOMEWORK_CODES = new Set(["HAU"]);
+/** Stundenbericht: was die Lehrkraft im Klassenbuch als Inhalt der Stunde einträgt → Thema der Stunde. */
+const LESSON_REPORT_CODE = "STU";
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export interface BsStudent {
@@ -26,6 +29,8 @@ export interface ParsedLesson {
   subject: string;
   subject_short: string | null;
   cancelled: boolean;
+  /** Inhalt der Stunde aus dem Stundenbericht (STU), höchstens 300 Zeichen. */
+  topic: string | null;
 }
 
 export interface ParsedEvent {
@@ -93,10 +98,13 @@ export function parseJournalDays(body: unknown): ParsedDays {
       const subj = subjectOf(lesson);
       if (!subj) continue;
       const cancelled = lesson.status === "canceled" || lesson.status === "cancelled";
+      const report = arr(lesson.notes).map(obj).find((n) => str(obj(n?.type)?.local_id) === LESSON_REPORT_CODE);
+      const reportText = report ? str(report.description) : null;
+      const topic = reportText ? reportText.replace(/\s+/g, " ").slice(0, 300) : null;
       const key = `${date}#${period}`;
       const prev = lessons.get(key);
       // Zwei Einträge in derselben Stunde: der stattfindende gewinnt vor dem ausgefallenen
-      if (!prev || (prev.cancelled && !cancelled)) lessons.set(key, { date, period, ...subj, cancelled });
+      if (!prev || (prev.cancelled && !cancelled)) lessons.set(key, { date, period, ...subj, cancelled, topic });
 
       for (const n of arr(lesson.notes)) {
         const note = obj(n);

@@ -4,6 +4,7 @@ import { db, loadOwnSession, loadSettings, requireChild, requireStatus, setFlagg
 import { corsHeaders, HttpError, str, uuid } from "../../_shared/http.ts";
 import { checkDailyLimit, kindText, photoBlocks, SORGE_MARKER, streamText, systemPrompt } from "../../_shared/ai.ts";
 import { loadExamMemory, MEMORY_RULES } from "../../_shared/memory.ts";
+import { classbookContext } from "../../_shared/schoolday.ts";
 
 const MAX_FOLLOW_UPS = 5;
 
@@ -52,12 +53,15 @@ export default async function handler(req: Request, body: Record<string, unknown
     .order("created_at");
   const photoList = photos ?? [];
 
+  // Klassenbuch-Themen aus beste.schule (optional, nur beim ersten Aufruf gebraucht)
+  const classbook = isFirst ? await classbookContext(caller.userId, session.subject, session.date, session.mode === "exam_prep") : "";
   const intro = [
     `Fach: ${session.subject}`,
     session.mode === "exam_prep" ? "Modus: Vorbereitung auf eine Klassenarbeit." : "",
     session.notes ? `Worum ging es im Unterricht: ${kindText(session.notes)}` : "",
     `Wo das Kind hängt: ${kindText(session.struggle)}`,
     session.topics ? `Themen der Klassenarbeit: ${kindText(session.topics)}` : "",
+    classbook,
     photoList.length ? `Dazu ${photoList.length} Foto(s) vom Unterrichtsstoff.` : "Keine Fotos.",
   ].filter(Boolean).join("\n");
 

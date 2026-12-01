@@ -19,6 +19,7 @@ export interface Profile {
   family_id: string;
   role: "parent" | "child";
   display_name: string;
+  nickname: string | null;
   grade: number | null;
   active: boolean;
 }
@@ -49,7 +50,7 @@ export async function getCaller(req: Request): Promise<Caller> {
   if (error || !data.user) throw new HttpError(401, "Bitte melde dich neu an.");
   const { data: profile, error: pErr } = await db()
     .from("profiles")
-    .select("id, family_id, role, display_name, grade, active")
+    .select("id, family_id, role, display_name, nickname, grade, active")
     .eq("id", data.user.id)
     .maybeSingle();
   if (pErr) throw new HttpError(500, "Dein Profil konnte nicht geladen werden.", pErr.message);
