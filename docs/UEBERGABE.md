@@ -33,6 +33,7 @@ Elternbereich → **Konten**:
 ## 4. Elternbereich im Überblick
 
 - **Übersicht:** Kontostand, Serie, Einheiten dieser Woche, ausgezahlt gesamt; **Auszahlen** (bucht den ganzen Kontostand als ausgezahlt, mit Bestätigung); Status der nächtlichen Sicherung; Hinweis, falls die KI Anzeichen von Belastung bemerkt hat.
+- **Übersicht** zeigt pro Kind außerdem die nächsten Klassenarbeiten (mit beste.schule).
 - **Einheiten:** jede Einheit mit „hing bei“, Erklärung, Aufgaben mit Antworten, Korrektur und Musterlösung, allen Fotos (antippen = groß) und der Zusammenfassung.
 - **Einstellungen:** Betrag pro Tag, Bonus, Wochenlimit, Pflichtfoto-Fächer, KI-Anfragen pro Tag.
 
@@ -58,11 +59,16 @@ Mein direkter Zugang ist seit dem Go-live abgeschaltet. Änderungen gehen über 
 
 Vor jedem Deploy laufen automatisch alle Tests gegen eine leere lokale Datenbank auf GitHub (nie gegen eure echten Daten).
 
-## 8. Was in Phase 2 (beste.schule) von dir gebraucht wird
+## 8. beste.schule (Phase 2, live seit 1.12.2026)
 
-1. **beste.schule-Token:** pro beste.schule-Konto im Benutzerkonto unter *API → Personal Access Token*, nur **Lesezugriff auf die API** (`api:read`) ankreuzen. Bis Phase 2 im Passwort-Manager aufbewahren; ich zeige dir dann, wo du ihn sicher einträgst (nicht in den Chat).
-2. Den Deploy-Zugang aus Abschnitt 7.
-3. Eine kurze Bestätigung, ob beide Kinder Stundenplan, Vertretungen und Klassenarbeiten in beste.schule sehen.
+- **Verbinden:** Elternbereich → *Konten* → *Schulzugang (beste.schule)* → „Mit beste.schule verbinden“ → Token aus dem Passwort-Manager einfügen → *Prüfen* → die gefundenen Kinder den App-Kindern zuordnen → *Verbinden*. Der Token wird verschlüsselt gespeichert und nie wieder angezeigt.
+- **Token erstellen/erneuern:** in beste.schule unter *Benutzerkonto → API → Personal Access Token*, nur **Lesezugriff auf die API** (`api:read`). Läuft er ab, steht beim Kind „Fehler … Token abgelaufen“ – dann „Token erneuern“.
+- **Was die Kinder sehen:** auf der Startseite ihre Fächer des Tages (vor 15 Uhr die des letzten Schultags), ausgefallene durchgestrichen; bei einer Klassenarbeit oder einem Test in den nächsten Tagen (Einstellung „Prüfungsmodus ab … Tage“) eine Karte mit **Dafür üben**. Im Prüfungsmodus greift die KI auf frühere Einheiten im selben Fach zurück.
+- **Mein Heft:** Link unten auf der Startseite. Alle eigenen Einheiten nach Fach und Datum zum Nachlesen, ohne Geldbeträge.
+- **Vorlesen:** Knopf 🔊 unter jeder Erklärung und bei jeder Aufgabe (Sprachausgabe des Handys, kostenlos).
+- **Abgleich:** werktags um 6:00 und 14:30 Uhr automatisch, sonst *Jetzt abgleichen*. Noten und Fehlzeiten werden nie abgerufen.
+- **Fällt beste.schule aus**, wählen die Kinder ihr Fach wie bisher selbst; der Fehler steht im Elternbereich beim Kind.
+- **Nach einer Wiederherstellung** den Token neu eintragen (er ist bewusst nicht in der Sicherung).
 
 ## 9. Technisches (für später)
 
