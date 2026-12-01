@@ -82,8 +82,9 @@ jobs:
       - name: Migrationen anwenden
         if: steps.check.outputs.skip != 'true'
         run: |
-          supabase link --project-ref "$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
-          supabase db push --password "$SUPABASE_DB_PASSWORD"
+          supabase link --project-ref "$PROJECT_REF"
+          supabase db push --remote="$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD" --dry-run
+          supabase db push --remote="$PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
       - name: Edge Function deployen
         if: steps.check.outputs.skip != 'true'
         run: supabase functions deploy api --project-ref "$PROJECT_REF" --no-verify-jwt
