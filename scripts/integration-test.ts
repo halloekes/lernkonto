@@ -6,7 +6,7 @@
 //  - backup_dump enthält keine Passwort-Hashes.
 //
 // Aufruf (nach `eval "$(supabase status -o env)"`):
-//   deno run --allow-net --allow-env scripts/integration-test.ts
+//   deno run --node-modules-dir=none --allow-net --allow-env scripts/integration-test.ts
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.119.2";
 import postgres from "npm:postgres@3.4.7";
 
