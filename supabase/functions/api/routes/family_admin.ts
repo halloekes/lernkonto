@@ -1,5 +1,6 @@
 // Konten verwalten. Ersteinrichtung (Familie + erstes Elternkonto) nur mit Einmal-Code.
 // Kinder- und weitere Elternkonten legt ein Elternteil an. Keine E-Mails nötig (email_confirm=true).
+// Jedes Elternteil kann sein eigenes Passwort ändern (mit dem bisherigen Passwort).
 import { db, requireParent } from "../../_shared/db.ts";
 import { HttpError, json, str, uuid } from "../../_shared/http.ts";
 import { sha256Hex } from "../../_shared/jpeg.ts";
@@ -84,6 +85,20 @@ export default async function handler(req: Request, body: Record<string, unknown
       throw new HttpError(404, "Dieses Kind gibt es nicht.");
     }
     const { error } = await db().auth.admin.updateUserById(childId, { password: pw });
+    if (error) throw new HttpError(500, "Das Passwort konnte nicht geändert werden.", error.message);
+    return json({ ok: true });
+  }
+
+  // Eigenes Passwort ändern (Elternkonto): altes Passwort prüfen, dann neues setzen.
+  if (action === "change_own_password") {
+    const oldPw = body.old_password;
+    if (typeof oldPw !== "string" || !oldPw.length || oldPw.length > 72) throw new HttpError(400, "Bitte gib dein bisheriges Passwort ein.");
+    const pw = password(body);
+    if (pw === oldPw) throw new HttpError(400, "Das neue Passwort muss sich vom bisherigen unterscheiden.");
+    const { data: ok, error: checkErr } = await db().rpc("check_own_password", { p_user: caller.userId, p_password: oldPw });
+    if (checkErr) throw new HttpError(500, "Das Passwort konnte nicht geprüft werden.", checkErr.message);
+    if (ok !== true) throw new HttpError(403, "Das bisherige Passwort stimmt nicht.");
+    const { error } = await db().auth.admin.updateUserById(caller.userId, { password: pw });
     if (error) throw new HttpError(500, "Das Passwort konnte nicht geändert werden.", error.message);
     return json({ ok: true });
   }

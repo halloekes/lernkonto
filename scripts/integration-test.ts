@@ -251,6 +251,23 @@ try {
     check("beste.schule: Backup enthält schulfreie Tage, aber keinen Token",
       Array.isArray(dump2?.school_free_days) && dump2.school_free_days.length >= 60 && !JSON.stringify(dump2).includes(MOCK_TOKEN));
   }
+
+  // Eigenes Passwort ändern (Elternkonto)
+  const newPw = pw + "-neu";
+  const wrongOld = await call("family_admin", { action: "change_own_password", old_password: "falsch-falsch", password: newPw }, parent.token);
+  check("Eigenes Passwort: falsches bisheriges Passwort abgelehnt", wrongOld.status === 403, wrongOld);
+  const tooShort = await call("family_admin", { action: "change_own_password", old_password: pw, password: "kurz" }, parent.token);
+  check("Eigenes Passwort: neues unter 8 Zeichen abgelehnt", tooShort.status === 400, tooShort);
+  const asChildPw = await call("family_admin", { action: "change_own_password", old_password: pw, password: newPw }, child.token);
+  check("Eigenes Passwort: Kind darf diese Aktion nicht", asChildPw.status === 403, asChildPw);
+  const changed = await call("family_admin", { action: "change_own_password", old_password: pw, password: newPw }, parent.token);
+  check("Eigenes Passwort: Änderung mit richtigem bisherigen Passwort", changed.status === 200, changed);
+  const probe = createClient(API_URL, ANON, { auth: { persistSession: false, autoRefreshToken: false } });
+  const withNew = await probe.auth.signInWithPassword({ email: parentMail, password: newPw });
+  const withOld = await probe.auth.signInWithPassword({ email: parentMail, password: pw });
+  check("Eigenes Passwort: Anmeldung mit neuem klappt, mit altem nicht", !withNew.error && !!withOld.error, { neu: withNew.error?.message, alt: withOld.error?.message });
+  const pwRpc = await parent.client.rpc("check_own_password", { p_user: crypto.randomUUID(), p_password: "x" });
+  check("Eigenes Passwort: Prüffunktion für Nutzer nicht aufrufbar", !!pwRpc.error, pwRpc.data);
 } catch (e) {
   failed++;
   console.log(`FAIL Abbruch – ${e instanceof Error ? e.message : String(e)}`);

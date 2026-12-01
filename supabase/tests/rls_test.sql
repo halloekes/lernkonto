@@ -326,6 +326,15 @@ begin
   if n <> 2 then raise exception 'FAIL: Eltern sehen % Termine statt 2', n; end if; checks := checks + 1;
   execute 'reset role';
 
+  -- Passwort-Prüfung nur für service_role (Edge Function)
+  if has_function_privilege('authenticated', 'public.check_own_password(uuid, text)', 'execute')
+     or has_function_privilege('anon', 'public.check_own_password(uuid, text)', 'execute') then
+    raise exception 'FAIL: check_own_password für Nutzer ausführbar';
+  end if; checks := checks + 1;
+  if not has_function_privilege('service_role', 'public.check_own_password(uuid, text)', 'execute') then
+    raise exception 'FAIL: service_role kann Passwort nicht prüfen';
+  end if; checks := checks + 1;
+
   -- Token-Funktionen nur für service_role
   if has_function_privilege('authenticated', 'public.school_secret_read(uuid)', 'execute')
      or has_function_privilege('anon', 'public.school_secret_read(uuid)', 'execute')
