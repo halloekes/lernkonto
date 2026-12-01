@@ -117,3 +117,13 @@ describe("Backup-Größe", () => {
     expect(BACKUP_WARN_BYTES).toBe(1073741824);
   });
 });
+
+import { SORGE_TEXT } from "./care";
+
+describe("Text bei Anzeichen von Belastung", () => {
+  it("ermutigt, jederzeit mit Mama oder Papa zu reden, ohne Telefonnummer", () => {
+    expect(SORGE_TEXT).toContain("Mama oder Papa");
+    expect(SORGE_TEXT).toContain("jederzeit");
+    expect(SORGE_TEXT).not.toMatch(/\d{3}\s?\d{3}|Kummer/i);
+  });
+});

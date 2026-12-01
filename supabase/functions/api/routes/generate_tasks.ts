@@ -1,7 +1,7 @@
 // Übungsaufgaben erzeugen (SPEC 5.2 Schritt 3). Lösung bleibt auf dem Server; Client bekommt Frage + Tipp.
 import { db, loadOwnSession, loadSettings, requireChild, requireStatus, setFlagged } from "../../_shared/db.ts";
 import { HttpError, json, uuid } from "../../_shared/http.ts";
-import { callJson, checkDailyLimit, kindText, photoBlocks, systemPrompt } from "../../_shared/ai.ts";
+import { callJson, checkDailyLimit, kindText, photoBlocks, SORGE_MESSAGE, systemPrompt } from "../../_shared/ai.ts";
 import { loadExamMemory, MEMORY_RULES } from "../../_shared/memory.ts";
 import { classbookContext } from "../../_shared/schoolday.ts";
 
@@ -105,7 +105,7 @@ Setze „sorge“ auf true, wenn das Kind in seinen Texten Anzeichen von Belastu
     return json({
       tasks: [],
       flagged: true,
-      message: "Lass uns heute mal nicht weiterüben. Wenn dich etwas beschäftigt, sprich mit deinen Eltern oder einer Vertrauensperson. Du kannst auch die Nummer gegen Kummer anrufen: 116 111 (kostenlos und anonym).",
+      message: SORGE_MESSAGE,
     });
   }
 

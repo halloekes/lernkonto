@@ -9,6 +9,7 @@ import { ReadAloud } from "../../components/ReadAloud";
 import { BonusPath, LevelBar, StickerShelf, WeekStrip } from "../../components/ProgressBits";
 import { Confetti } from "../../components/Confetti";
 import { callName, newStickers, type Progress } from "../../lib/progress";
+import { SORGE_TEXT } from "../../lib/care";
 
 type Step = "stoff" | "erklaerung" | "aufgaben" | "zusammenfassung" | "fertig" | "sorge" | "beendet";
 
@@ -54,8 +55,6 @@ interface CompleteResult {
 const MAX_FOLLOW_UPS = 5;
 // Keine sichtbare Grenze; technische Obergrenze wie auf dem Server (upload_url.ts)
 const MAX_PHOTOS = 20;
-const SORGE_TEXT =
-  "Lass uns heute mal nicht weiterüben. Wenn dich etwas beschäftigt, sprich mit deinen Eltern oder einer Vertrauensperson. Du kannst auch die Nummer gegen Kummer anrufen: 116 111 – kostenlos und anonym.";
 
 const STEP_LABELS: [Step, string][] = [
   ["stoff", "Stoff"],

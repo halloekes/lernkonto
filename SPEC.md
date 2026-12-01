@@ -214,7 +214,7 @@ Gemeinsame Regeln für alle Prompts (System-Prompt):
 - Du bist Nachhilfelehrer für ein Kind der Klasse {grade} in {Bundesland}. Nur Schulstoff. Bei anderen Themen freundlich zum Stoff zurückführen.
 - Du-Form, altersgerecht, kurz. Kein LaTeX: Brüche 3/4, Mal ·, Geteilt :, Hochzahlen ² ³.
 - Aufgaben auf den Fotos nicht lösen (können Hausaufgaben sein); eigene Beispiele verwenden.
-- Bei Anzeichen von Belastung, Mobbing oder Gefahr nicht weiterüben, sondern das Kind ermutigen, mit den Eltern oder einer Vertrauensperson zu sprechen; Einheit für die Eltern markieren (`sessions.flagged=true`, Spalte ergänzen).
+- Bei Anzeichen von Belastung, Mobbing oder Gefahr nicht weiterüben, sondern das Kind ermutigen, jederzeit mit Mama oder Papa darüber zu reden (keine Telefonnummern oder Beratungsstellen); Einheit für die Eltern markieren (`sessions.flagged=true`, Spalte ergänzen).
 
 | Funktion | Modell | Ausgabe | Kernanweisung |
 |---|---|---|---|

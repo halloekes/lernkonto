@@ -17,7 +17,7 @@ Funktioniert im Browser auf Handy, Tablet und Computer. Alles, was die Kinder ei
 Elternbereich → **Konten**:
 
 - **Kind anlegen:** Name, Klasse, E-Mail, Passwort. Ohne eigene Mail-Adresse nimm deine Gmail-Adresse mit Zusatz, z. B. `deinname+kind1@gmail.com`. Es werden keine Mails verschickt; die Adresse ist nur der Login-Name.
-- **Zweites Elternkonto anlegen:** genauso, mit der Adresse des anderen Elternteils. Beide Elternkonten haben die gleichen Rechte.
+- **Weiteres Elternkonto anlegen:** genauso, mit der Adresse des anderen Elternteils. Alle Elternkonten haben die gleichen Rechte und sehen alle Kinder der Familie. Sie stehen unter *Konten → Elternkonten*.
 - Passwort vergessen? Unter Konten beim Kind auf **Ändern** → neues Passwort eintragen.
 - **Spitzname:** beim Kind auf **Ändern** → „Spitzname“ (z. B. „Kiki“ für Kim). Damit begrüßt die App das Kind.
 

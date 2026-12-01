@@ -1,11 +1,12 @@
 // Kinder (Name, Klasse, Login) und weiteres Elternkonto anlegen, Kinder-Passwort neu setzen.
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../../lib/api";
 import { supabase, type Profile } from "../../lib/supabase";
 import type { Child } from "./Parent";
 import SchoolAccess from "./SchoolAccess";
 
 export default function Accounts({ profile, children, onChanged }: { profile: Profile; children: Child[]; onChanged: () => void }) {
+  const [reloadParents, setReloadParents] = useState(0);
   return (
     <>
       <div className="page">
@@ -15,7 +16,8 @@ export default function Accounts({ profile, children, onChanged }: { profile: Pr
       </div>
       <SchoolAccess children={children} />
       <NewAccount kind="child" onChanged={onChanged} />
-      <NewAccount kind="parent" onChanged={onChanged} />
+      <ParentList profile={profile} reload={reloadParents} />
+      <NewAccount kind="parent" onChanged={() => { setReloadParents((n) => n + 1); onChanged(); }} />
       <p className="muted small">Angemeldet als {profile.display_name} ({profile.login_email}).</p>
     </>
   );
@@ -74,6 +76,27 @@ function ChildRow({ child, onChanged }: { child: Child; onChanged: () => void })
   );
 }
 
+/** Alle Elternkonten der Familie (gleiche Rechte, sehen alle Kinder der Familie). */
+function ParentList({ profile, reload }: { profile: Profile; reload: number }) {
+  const [parents, setParents] = useState<{ id: string; display_name: string; login_email: string | null }[] | null>(null);
+  useEffect(() => {
+    supabase.from("profiles").select("id, display_name, login_email").eq("role", "parent").order("created_at")
+      .then(({ data }) => setParents(data ?? []));
+  }, [reload]);
+  return (
+    <div className="page">
+      <h2>Elternkonten</h2>
+      <p className="muted small">Alle Elternkonten haben die gleichen Rechte und sehen alle Kinder dieser Familie.</p>
+      {parents === null ? <p className="muted">Lädt …</p> : parents.map((p) => (
+        <div key={p.id} style={{ padding: "6px 0", borderBottom: "1px solid var(--line)" }}>
+          <strong>{p.display_name}</strong>{p.id === profile.id && <span className="muted"> (du)</span>}
+          <div className="small muted">Login: {p.login_email}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function NewAccount({ kind, onChanged }: { kind: "child" | "parent"; onChanged: () => void }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ display_name: "", grade: "", email: "", password: "" });
@@ -105,7 +128,7 @@ function NewAccount({ kind, onChanged }: { kind: "child" | "parent"; onChanged: 
     }
   }
 
-  const title = kind === "child" ? "Kind anlegen" : "Zweites Elternkonto anlegen";
+  const title = kind === "child" ? "Kind anlegen" : "Weiteres Elternkonto anlegen";
   if (!open) return <p><button className="secondary block" onClick={() => setOpen(true)}>{title}</button></p>;
 
   return (
