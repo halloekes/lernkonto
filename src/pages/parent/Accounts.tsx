@@ -18,6 +18,7 @@ export default function Accounts({ profile, children, onChanged }: { profile: Pr
       <NewAccount kind="child" onChanged={onChanged} />
       <ParentList profile={profile} reload={reloadParents} />
       <NewAccount kind="parent" onChanged={() => { setReloadParents((n) => n + 1); onChanged(); }} />
+      <OwnPassword profile={profile} />
       <p className="muted small">Angemeldet als {profile.display_name} ({profile.login_email}).</p>
     </>
   );
@@ -72,6 +73,58 @@ function ChildRow({ child, onChanged }: { child: Child; onChanged: () => void })
       <input id={`p${child.id}`} type="text" autoComplete="off" minLength={8} value={pw} onChange={(e) => setPw(e.target.value)} />
       {msg && <p className="error">{msg}</p>}
       <p className="row"><button type="submit">Speichern</button><button type="button" className="secondary" onClick={() => setEdit(false)}>Abbrechen</button></p>
+    </form>
+  );
+}
+
+/** Eigenes Passwort ändern: altes Passwort wird auf dem Server geprüft. */
+function OwnPassword({ profile }: { profile: Profile }) {
+  const [open, setOpen] = useState(false);
+  const [oldPw, setOldPw] = useState("");
+  const [newPw, setNewPw] = useState("");
+  const [repeat, setRepeat] = useState("");
+  const [error, setError] = useState("");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    setMsg("");
+    if (newPw.length < 8) return setError("Das neue Passwort braucht mindestens 8 Zeichen.");
+    if (newPw !== repeat) return setError("Die beiden neuen Passwörter stimmen nicht überein.");
+    setBusy(true);
+    try {
+      await api("family_admin", { action: "change_own_password", old_password: oldPw, password: newPw });
+      setOldPw("");
+      setNewPw("");
+      setRepeat("");
+      setMsg("Dein Passwort ist geändert. Ab jetzt meldest du dich mit dem neuen an.");
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!open) return <p><button className="secondary block" onClick={() => { setOpen(true); setMsg(""); }}>Mein Passwort ändern</button></p>;
+  return (
+    <form className="page" onSubmit={submit}>
+      <h2>Mein Passwort ändern</h2>
+      {/* für Passwort-Manager: zu welchem Login das Passwort gehört */}
+      <input type="email" autoComplete="username" value={profile.login_email ?? ""} readOnly hidden />
+      <label htmlFor="own-old">Bisheriges Passwort</label>
+      <input id="own-old" type="password" autoComplete="current-password" value={oldPw} onChange={(e) => setOldPw(e.target.value)} required maxLength={72} />
+      <label htmlFor="own-new">Neues Passwort (mindestens 8 Zeichen)</label>
+      <input id="own-new" type="password" autoComplete="new-password" minLength={8} maxLength={72} value={newPw} onChange={(e) => setNewPw(e.target.value)} required />
+      <label htmlFor="own-repeat">Neues Passwort wiederholen</label>
+      <input id="own-repeat" type="password" autoComplete="new-password" minLength={8} maxLength={72} value={repeat} onChange={(e) => setRepeat(e.target.value)} required />
+      {error && <p className="error" role="alert">{error}</p>}
+      {msg && <p className="success" role="status">{msg}</p>}
+      <p className="row">
+        <button type="submit" disabled={busy}>{busy ? "Einen Moment …" : "Passwort ändern"}</button>
+        <button type="button" className="secondary" onClick={() => setOpen(false)}>Schließen</button>
+      </p>
     </form>
   );
 }
