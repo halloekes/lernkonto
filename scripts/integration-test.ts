@@ -9,6 +9,7 @@
 //   deno run --node-modules-dir=none --allow-net --allow-env scripts/integration-test.ts
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.119.2";
 import postgres from "npm:postgres@3.4.7";
+import { MOCK_TOKEN } from "./mock-beste-schule-token.ts";
 
 const env = (...names: string[]) => {
   for (const n of names) {
@@ -149,6 +150,74 @@ try {
   check("backup_dump enthält die Konten", users.some((u) => u.email === childMail) && users.some((u) => u.email === parentMail));
   check("backup_dump enthält keine Passwort-Hashes", users.every((u) => !("encrypted_password" in u)) && !JSON.stringify(dump).includes("$2a$"));
   check("backup_dump für Kind/Eltern nicht aufrufbar", !!(await child.client.rpc("backup_dump")).error && !!(await parent.client.rpc("backup_dump")).error);
+
+  // --- 5. beste.schule (Phase 2) gegen den Ersatzserver mit echten, anonymisierten Antworten ---
+  if (Deno.env.get("WITH_BESTE_SCHULE_MOCK")) {
+    const bad = await call("school_admin", { action: "preview", token: "FALSCHER-TOKEN-0123456789abc" }, parent.token);
+    check("beste.schule: falscher Token → verständlicher Fehler", bad.status === 400 && String(bad.data.error).includes("abgelehnt"), bad);
+    const asChild = await call("school_admin", { action: "preview", token: MOCK_TOKEN }, child.token);
+    check("beste.schule: Kind darf den Schulzugang nicht verwalten", asChild.status === 403, asChild);
+    const prev = await call("school_admin", { action: "preview", token: MOCK_TOKEN }, parent.token);
+    const bsStudents = (prev.data.students ?? []) as { id: string }[];
+    check("beste.schule: Vorschau zeigt beide Kinder im Konto", prev.status === 200 && bsStudents.length === 2, prev);
+    check("beste.schule: Vorschau gibt den Token nicht zurück", !JSON.stringify(prev.data).includes(MOCK_TOKEN));
+
+    const link = await call("school_admin", { action: "link", token: MOCK_TOKEN, mapping: [{ child_id: childId, student_id: bsStudents[0]?.id }] }, parent.token);
+    const linkResults = (link.data.results ?? []) as { ok: boolean }[];
+    check("beste.schule: verbinden und erster Abgleich", link.status === 200 && linkResults[0]?.ok === true, link);
+
+    const [row] = await sql`select status, vault_secret_id, external_student_id, last_error from public.school_links where child_id = ${childId}`;
+    check("beste.schule: Verbindung ok, Token liegt im Vault", row?.status === "ok" && !!row?.vault_secret_id && !JSON.stringify(row).includes(MOCK_TOKEN), row);
+    const [vaultRow] = await sql`select decrypted_secret from vault.decrypted_secrets where id = ${row?.vault_secret_id}`;
+    check("beste.schule: Vault entschlüsselt den Token", vaultRow?.decrypted_secret === MOCK_TOKEN);
+    const [raw] = await sql`select secret from vault.secrets where id = ${row?.vault_secret_id}`;
+    check("beste.schule: Token im Vault verschlüsselt (nicht im Klartext)", !!raw && !String(raw.secret).includes(MOCK_TOKEN));
+
+    const [{ n: lessonCount }] = await sql`select count(*)::int as n from public.lessons where child_id = ${childId} and source = 'beste_schule'`;
+    const [{ n: examCount }] = await sql`select count(*)::int as n from public.school_events where child_id = ${childId} and kind = 'exam'`;
+    const [{ n: freeCount }] = await sql`select count(*)::int as n from public.school_free_days where child_id = ${childId}`;
+    check("beste.schule: Stunden gespeichert (48 aus dem Fixture)", lessonCount === 48, lessonCount);
+    check("beste.schule: Klassenarbeiten/Tests gespeichert (3)", examCount === 3, examCount);
+    check("beste.schule: schulfreie Tage gespeichert", freeCount >= 60, freeCount);
+
+    const { count: childSees } = await child.client.from("school_events").select("id", { count: "exact", head: true });
+    check("beste.schule: Kind liest eigene Termine (RLS)", (childSees ?? 0) >= 3, childSees);
+    const { data: childLinks } = await child.client.from("school_links").select("id");
+    check("beste.schule: Kind sieht keine Zugangsdaten", (childLinks ?? []).length === 0, childLinks);
+
+    const today = await call("today", {}, child.token);
+    const school = today.data.school as { connected?: boolean; lessons?: unknown[]; exams?: unknown[] } | undefined;
+    check("beste.schule: Heute-Screen meldet Verbindung", today.status === 200 && school?.connected === true, today.data.school);
+
+    // erneuter Abgleich (idempotent) und Cron-Zugang
+    const again = await call("sync_school", {}, parent.token);
+    const [{ n: lessonCount2 }] = await sql`select count(*)::int as n from public.lessons where child_id = ${childId} and source = 'beste_schule'`;
+    check("beste.schule: zweiter Abgleich legt nichts doppelt an", again.status === 200 && lessonCount2 === lessonCount, { again, lessonCount2 });
+    const cronBad = await fetch(`${API_URL}/functions/v1/api/sync_school`, {
+      method: "POST", headers: { "content-type": "application/json", apikey: ANON, "x-cron-token": "falsch" }, body: "{}",
+    });
+    await cronBad.body?.cancel();
+    check("beste.schule: Cron mit falschem Token abgelehnt", cronBad.status === 403, cronBad.status);
+    const [cronTok] = await sql`select decrypted_secret from vault.decrypted_secrets where name = 'school_sync_cron_token'`;
+    const cronOk = await fetch(`${API_URL}/functions/v1/api/sync_school`, {
+      method: "POST", headers: { "content-type": "application/json", apikey: ANON, "x-cron-token": cronTok.decrypted_secret }, body: "{}",
+    });
+    const cronBody = await cronOk.json();
+    check("beste.schule: Cron-Abgleich läuft", cronOk.status === 200 && cronBody.ok === 1, cronBody);
+
+    // Prüfungsmodus: eigener Termin ok, fremder/erfundener Termin abgelehnt
+    const [exam] = await sql`select id, subject from public.school_events where child_id = ${childId} and kind = 'exam' limit 1`;
+    const prep = await call("session", { action: "start", subject: exam.subject, struggle: "Ich will üben", mode: "exam_prep", topics: "Thema", exam_event_id: exam.id }, child.token);
+    check("beste.schule: „Dafür üben“ startet Prüfungsmodus mit Termin", prep.status === 200, prep);
+    const [prepRow] = await sql`select mode, exam_event_id from public.sessions where id = ${String((prep.data.session as { id: string })?.id)}`;
+    check("beste.schule: Einheit ist mit der Klassenarbeit verknüpft", prepRow?.mode === "exam_prep" && prepRow?.exam_event_id === exam.id, prepRow);
+    const prepBad = await call("session", { action: "start", subject: "Mathe", struggle: "Ich will üben", mode: "exam_prep", exam_event_id: crypto.randomUUID() }, child.token);
+    check("beste.schule: fremder Termin wird abgelehnt", prepBad.status === 404, prepBad);
+
+    const { data: dump2 } = await admin.rpc("backup_dump");
+    check("beste.schule: Backup enthält schulfreie Tage, aber keinen Token",
+      Array.isArray(dump2?.school_free_days) && dump2.school_free_days.length >= 60 && !JSON.stringify(dump2).includes(MOCK_TOKEN));
+  }
 } catch (e) {
   failed++;
   console.log(`FAIL Abbruch – ${e instanceof Error ? e.message : String(e)}`);

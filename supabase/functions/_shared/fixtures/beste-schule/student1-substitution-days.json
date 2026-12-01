@@ -1,0 +1,1791 @@
+{
+  "status": 200,
+  "body": {
+    "data": [
+      {
+        "id": 1357,
+        "date": "2026-11-24",
+        "notes": [
+          "«Text 1367: notes»",
+          "«Text 1368: notes»"
+        ],
+        "lessons": [
+          {
+            "id": 1426,
+            "nr": 1,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1357,
+              "date": "2026-11-24",
+              "notes": [
+                "«Text 1369: notes»",
+                "«Text 1370: notes»"
+              ]
+            },
+            "subject": {
+              "id": 1175,
+              "local_id": "GEO",
+              "name": "Geographie",
+              "for": "«Text 1371: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1176,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          },
+          {
+            "id": 1427,
+            "nr": 2,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1357,
+              "date": "2026-11-24",
+              "notes": [
+                "«Text 1372: notes»",
+                "«Text 1373: notes»"
+              ]
+            },
+            "subject": {
+              "id": 1175,
+              "local_id": "GEO",
+              "name": "Geographie",
+              "for": "«Text 1374: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1176,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          },
+          {
+            "id": 1428,
+            "nr": 3,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1357,
+              "date": "2026-11-24",
+              "notes": [
+                "«Text 1375: notes»",
+                "«Text 1376: notes»"
+              ]
+            },
+            "subject": {
+              "id": 1052,
+              "local_id": "DE",
+              "name": "Deutsch",
+              "for": "«Text 1377: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1164,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          },
+          {
+            "id": 1429,
+            "nr": 4,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1357,
+              "date": "2026-11-24",
+              "notes": [
+                "«Text 1378: notes»",
+                "«Text 1379: notes»"
+              ]
+            },
+            "subject": {
+              "id": 1052,
+              "local_id": "DE",
+              "name": "Deutsch",
+              "for": "«Text 1380: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1164,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          },
+          {
+            "id": 1430,
+            "nr": 5,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1357,
+              "date": "2026-11-24",
+              "notes": [
+                "«Text 1381: notes»",
+                "«Text 1382: notes»"
+              ]
+            },
+            "subject": {
+              "id": 1102,
+              "local_id": "FR",
+              "name": "Französisch",
+              "for": "«Text 1383: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1170,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          },
+          {
+            "id": 1431,
+            "nr": 6,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1357,
+              "date": "2026-11-24",
+              "notes": [
+                "«Text 1384: notes»",
+                "«Text 1385: notes»"
+              ]
+            },
+            "subject": {
+              "id": 1102,
+              "local_id": "FR",
+              "name": "Französisch",
+              "for": "«Text 1386: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1170,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": 1366,
+        "date": "2026-11-25",
+        "notes": [
+          "«Text 1387: notes»"
+        ],
+        "lessons": [
+          {
+            "id": 1432,
+            "nr": 4,
+            "status": "planned",
+            "notes": [],
+            "day": {
+              "id": 1366,
+              "date": "2026-11-25",
+              "notes": [
+                "«Text 1388: notes»"
+              ]
+            },
+            "subject": {
+              "id": 1001,
+              "local_id": "MA",
+              "name": "Mathematik",
+              "for": "«Text 1389: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1185,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              },
+              {
+                "id": 1188,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          },
+          {
+            "id": 1433,
+            "nr": 1,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1366,
+              "date": "2026-11-25",
+              "notes": [
+                "«Text 1390: notes»"
+              ]
+            },
+            "subject": {
+              "id": 1096,
+              "local_id": "EN",
+              "name": "Englisch",
+              "for": "«Text 1391: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1097,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          },
+          {
+            "id": 1434,
+            "nr": 2,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1366,
+              "date": "2026-11-25",
+              "notes": [
+                "«Text 1392: notes»"
+              ]
+            },
+            "subject": {
+              "id": 1096,
+              "local_id": "EN",
+              "name": "Englisch",
+              "for": "«Text 1393: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1097,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          },
+          {
+            "id": 1435,
+            "nr": 3,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1366,
+              "date": "2026-11-25",
+              "notes": [
+                "«Text 1394: notes»"
+              ]
+            },
+            "subject": {
+              "id": 1001,
+              "local_id": "MA",
+              "name": "Mathematik",
+              "for": "«Text 1395: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1185,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          },
+          {
+            "id": 1436,
+            "nr": 5,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1366,
+              "date": "2026-11-25",
+              "notes": [
+                "«Text 1396: notes»"
+              ]
+            },
+            "subject": {
+              "id": 1028,
+              "local_id": "BIO",
+              "name": "Biologie",
+              "for": "«Text 1397: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1029,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1195,
+                "local_id": "E201"
+              }
+            ]
+          },
+          {
+            "id": 1437,
+            "nr": 6,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1366,
+              "date": "2026-11-25",
+              "notes": [
+                "«Text 1398: notes»"
+              ]
+            },
+            "subject": {
+              "id": 1020,
+              "local_id": "GE",
+              "name": "Geschichte",
+              "for": "«Text 1399: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1181,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": 1373,
+        "date": "2026-11-26",
+        "notes": [],
+        "lessons": [
+          {
+            "id": 1438,
+            "nr": 7,
+            "status": "planned",
+            "notes": [],
+            "day": {
+              "id": 1373,
+              "date": "2026-11-26",
+              "notes": []
+            },
+            "subject": {
+              "id": null,
+              "local_id": null,
+              "name": null,
+              "for": null
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1185,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              },
+              {
+                "id": 1164,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": []
+          },
+          {
+            "id": 1439,
+            "nr": 1,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1373,
+              "date": "2026-11-26",
+              "notes": []
+            },
+            "subject": {
+              "id": 1052,
+              "local_id": "DE",
+              "name": "Deutsch",
+              "for": "«Text 1400: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1164,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          },
+          {
+            "id": 1440,
+            "nr": 2,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1373,
+              "date": "2026-11-26",
+              "notes": []
+            },
+            "subject": {
+              "id": 1052,
+              "local_id": "DE",
+              "name": "Deutsch",
+              "for": "«Text 1401: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1164,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          },
+          {
+            "id": 1441,
+            "nr": 3,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1373,
+              "date": "2026-11-26",
+              "notes": []
+            },
+            "subject": {
+              "id": 1020,
+              "local_id": "GE",
+              "name": "Geschichte",
+              "for": "«Text 1402: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1205,
+              "local_id": "G6",
+              "name": "G6",
+              "meta": 0,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1185,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          },
+          {
+            "id": 1442,
+            "nr": 5,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1373,
+              "date": "2026-11-26",
+              "notes": []
+            },
+            "subject": {
+              "id": 1084,
+              "local_id": "SPO",
+              "name": "Sport",
+              "for": "«Text 1403: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1200,
+              "local_id": "G5",
+              "name": "G5",
+              "meta": 0,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1164,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          },
+          {
+            "id": 1443,
+            "nr": 6,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1373,
+              "date": "2026-11-26",
+              "notes": []
+            },
+            "subject": {
+              "id": 1084,
+              "local_id": "SPO",
+              "name": "Sport",
+              "for": "«Text 1404: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1200,
+              "local_id": "G5",
+              "name": "G5",
+              "meta": 0,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1164,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          },
+          {
+            "id": 1444,
+            "nr": 4,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1373,
+              "date": "2026-11-26",
+              "notes": []
+            },
+            "subject": {
+              "id": 1001,
+              "local_id": "MA",
+              "name": "Mathematik",
+              "for": "«Text 1405: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1208,
+              "local_id": "G7",
+              "name": "G7",
+              "meta": 0,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1185,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": 1382,
+        "date": "2026-11-27",
+        "notes": [
+          "«Text 1406: notes»"
+        ],
+        "lessons": [
+          {
+            "id": 1445,
+            "nr": 1,
+            "status": "planned",
+            "notes": [],
+            "day": {
+              "id": 1382,
+              "date": "2026-11-27",
+              "notes": [
+                "«Text 1407: notes»"
+              ]
+            },
+            "subject": {
+              "id": 1090,
+              "local_id": "PH",
+              "name": "Physik",
+              "for": "«Text 1408: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1091,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1037,
+                "local_id": "1038"
+              },
+              {
+                "id": 1335,
+                "local_id": "E203"
+              }
+            ]
+          },
+          {
+            "id": 1446,
+            "nr": 2,
+            "status": "planned",
+            "notes": [],
+            "day": {
+              "id": 1382,
+              "date": "2026-11-27",
+              "notes": [
+                "«Text 1409: notes»"
+              ]
+            },
+            "subject": {
+              "id": 1090,
+              "local_id": "PH",
+              "name": "Physik",
+              "for": "«Text 1410: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1091,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1037,
+                "local_id": "1038"
+              },
+              {
+                "id": 1335,
+                "local_id": "E203"
+              }
+            ]
+          },
+          {
+            "id": 1447,
+            "nr": 3,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1382,
+              "date": "2026-11-27",
+              "notes": [
+                "«Text 1411: notes»"
+              ]
+            },
+            "subject": {
+              "id": 1084,
+              "local_id": "SPO",
+              "name": "Sport",
+              "for": "«Text 1412: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1071,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1085,
+                "local_id": "Feld2"
+              }
+            ]
+          },
+          {
+            "id": 1448,
+            "nr": 4,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1382,
+              "date": "2026-11-27",
+              "notes": [
+                "«Text 1413: notes»"
+              ]
+            },
+            "subject": {
+              "id": 1084,
+              "local_id": "SPO",
+              "name": "Sport",
+              "for": "«Text 1414: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1071,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1085,
+                "local_id": "Feld2"
+              }
+            ]
+          },
+          {
+            "id": 1449,
+            "nr": 7,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1382,
+              "date": "2026-11-27",
+              "notes": [
+                "«Text 1415: notes»"
+              ]
+            },
+            "subject": {
+              "id": 1001,
+              "local_id": "MA",
+              "name": "Mathematik",
+              "for": "«Text 1416: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1185,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          },
+          {
+            "id": 1450,
+            "nr": 5,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1382,
+              "date": "2026-11-27",
+              "notes": [
+                "«Text 1417: notes»"
+              ]
+            },
+            "subject": {
+              "id": 1230,
+              "local_id": "TC",
+              "name": "Technik/Computer",
+              "for": "«Text 1418: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1231,
+              "local_id": "G8",
+              "name": "G8",
+              "meta": 0,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1122,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1232,
+                "local_id": "1233"
+              }
+            ]
+          },
+          {
+            "id": 1451,
+            "nr": 6,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1382,
+              "date": "2026-11-27",
+              "notes": [
+                "«Text 1419: notes»"
+              ]
+            },
+            "subject": {
+              "id": 1230,
+              "local_id": "TC",
+              "name": "Technik/Computer",
+              "for": "«Text 1420: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1231,
+              "local_id": "G8",
+              "name": "G8",
+              "meta": 0,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1122,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1232,
+                "local_id": "1233"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": 1394,
+        "date": "2026-11-30",
+        "notes": [],
+        "lessons": [
+          {
+            "id": 1452,
+            "nr": 1,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1394,
+              "date": "2026-11-30",
+              "notes": []
+            },
+            "subject": {
+              "id": 1063,
+              "local_id": "LiSSi",
+              "name": "LiSSi",
+              "for": "«Text 1421: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1071,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          },
+          {
+            "id": 1453,
+            "nr": 2,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1394,
+              "date": "2026-11-30",
+              "notes": []
+            },
+            "subject": {
+              "id": 1063,
+              "local_id": "LiSSi",
+              "name": "LiSSi",
+              "for": "«Text 1422: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1071,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          },
+          {
+            "id": 1454,
+            "nr": 3,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1394,
+              "date": "2026-11-30",
+              "notes": []
+            },
+            "subject": {
+              "id": 1096,
+              "local_id": "EN",
+              "name": "Englisch",
+              "for": "«Text 1423: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1097,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          },
+          {
+            "id": 1455,
+            "nr": 4,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1394,
+              "date": "2026-11-30",
+              "notes": []
+            },
+            "subject": {
+              "id": 1096,
+              "local_id": "EN",
+              "name": "Englisch",
+              "for": "«Text 1424: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1097,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          },
+          {
+            "id": 1456,
+            "nr": 5,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1394,
+              "date": "2026-11-30",
+              "notes": []
+            },
+            "subject": {
+              "id": 1240,
+              "local_id": "MU",
+              "name": "Musik",
+              "for": "«Text 1425: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1241,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1242,
+                "local_id": "E213"
+              }
+            ]
+          },
+          {
+            "id": 1457,
+            "nr": 6,
+            "status": "initial",
+            "notes": [],
+            "day": {
+              "id": 1394,
+              "date": "2026-11-30",
+              "notes": []
+            },
+            "subject": {
+              "id": 1240,
+              "local_id": "MU",
+              "name": "Musik",
+              "for": "«Text 1426: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1241,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1242,
+                "local_id": "E213"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": 1403,
+        "date": "2026-12-01",
+        "notes": [],
+        "lessons": [
+          {
+            "id": 1458,
+            "nr": 1,
+            "status": "planned",
+            "notes": [
+              "«Text 1427: notes»"
+            ],
+            "day": {
+              "id": 1403,
+              "date": "2026-12-01",
+              "notes": []
+            },
+            "subject": {
+              "id": 1052,
+              "local_id": "DE",
+              "name": "Deutsch",
+              "for": "«Text 1428: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1164,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              },
+              {
+                "id": 1176,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          },
+          {
+            "id": 1459,
+            "nr": 2,
+            "status": "planned",
+            "notes": [
+              "«Text 1429: notes»"
+            ],
+            "day": {
+              "id": 1403,
+              "date": "2026-12-01",
+              "notes": []
+            },
+            "subject": {
+              "id": 1052,
+              "local_id": "DE",
+              "name": "Deutsch",
+              "for": "«Text 1430: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1164,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              },
+              {
+                "id": 1176,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          },
+          {
+            "id": 1460,
+            "nr": 3,
+            "status": "planned",
+            "notes": [
+              "«Text 1431: notes»"
+            ],
+            "day": {
+              "id": 1403,
+              "date": "2026-12-01",
+              "notes": []
+            },
+            "subject": {
+              "id": 1175,
+              "local_id": "GEO",
+              "name": "Geographie",
+              "for": "«Text 1432: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1164,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              },
+              {
+                "id": 1176,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          },
+          {
+            "id": 1461,
+            "nr": 4,
+            "status": "planned",
+            "notes": [
+              "«Text 1433: notes»"
+            ],
+            "day": {
+              "id": 1403,
+              "date": "2026-12-01",
+              "notes": []
+            },
+            "subject": {
+              "id": 1175,
+              "local_id": "GEO",
+              "name": "Geographie",
+              "for": "«Text 1434: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1164,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              },
+              {
+                "id": 1176,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          },
+          {
+            "id": 1462,
+            "nr": 5,
+            "status": "planned",
+            "notes": [],
+            "day": {
+              "id": 1403,
+              "date": "2026-12-01",
+              "notes": []
+            },
+            "subject": {
+              "id": 1052,
+              "local_id": "DE",
+              "name": "Deutsch",
+              "for": "«Text 1435: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1170,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              },
+              {
+                "id": 1463,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          },
+          {
+            "id": 1464,
+            "nr": 6,
+            "status": "canceled",
+            "notes": [],
+            "day": {
+              "id": 1403,
+              "date": "2026-12-01",
+              "notes": []
+            },
+            "subject": {
+              "id": 1102,
+              "local_id": "FR",
+              "name": "Französisch",
+              "for": "«Text 1436: for»",
+              "tags": []
+            },
+            "group": {
+              "id": 1162,
+              "local_id": "G4",
+              "name": "G4",
+              "meta": 1,
+              "level_id": 1163,
+              "year_id": 1004,
+              "tags": []
+            },
+            "teachers": [
+              {
+                "id": 1170,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              }
+            ],
+            "rooms": [
+              {
+                "id": 1165,
+                "local_id": "E103"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "links": {
+      "first": "«entfernt»",
+      "last": "«entfernt»",
+      "prev": null,
+      "next": null
+    },
+    "meta": {
+      "current_page": 1,
+      "from": 1,
+      "last_page": 1,
+      "links": [
+        {
+          "url": null,
+          "label": "&laquo; Previous",
+          "page": null,
+          "active": false
+        },
+        {
+          "url": "«entfernt»",
+          "label": "1",
+          "page": 1,
+          "active": true
+        },
+        {
+          "url": null,
+          "label": "Next &raquo;",
+          "page": null,
+          "active": false
+        }
+      ],
+      "path": "«Text 1437: path»",
+      "per_page": 10,
+      "to": 6,
+      "total": 6,
+      "version": "0.3"
+    }
+  }
+}

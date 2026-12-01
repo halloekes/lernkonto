@@ -3,6 +3,7 @@ import type Anthropic from "npm:@anthropic-ai/sdk@1.14.0";
 import { db, loadOwnSession, loadSettings, requireChild, requireStatus, setFlagged } from "../../_shared/db.ts";
 import { corsHeaders, HttpError, str, uuid } from "../../_shared/http.ts";
 import { checkDailyLimit, kindText, photoBlocks, SORGE_MARKER, streamText, systemPrompt } from "../../_shared/ai.ts";
+import { loadExamMemory, MEMORY_RULES } from "../../_shared/memory.ts";
 
 const MAX_FOLLOW_UPS = 5;
 
@@ -63,9 +64,14 @@ export default async function handler(req: Request, body: Record<string, unknown
   const messages: Anthropic.MessageParam[] = [];
   let systemExtra: string;
   if (isFirst) {
-    const images = await photoBlocks(photoList.map((p) => p.storage_path));
-    messages.push({ role: "user", content: [...images, { type: "text", text: intro }] });
-    systemExtra = EXPLAIN_RULES;
+    // Prüfungsmodus: frühere Einheiten desselben Fachs als Gedächtnis (SPEC 5.2b)
+    const memory = session.mode === "exam_prep"
+      ? await loadExamMemory(caller.userId, session.subject, session.date, session.id)
+      : { text: "", photoPaths: [] };
+    const images = await photoBlocks([...photoList.map((p) => p.storage_path), ...memory.photoPaths]);
+    const text = memory.text ? `${intro}\n\nFrühere Einheiten in diesem Fach:\n${memory.text}` : intro;
+    messages.push({ role: "user", content: [...images, { type: "text", text }] });
+    systemExtra = memory.text ? `${EXPLAIN_RULES}\n${MEMORY_RULES} Erkläre vor allem die Punkte, an denen das Kind früher schon gehangen hat und die für die Klassenarbeit wichtig sind.` : EXPLAIN_RULES;
   } else {
     // Bilder nur im ersten Aufruf; danach trägt die gespeicherte Erklärung den Kontext.
     for (const m of history ?? []) {

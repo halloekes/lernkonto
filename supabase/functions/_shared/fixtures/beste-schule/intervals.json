@@ -1,0 +1,89 @@
+{
+  "status": 200,
+  "body": {
+    "data": [
+      {
+        "id": 1156,
+        "name": "11/2",
+        "type": "Jhg 11",
+        "from": "2027-02-22",
+        "to": "2027-07-09",
+        "editable_to": "2027-07-09",
+        "included_interval_id": null,
+        "interval_ids": [
+          8322
+        ],
+        "year_id": 1004
+      },
+      {
+        "id": 1160,
+        "name": "HJ 2",
+        "type": "Sek 1",
+        "from": "2027-02-22",
+        "to": "2027-07-09",
+        "editable_to": "2027-07-09",
+        "included_interval_id": 1159,
+        "interval_ids": [
+          8332,
+          8331
+        ],
+        "year_id": 1004
+      },
+      {
+        "id": 1158,
+        "name": "12/2",
+        "type": "Jhg 12",
+        "from": "2027-01-04",
+        "to": "2027-06-18",
+        "editable_to": "2027-06-18",
+        "included_interval_id": null,
+        "interval_ids": [
+          8330
+        ],
+        "year_id": 1004
+      },
+      {
+        "id": 1155,
+        "name": "11/1",
+        "type": "Jhg 11",
+        "from": "2026-08-01",
+        "to": "2027-02-07",
+        "editable_to": "2027-02-07",
+        "included_interval_id": null,
+        "interval_ids": [
+          8321
+        ],
+        "year_id": 1004
+      },
+      {
+        "id": 1159,
+        "name": "HJ 1",
+        "type": "Sek 1",
+        "from": "2026-08-01",
+        "to": "2027-02-05",
+        "editable_to": "2027-02-05",
+        "included_interval_id": null,
+        "interval_ids": [
+          8331
+        ],
+        "year_id": 1004
+      },
+      {
+        "id": 1157,
+        "name": "12/1",
+        "type": "Jhg 12",
+        "from": "2026-08-01",
+        "to": "2026-12-22",
+        "editable_to": "2026-12-22",
+        "included_interval_id": null,
+        "interval_ids": [
+          8324
+        ],
+        "year_id": 1004
+      }
+    ],
+    "meta": {
+      "version": "0.3"
+    }
+  }
+}

@@ -1,0 +1,347 @@
+{
+  "status": 200,
+  "body": {
+    "data": [
+      {
+        "id": "«Text 1173: id»",
+        "calendar_year": 2026,
+        "nr": 48,
+        "year_id": null,
+        "days": [
+          {
+            "id": "2026-11-23",
+            "date": "2026-11-23",
+            "time_name": "«Text 1174: time_name»",
+            "notes": [
+              {
+                "id": 1425,
+                "description": "«Text 1175: description»",
+                "for": "«Text 1176: for»",
+                "type": {
+                  "id": 1352,
+                  "local_id": "KLA",
+                  "name": "Klassenarbeit",
+                  "color": "#FF4136",
+                  "default": 0,
+                  "default_for": "«Text 1177: default_for»",
+                  "journal_notable_type": "«Text 1178: journal_notable_type»"
+                },
+                "group": {
+                  "id": 1002,
+                  "local_id": "G1",
+                  "name": "G1",
+                  "meta": 1,
+                  "level_id": 1003,
+                  "year_id": 1004,
+                  "tags": []
+                },
+                "notable_type": "day"
+              }
+            ]
+          },
+          {
+            "id": "2026-11-24",
+            "date": "2026-11-24",
+            "time_name": "«Text 1179: time_name»",
+            "notes": []
+          },
+          {
+            "id": "2026-11-25",
+            "date": "2026-11-25",
+            "time_name": "«Text 1180: time_name»",
+            "notes": []
+          },
+          {
+            "id": "2026-11-26",
+            "date": "2026-11-26",
+            "time_name": "«Text 1181: time_name»",
+            "notes": []
+          },
+          {
+            "id": "2026-11-27",
+            "date": "2026-11-27",
+            "time_name": "«Text 1182: time_name»",
+            "notes": []
+          }
+        ],
+        "week_types": [
+          "A"
+        ]
+      },
+      {
+        "id": "«Text 1183: id»",
+        "calendar_year": 2026,
+        "nr": 49,
+        "year_id": null,
+        "days": [
+          {
+            "id": "2026-11-30",
+            "date": "2026-11-30",
+            "time_name": "«Text 1184: time_name»",
+            "notes": []
+          },
+          {
+            "id": "2026-12-01",
+            "date": "2026-12-01",
+            "time_name": "«Text 1185: time_name»",
+            "notes": [
+              {
+                "id": 1351,
+                "description": "«Text 1186: description»",
+                "for": "«Text 1187: for»",
+                "type": {
+                  "id": 1352,
+                  "local_id": "KLA",
+                  "name": "Klassenarbeit",
+                  "color": "#FF4136",
+                  "default": 0,
+                  "default_for": "«Text 1188: default_for»",
+                  "journal_notable_type": "«Text 1189: journal_notable_type»"
+                },
+                "group": {
+                  "id": 1002,
+                  "local_id": "G1",
+                  "name": "G1",
+                  "meta": 1,
+                  "level_id": 1003,
+                  "year_id": 1004,
+                  "tags": []
+                },
+                "notable_type": "day"
+              }
+            ]
+          },
+          {
+            "id": "2026-12-02",
+            "date": "2026-12-02",
+            "time_name": "«Text 1190: time_name»",
+            "notes": []
+          },
+          {
+            "id": "2026-12-03",
+            "date": "2026-12-03",
+            "time_name": "«Text 1191: time_name»",
+            "notes": [
+              {
+                "id": 1353,
+                "description": "«Text 1192: description»",
+                "for": "«Text 1193: for»",
+                "type": {
+                  "id": 1198,
+                  "local_id": "LK",
+                  "name": "LK",
+                  "color": "#85144b",
+                  "default": 0,
+                  "default_for": "«Text 1194: default_for»",
+                  "journal_notable_type": "«Text 1195: journal_notable_type»"
+                },
+                "group": {
+                  "id": 1002,
+                  "local_id": "G1",
+                  "name": "G1",
+                  "meta": 1,
+                  "level_id": 1003,
+                  "year_id": 1004,
+                  "tags": []
+                },
+                "notable_type": "day"
+              }
+            ]
+          },
+          {
+            "id": "2026-12-04",
+            "date": "2026-12-04",
+            "time_name": "«Text 1196: time_name»",
+            "notes": []
+          }
+        ],
+        "week_types": [
+          "B"
+        ]
+      },
+      {
+        "id": "«Text 1197: id»",
+        "calendar_year": 2026,
+        "nr": 50,
+        "year_id": null,
+        "days": [
+          {
+            "id": "2026-12-07",
+            "date": "2026-12-07",
+            "time_name": "«Text 1198: time_name»",
+            "notes": []
+          },
+          {
+            "id": "2026-12-08",
+            "date": "2026-12-08",
+            "time_name": "«Text 1199: time_name»",
+            "notes": []
+          },
+          {
+            "id": "2026-12-09",
+            "date": "2026-12-09",
+            "time_name": "«Text 1200: time_name»",
+            "notes": [
+              {
+                "id": 1354,
+                "description": "«Text 1201: description»",
+                "for": "«Text 1202: for»",
+                "type": {
+                  "id": 1198,
+                  "local_id": "LK",
+                  "name": "LK",
+                  "color": "#85144b",
+                  "default": 0,
+                  "default_for": "«Text 1203: default_for»",
+                  "journal_notable_type": "«Text 1204: journal_notable_type»"
+                },
+                "group": {
+                  "id": 1002,
+                  "local_id": "G1",
+                  "name": "G1",
+                  "meta": 1,
+                  "level_id": 1003,
+                  "year_id": 1004,
+                  "tags": []
+                },
+                "notable_type": "day"
+              }
+            ]
+          },
+          {
+            "id": "2026-12-10",
+            "date": "2026-12-10",
+            "time_name": "«Text 1205: time_name»",
+            "notes": [
+              {
+                "id": 1355,
+                "description": "«Text 1206: description»",
+                "for": "«Text 1207: for»",
+                "type": {
+                  "id": 1198,
+                  "local_id": "LK",
+                  "name": "LK",
+                  "color": "#85144b",
+                  "default": 0,
+                  "default_for": "«Text 1208: default_for»",
+                  "journal_notable_type": "«Text 1209: journal_notable_type»"
+                },
+                "group": {
+                  "id": 1002,
+                  "local_id": "G1",
+                  "name": "G1",
+                  "meta": 1,
+                  "level_id": 1003,
+                  "year_id": 1004,
+                  "tags": []
+                },
+                "notable_type": "day"
+              }
+            ]
+          },
+          {
+            "id": "2026-12-11",
+            "date": "2026-12-11",
+            "time_name": "«Text 1210: time_name»",
+            "notes": []
+          }
+        ],
+        "week_types": [
+          "A"
+        ]
+      },
+      {
+        "id": "«Text 1211: id»",
+        "calendar_year": 2026,
+        "nr": 51,
+        "year_id": null,
+        "days": [
+          {
+            "id": "2026-12-14",
+            "date": "2026-12-14",
+            "time_name": "«Text 1212: time_name»",
+            "notes": []
+          },
+          {
+            "id": "2026-12-15",
+            "date": "2026-12-15",
+            "time_name": "«Text 1213: time_name»",
+            "notes": []
+          },
+          {
+            "id": "2026-12-16",
+            "date": "2026-12-16",
+            "time_name": "«Text 1214: time_name»",
+            "notes": [
+              {
+                "id": 1356,
+                "description": "«Text 1215: description»",
+                "for": "«Text 1216: for»",
+                "type": {
+                  "id": 1352,
+                  "local_id": "KLA",
+                  "name": "Klassenarbeit",
+                  "color": "#FF4136",
+                  "default": 0,
+                  "default_for": "«Text 1217: default_for»",
+                  "journal_notable_type": "«Text 1218: journal_notable_type»"
+                },
+                "group": {
+                  "id": 1002,
+                  "local_id": "G1",
+                  "name": "G1",
+                  "meta": 1,
+                  "level_id": 1003,
+                  "year_id": 1004,
+                  "tags": []
+                },
+                "notable_type": "day"
+              }
+            ]
+          },
+          {
+            "id": "2026-12-17",
+            "date": "2026-12-17",
+            "time_name": "«Text 1219: time_name»",
+            "notes": []
+          },
+          {
+            "id": "2026-12-18",
+            "date": "2026-12-18",
+            "time_name": "«Text 1220: time_name»",
+            "notes": []
+          }
+        ],
+        "week_types": [
+          "B"
+        ]
+      },
+      {
+        "id": "«Text 1221: id»",
+        "calendar_year": 2026,
+        "nr": 52,
+        "year_id": null,
+        "days": [
+          {
+            "id": "2026-12-21",
+            "date": "2026-12-21",
+            "time_name": "«Text 1222: time_name»",
+            "notes": []
+          },
+          {
+            "id": "2026-12-22",
+            "date": "2026-12-22",
+            "time_name": "«Text 1223: time_name»",
+            "notes": []
+          }
+        ],
+        "week_types": [
+          "A"
+        ]
+      }
+    ],
+    "meta": {
+      "version": "0.3"
+    }
+  }
+}

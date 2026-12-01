@@ -3,7 +3,8 @@
 import { db, getCaller, loadSettings } from "../../_shared/db.ts";
 import { HttpError, json } from "../../_shared/http.ts";
 import { accountStatus } from "../../_shared/account.ts";
-import { berlinHour } from "../../_shared/dates.ts";
+import { addDays, berlinHour, berlinToday } from "../../_shared/dates.ts";
+import { schoolDay } from "../../_shared/schoolday.ts";
 
 export default async function handler(req: Request, body: Record<string, unknown>): Promise<Response> {
   const caller = await getCaller(req);
@@ -20,12 +21,20 @@ export default async function handler(req: Request, body: Record<string, unknown
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
+    const hour = berlinHour();
+    // Schuldaten sind optional: bei jedem Fehler bleibt die freie Fachwahl (SPEC 6)
+    const school = await schoolDay(caller.userId, status.today, hour, settings.exam_lead_days)
+      .catch((e) => {
+        console.error("today/schoolDay:", e instanceof Error ? e.message : String(e));
+        return { connected: false, lesson_day: null, lessons: [], exams: [] };
+      });
     return json({
       ...status,
       display_name: caller.profile.display_name,
-      after_15: berlinHour() >= 15,
+      after_15: hour >= 15,
       open_session: open ?? null,
       photo_required_subjects: settings.photo_required_subjects,
+      school,
     });
   }
 
@@ -37,7 +46,12 @@ export default async function handler(req: Request, body: Record<string, unknown
     .eq("role", "child")
     .order("created_at");
   if (error) throw new HttpError(500, "Die Kinder konnten nicht geladen werden.", error.message);
-  const children = await Promise.all((kids ?? []).map(async (k) => ({ ...k, ...(await accountStatus(k.id, settings)) })));
+  const today = berlinToday();
+  const children = await Promise.all((kids ?? []).map(async (k) => {
+    const { data: exams } = await db().from("school_events").select("id, subject, date, title").eq("child_id", k.id)
+      .eq("kind", "exam").eq("active", true).gte("date", today).lte("date", addDays(today, 21)).order("date");
+    return { ...k, ...(await accountStatus(k.id, settings)), exams: exams ?? [] };
+  }));
   void body;
   return json({ children });
 }

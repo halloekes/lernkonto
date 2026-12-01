@@ -5,6 +5,7 @@ import { api, streamExplain } from "../../lib/api";
 import { dayWord, euro } from "../../lib/format";
 import { prepareImage, uploadPhoto, type PreparedImage } from "../../lib/image";
 import { supabase, type Profile } from "../../lib/supabase";
+import { ReadAloud } from "../../components/ReadAloud";
 
 type Step = "stoff" | "erklaerung" | "aufgaben" | "zusammenfassung" | "fertig" | "sorge" | "beendet";
 
@@ -170,6 +171,8 @@ export default function Unit({ profile }: { profile: Profile }) {
       {step === "stoff" && (
         <StoffStep
           initialSubject={params.get("fach") ?? ""}
+          examEventId={params.get("arbeit")}
+          initialTopics={params.get("themen") ?? ""}
           onStarted={(sid) => navigate(`/einheit/${sid}`, { replace: true })}
           setError={setError}
         />
@@ -258,12 +261,18 @@ export default function Unit({ profile }: { profile: Profile }) {
 
 // ---------------------------------------------------------------- Schritt 1: Stoff
 
-function StoffStep({ initialSubject, onStarted, setError }: { initialSubject: string; onStarted: (id: string) => void; setError: (s: string) => void }) {
+function StoffStep({ initialSubject, examEventId, initialTopics, onStarted, setError }: {
+  initialSubject: string;
+  examEventId: string | null;
+  initialTopics: string;
+  onStarted: (id: string) => void;
+  setError: (s: string) => void;
+}) {
   const [subject, setSubject] = useState(initialSubject);
   const [struggle, setStruggle] = useState("");
   const [notes, setNotes] = useState("");
-  const [exam, setExam] = useState(false);
-  const [topics, setTopics] = useState("");
+  const [exam, setExam] = useState(!!examEventId);
+  const [topics, setTopics] = useState(initialTopics);
   const [photos, setPhotos] = useState<PreparedImage[]>([]);
   const [busy, setBusy] = useState("");
 
@@ -287,7 +296,8 @@ function StoffStep({ initialSubject, onStarted, setError }: { initialSubject: st
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError("");
-    if (!photos.length) return setError("Mach mindestens ein Foto vom Stoff (Heft, Buch oder Tafel).");
+    // Im Prüfungsmodus sind neue Fotos optional: die KI nutzt dann die Fotos früherer Einheiten (SPEC 5.2b)
+    if (!photos.length && !exam) return setError("Mach mindestens ein Foto vom Stoff (Heft, Buch oder Tafel).");
     try {
       setBusy("Einheit wird angelegt …");
       const { session } = await api<{ session: { id: string } }>("session", {
@@ -297,6 +307,7 @@ function StoffStep({ initialSubject, onStarted, setError }: { initialSubject: st
         notes,
         mode: exam ? "exam_prep" : "daily",
         topics: exam ? topics : "",
+        exam_event_id: exam && examEventId ? examEventId : undefined,
       });
       for (let i = 0; i < photos.length; i++) {
         setBusy(`Foto ${i + 1} von ${photos.length} wird hochgeladen …`);
@@ -330,10 +341,11 @@ function StoffStep({ initialSubject, onStarted, setError }: { initialSubject: st
         <>
           <label htmlFor="topics">Welche Themen kommen dran?</label>
           <textarea id="topics" value={topics} onChange={(e) => setTopics(e.target.value)} maxLength={1000} />
+          <p className="muted small">Die KI schaut sich auch an, woran du in diesem Fach in den letzten Wochen gearbeitet hast, und übt genau die Stellen, an denen du gehangen hast.</p>
         </>
       )}
 
-      <div style={{ fontWeight: 700, margin: "12px 0 4px" }}>Fotos vom Stoff <span className="hint-label">(1 bis 5: Heft, Buch oder Tafel)</span></div>
+      <div style={{ fontWeight: 700, margin: "12px 0 4px" }}>Fotos vom Stoff <span className="hint-label">({exam ? "optional, bis 5" : "1 bis 5"}: Heft, Buch oder Tafel)</span></div>
       <input id="photos" className="file-input" type="file" accept="image/*" multiple disabled={photos.length >= 5 || !!busy}
         onChange={(e) => { addPhotos(e.target.files); e.target.value = ""; }} />
       <label htmlFor="photos" className="button secondary file-button">📷 {photos.length ? "Noch ein Foto" : "Foto aufnehmen oder auswählen"}</label>
@@ -375,7 +387,10 @@ function ExplainStep(props: {
         m.role === "user" ? (
           <p key={i} className="question-bubble">Deine Frage: {m.content}</p>
         ) : (
-          <div key={i} className={`explanation${streaming && i === messages.length - 1 ? " typing" : ""}`}>{m.content}</div>
+          <div key={i}>
+            <div className={`explanation${streaming && i === messages.length - 1 ? " typing" : ""}`}>{m.content}</div>
+            {!(streaming && i === messages.length - 1) && <p style={{ margin: "6px 0 12px" }}><ReadAloud text={m.content} /></p>}
+          </div>
         )
       )}
       {!streaming && !hasExplanation && (
@@ -503,6 +518,7 @@ function TasksStep(props: {
           <div className="task" key={t.idx}>
             {final !== null && <span className="mark" aria-label={final ? "richtig" : "falsch"}>{final ? "✓" : "f"}</span>}
             <div className="task-q">{t.idx}. {t.question}</div>
+            <ReadAloud text={t.question} label="Aufgabe vorlesen" />
             {t.answer_1 && <div className="small">Deine Antwort: {t.answer_1}</div>}
             {t.comment_1 && <div className="hand">{t.comment_1}</div>}
             {t.answer_2 && <div className="small">Zweiter Versuch: {t.answer_2}</div>}

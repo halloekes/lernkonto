@@ -247,3 +247,20 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
 input.file-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 input.file-input:focus-visible + .file-button { outline: 3px solid var(--focus); outline-offset: 2px; }
 input.file-input:disabled + .file-button { opacity: 0.55; cursor: default; }
+
+/* Phase 2: Klassenarbeits-Karte, ausgefallene Fächer */
+.exam-card {
+  border-left: 5px solid var(--margin-red);
+}
+.exam-card p { margin: 0 0 6px; }
+.subjects button.cancelled {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.small-button {
+  padding: 6px 12px;
+  font-size: 0.9rem;
+  min-height: 36px;
+}
+.plain-list { list-style: none; padding: 0; margin: 0; }
+.plain-list li { margin-bottom: 10px; }

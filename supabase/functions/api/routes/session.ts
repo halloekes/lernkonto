@@ -14,6 +14,14 @@ export default async function handler(req: Request, body: Record<string, unknown
     const mode = body.mode === "exam_prep" ? "exam_prep" : "daily";
     const topics = mode === "exam_prep" ? str(body, "topics", { max: 1000, optional: true }) : "";
     const today = berlinToday();
+    // „Dafür üben“ von der Klassenarbeits-Karte: Termin muss zum Kind gehören
+    let examEventId: string | null = null;
+    if (mode === "exam_prep" && body.exam_event_id) {
+      const id = uuid(body, "exam_event_id");
+      const { data: ev } = await db().from("school_events").select("id, child_id").eq("id", id).maybeSingle();
+      if (!ev || ev.child_id !== caller.userId) throw new HttpError(404, "Diese Klassenarbeit gibt es nicht.");
+      examEventId = id;
+    }
 
     // offene Einheiten früherer Tage beenden (Daten bleiben erhalten)
     await db()
@@ -33,6 +41,7 @@ export default async function handler(req: Request, body: Record<string, unknown
         notes: notes || null,
         mode,
         topics: topics || null,
+        exam_event_id: examEventId,
       })
       .select("id, date, subject, mode, status")
       .single();

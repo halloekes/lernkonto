@@ -1,5 +1,6 @@
 // Eine Edge Function mit Routen: /functions/v1/api/<route>
-// Routen: session, upload_url, explain, generate_tasks, grade, complete, today, family_admin, backup_export.
+// Routen: session, upload_url, explain, generate_tasks, grade, complete, today, family_admin, backup_export,
+// sync_school, school_admin.
 // verify_jwt ist aus, weil Ersteinrichtung und Backup ohne Nutzer-JWT laufen;
 // jede Route prüft ihre Berechtigung selbst (getCaller / Einmal-Code / Backup-Token).
 import { serve, HttpError } from "../_shared/http.ts";
@@ -12,6 +13,8 @@ import complete from "./routes/complete.ts";
 import today from "./routes/today.ts";
 import familyAdmin from "./routes/family_admin.ts";
 import backupExport from "./routes/backup_export.ts";
+import syncSchool from "./routes/sync_school.ts";
+import schoolAdmin from "./routes/school_admin.ts";
 
 type Handler = (req: Request, body: Record<string, unknown>) => Promise<Response>;
 
@@ -25,6 +28,8 @@ const routes: Record<string, Handler> = {
   today,
   family_admin: familyAdmin,
   backup_export: backupExport,
+  sync_school: syncSchool,
+  school_admin: schoolAdmin,
 };
 
 serve((req, body) => {

@@ -1,0 +1,370 @@
+{
+  "status": 200,
+  "body": {
+    "data": [
+      {
+        "id": 1134,
+        "ids": [
+          1249
+        ],
+        "name": "2023/24",
+        "from": "2023-08-01",
+        "to": "2024-07-31",
+        "intervals": [
+          {
+            "id": 1135,
+            "name": "11/1",
+            "type": "Jhg 11",
+            "from": "2023-08-01",
+            "to": "2024-02-09",
+            "editable_to": "2024-03-04",
+            "included_interval_id": null,
+            "interval_ids": [
+              3155
+            ],
+            "year_id": 1134
+          },
+          {
+            "id": 1136,
+            "name": "11/2",
+            "type": "Jhg 11",
+            "from": "2024-02-26",
+            "to": "2024-06-19",
+            "editable_to": "2024-06-19",
+            "included_interval_id": null,
+            "interval_ids": [
+              3156
+            ],
+            "year_id": 1134
+          },
+          {
+            "id": 1137,
+            "name": "12/1",
+            "type": "Jhg 12",
+            "from": "2023-08-21",
+            "to": "2023-12-22",
+            "editable_to": "2024-01-15",
+            "included_interval_id": null,
+            "interval_ids": [
+              3157
+            ],
+            "year_id": 1134
+          },
+          {
+            "id": 1138,
+            "name": "12/2",
+            "type": "Jhg 12",
+            "from": "2024-01-03",
+            "to": "2024-06-19",
+            "editable_to": "2024-07-31",
+            "included_interval_id": null,
+            "interval_ids": [
+              3158
+            ],
+            "year_id": 1134
+          },
+          {
+            "id": 1139,
+            "name": "1. Halbjahr",
+            "type": "Sek 1",
+            "from": "2023-08-21",
+            "to": "2024-02-09",
+            "editable_to": "2024-02-09",
+            "included_interval_id": null,
+            "interval_ids": [
+              3159
+            ],
+            "year_id": 1134
+          },
+          {
+            "id": 1140,
+            "name": "2. Halbjahr",
+            "type": "Sek 1",
+            "from": "2024-02-26",
+            "to": "2024-06-19",
+            "editable_to": "2024-06-19",
+            "included_interval_id": 1139,
+            "interval_ids": [
+              3160,
+              3159
+            ],
+            "year_id": 1134
+          }
+        ]
+      },
+      {
+        "id": 1141,
+        "ids": [
+          1827
+        ],
+        "name": "2024/25",
+        "from": "2024-08-01",
+        "to": "2025-07-31",
+        "intervals": [
+          {
+            "id": 1142,
+            "name": "11/1",
+            "type": "Jhg 11",
+            "from": "2024-08-01",
+            "to": "2025-02-14",
+            "editable_to": "2025-09-11",
+            "included_interval_id": null,
+            "interval_ids": [
+              4626
+            ],
+            "year_id": 1141
+          },
+          {
+            "id": 1143,
+            "name": "11/2",
+            "type": "Jhg 11",
+            "from": "2025-02-15",
+            "to": "2025-06-27",
+            "editable_to": "2025-09-11",
+            "included_interval_id": null,
+            "interval_ids": [
+              4627
+            ],
+            "year_id": 1141
+          },
+          {
+            "id": 1144,
+            "name": "12/1",
+            "type": "Jhg 12",
+            "from": "2024-08-05",
+            "to": "2024-12-20",
+            "editable_to": "2025-09-11",
+            "included_interval_id": null,
+            "interval_ids": [
+              4628
+            ],
+            "year_id": 1141
+          },
+          {
+            "id": 1145,
+            "name": "12/2",
+            "type": "Jhg 12",
+            "from": "2024-12-21",
+            "to": "2025-06-27",
+            "editable_to": "2025-09-11",
+            "included_interval_id": null,
+            "interval_ids": [
+              4629
+            ],
+            "year_id": 1141
+          },
+          {
+            "id": 1146,
+            "name": "1. Halbjahr",
+            "type": "Sek 1",
+            "from": "2024-08-05",
+            "to": "2025-02-14",
+            "editable_to": "2025-02-14",
+            "included_interval_id": null,
+            "interval_ids": [
+              4623
+            ],
+            "year_id": 1141
+          },
+          {
+            "id": 1147,
+            "name": "2. Halbjahr",
+            "type": "Sek 1",
+            "from": "2025-02-15",
+            "to": "2025-06-27",
+            "editable_to": "2025-07-04",
+            "included_interval_id": 1146,
+            "interval_ids": [
+              4625,
+              4623
+            ],
+            "year_id": 1141
+          }
+        ]
+      },
+      {
+        "id": 1148,
+        "ids": [
+          2576
+        ],
+        "name": "2025/26",
+        "from": "2025-08-01",
+        "to": "2026-07-31",
+        "intervals": [
+          {
+            "id": 1149,
+            "name": "11/1",
+            "type": "Jhg 11",
+            "from": "2025-08-01",
+            "to": "2026-02-06",
+            "editable_to": "2026-02-06",
+            "included_interval_id": null,
+            "interval_ids": [
+              6586
+            ],
+            "year_id": 1148
+          },
+          {
+            "id": 1150,
+            "name": "11/2",
+            "type": "Jhg 11",
+            "from": "2026-02-23",
+            "to": "2026-07-03",
+            "editable_to": "2026-07-03",
+            "included_interval_id": null,
+            "interval_ids": [
+              6587
+            ],
+            "year_id": 1148
+          },
+          {
+            "id": 1151,
+            "name": "12/1",
+            "type": "Jhg 12",
+            "from": "2025-08-01",
+            "to": "2025-12-19",
+            "editable_to": "2025-12-19",
+            "included_interval_id": null,
+            "interval_ids": [
+              6588
+            ],
+            "year_id": 1148
+          },
+          {
+            "id": 1152,
+            "name": "12/2",
+            "type": "Jhg 12",
+            "from": "2026-01-01",
+            "to": "2026-06-05",
+            "editable_to": "2026-06-05",
+            "included_interval_id": null,
+            "interval_ids": [
+              6590
+            ],
+            "year_id": 1148
+          },
+          {
+            "id": 1153,
+            "name": "HJ 1",
+            "type": "Sek 1",
+            "from": "2025-08-01",
+            "to": "2026-02-06",
+            "editable_to": "2026-02-06",
+            "included_interval_id": null,
+            "interval_ids": [
+              6584
+            ],
+            "year_id": 1148
+          },
+          {
+            "id": 1154,
+            "name": "HJ 2",
+            "type": "Sek 1",
+            "from": "2026-02-23",
+            "to": "2026-07-03",
+            "editable_to": "2026-07-03",
+            "included_interval_id": 1153,
+            "interval_ids": [
+              6585,
+              6584
+            ],
+            "year_id": 1148
+          }
+        ]
+      },
+      {
+        "id": 1004,
+        "ids": [
+          3197
+        ],
+        "name": "2026/27",
+        "from": "2026-08-01",
+        "to": "2027-07-31",
+        "intervals": [
+          {
+            "id": 1155,
+            "name": "11/1",
+            "type": "Jhg 11",
+            "from": "2026-08-01",
+            "to": "2027-02-07",
+            "editable_to": "2027-02-07",
+            "included_interval_id": null,
+            "interval_ids": [
+              8321
+            ],
+            "year_id": 1004
+          },
+          {
+            "id": 1156,
+            "name": "11/2",
+            "type": "Jhg 11",
+            "from": "2027-02-22",
+            "to": "2027-07-09",
+            "editable_to": "2027-07-09",
+            "included_interval_id": null,
+            "interval_ids": [
+              8322
+            ],
+            "year_id": 1004
+          },
+          {
+            "id": 1157,
+            "name": "12/1",
+            "type": "Jhg 12",
+            "from": "2026-08-01",
+            "to": "2026-12-22",
+            "editable_to": "2026-12-22",
+            "included_interval_id": null,
+            "interval_ids": [
+              8324
+            ],
+            "year_id": 1004
+          },
+          {
+            "id": 1158,
+            "name": "12/2",
+            "type": "Jhg 12",
+            "from": "2027-01-04",
+            "to": "2027-06-18",
+            "editable_to": "2027-06-18",
+            "included_interval_id": null,
+            "interval_ids": [
+              8330
+            ],
+            "year_id": 1004
+          },
+          {
+            "id": 1159,
+            "name": "HJ 1",
+            "type": "Sek 1",
+            "from": "2026-08-01",
+            "to": "2027-02-05",
+            "editable_to": "2027-02-05",
+            "included_interval_id": null,
+            "interval_ids": [
+              8331
+            ],
+            "year_id": 1004
+          },
+          {
+            "id": 1160,
+            "name": "HJ 2",
+            "type": "Sek 1",
+            "from": "2027-02-22",
+            "to": "2027-07-09",
+            "editable_to": "2027-07-09",
+            "included_interval_id": 1159,
+            "interval_ids": [
+              8332,
+              8331
+            ],
+            "year_id": 1004
+          }
+        ]
+      }
+    ],
+    "meta": {
+      "version": "0.3"
+    }
+  }
+}

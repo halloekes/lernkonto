@@ -46,3 +46,18 @@ describe("Bildgröße", () => {
     expect(targetSize(800, 600)).toEqual({ width: 800, height: 600 });
   });
 });
+
+import { chunks, speakable } from "./speech";
+
+describe("Vorlesen", () => {
+  it("schreibt Rechenausdrücke vorlesbar um", () => {
+    expect(speakable("3/4 · 2 = 6/4")).toBe("3 durch 4 mal 2 gleich 6 durch 4");
+    expect(speakable("12 : 3 und x² und √9")).toBe("12 geteilt durch 3 und x hoch 2 und Wurzel aus 9");
+    expect(speakable("– erster Punkt\n– zweiter")).toBe("erster Punkt\nzweiter");
+    expect(speakable("Text [[SORGE]]")).toBe("Text");
+  });
+  it("teilt lange Texte in Sätze", () => {
+    expect(chunks("Eins. Zwei! Drei?\nVier")).toEqual(["Eins.", "Zwei!", "Drei?", "Vier"]);
+    expect(chunks("a".repeat(500)).every((c) => c.length <= 220)).toBe(true);
+  });
+});

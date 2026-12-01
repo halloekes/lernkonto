@@ -1,0 +1,167 @@
+{
+  "status": 200,
+  "body": {
+    "data": [
+      {
+        "id": 1475,
+        "forename": "«Person-forename»",
+        "nickname": "«Person-nickname»",
+        "name": "«Person-name»",
+        "gender": "«Person-gender»",
+        "birthday": "2000-01-01",
+        "is_adult": 0,
+        "phone": null,
+        "email": null,
+        "groups": [
+          {
+            "id": 1162,
+            "local_id": "«Person-local_id»",
+            "name": "«Person-name»",
+            "meta": 1,
+            "level_id": 1163,
+            "year_id": 1004,
+            "tags": []
+          },
+          {
+            "id": 1231,
+            "local_id": "«Person-local_id»",
+            "name": "«Person-name»",
+            "meta": 0,
+            "level_id": 1163,
+            "year_id": 1004,
+            "tags": []
+          },
+          {
+            "id": 1205,
+            "local_id": "«Person-local_id»",
+            "name": "«Person-name»",
+            "meta": 0,
+            "level_id": 1163,
+            "year_id": 1004,
+            "tags": []
+          },
+          {
+            "id": 1208,
+            "local_id": "«Person-local_id»",
+            "name": "«Person-name»",
+            "meta": 0,
+            "level_id": 1163,
+            "year_id": 1004,
+            "tags": []
+          },
+          {
+            "id": 1200,
+            "local_id": "«Person-local_id»",
+            "name": "«Person-name»",
+            "meta": 0,
+            "level_id": 1163,
+            "year_id": 1004,
+            "tags": []
+          }
+        ],
+        "meta_groups": [
+          {
+            "id": 1162,
+            "local_id": "«Person-local_id»",
+            "name": "«Person-name»",
+            "meta": 1,
+            "level_id": 1163,
+            "year_id": 1004,
+            "tags": []
+          }
+        ],
+        "tags": [],
+        "notes_count": 0
+      },
+      {
+        "id": 1476,
+        "forename": "«Person-forename»",
+        "nickname": "«Person-nickname»",
+        "name": "«Person-name»",
+        "gender": "«Person-gender»",
+        "birthday": "2000-01-01",
+        "is_adult": 0,
+        "phone": null,
+        "email": null,
+        "groups": [
+          {
+            "id": 1002,
+            "local_id": "«Person-local_id»",
+            "name": "«Person-name»",
+            "meta": 1,
+            "level_id": 1003,
+            "year_id": 1004,
+            "tags": []
+          },
+          {
+            "id": 1121,
+            "local_id": "«Person-local_id»",
+            "name": "«Person-name»",
+            "meta": 0,
+            "level_id": 1003,
+            "year_id": 1004,
+            "tags": []
+          },
+          {
+            "id": 1130,
+            "local_id": "«Person-local_id»",
+            "name": "«Person-name»",
+            "meta": 0,
+            "level_id": 1003,
+            "year_id": 1004,
+            "tags": []
+          }
+        ],
+        "meta_groups": [
+          {
+            "id": 1002,
+            "local_id": "«Person-local_id»",
+            "name": "«Person-name»",
+            "meta": 1,
+            "level_id": 1003,
+            "year_id": 1004,
+            "tags": []
+          }
+        ],
+        "tags": [],
+        "notes_count": 0
+      }
+    ],
+    "links": {
+      "first": "«Text 1785: first»",
+      "last": "«Text 1786: last»",
+      "prev": null,
+      "next": null
+    },
+    "meta": {
+      "current_page": 1,
+      "from": 1,
+      "last_page": 1,
+      "links": [
+        {
+          "url": null,
+          "label": "&laquo; Previous",
+          "page": null,
+          "active": false
+        },
+        {
+          "url": "«Text 1787: url»",
+          "label": "1",
+          "page": 1,
+          "active": true
+        },
+        {
+          "url": null,
+          "label": "Next &raquo;",
+          "page": null,
+          "active": false
+        }
+      ],
+      "path": "«Text 1788: path»",
+      "per_page": 100,
+      "to": 2,
+      "total": 2,
+      "version": "0.3"
+    }
+  }
+}

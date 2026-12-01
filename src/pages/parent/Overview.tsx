@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../lib/api";
-import { dayWord, euro } from "../../lib/format";
+import { dayWord, euro, shortDate } from "../../lib/format";
 import { supabase } from "../../lib/supabase";
 import type { Child } from "./Parent";
 
@@ -10,6 +10,7 @@ interface ChildStatus {
   display_name: string;
   balance_cents: number;
   paid_out_cents: number;
+  exams?: { id: string; subject: string; date: string; title: string | null }[];
   streak: number;
   done_today: boolean;
 }
@@ -107,6 +108,11 @@ export default function Overview({ children }: { children: Child[] }) {
             <span>Einheiten diese Woche: <strong>{weekCounts[c.id] ?? 0}</strong></span>
             <span>Ausgezahlt gesamt: <strong>{euro(c.paid_out_cents)}</strong></span>
           </div>
+          {c.exams && c.exams.length > 0 && (
+            <div className="small">
+              Nächste Arbeiten: {c.exams.map((e) => `${e.subject} (${shortDate(e.date)})`).join(" · ")}
+            </div>
+          )}
           <p className="row">
             <button className="secondary" disabled={c.balance_cents <= 0} onClick={() => setPayout(c)}>Auszahlen</button>
             <Link className="button secondary" to={`/eltern/einheiten?kind=${c.id}`}>Einheiten ansehen</Link>

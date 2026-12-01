@@ -1,7 +1,8 @@
 // Übungsaufgaben erzeugen (SPEC 5.2 Schritt 3). Lösung bleibt auf dem Server; Client bekommt Frage + Tipp.
 import { db, loadOwnSession, loadSettings, requireChild, requireStatus, setFlagged } from "../../_shared/db.ts";
 import { HttpError, json, uuid } from "../../_shared/http.ts";
-import { callJson, checkDailyLimit, kindText, systemPrompt } from "../../_shared/ai.ts";
+import { callJson, checkDailyLimit, kindText, photoBlocks, systemPrompt } from "../../_shared/ai.ts";
+import { loadExamMemory, MEMORY_RULES } from "../../_shared/memory.ts";
 
 interface Task {
   frage: string;
@@ -63,15 +64,26 @@ ${session.mode === "exam_prep" ? "– Prüfungsvorbereitung: Verteile die Aufgab
 Felder: „frage“ = Aufgabentext. „tipp“ = ein Hinweis, der den Weg andeutet, ohne die Lösung zu verraten. „loesung“ = die richtige Antwort plus kurzer Rechen- oder Lösungsweg in einem Satz.
 Setze „sorge“ auf true, wenn das Kind in seinen Texten Anzeichen von Belastung oder Gefahr zeigt (siehe Sicherheit); dann darf „aufgaben“ leer sein.`;
 
+  // Prüfungsmodus: Gedächtnis aus früheren Einheiten (SPEC 5.2b) – Text und bis zu 6 alte Stoff-Fotos
+  const memory = session.mode === "exam_prep"
+    ? await loadExamMemory(caller.userId, session.subject, session.date, session.id)
+    : { text: "", photoPaths: [] };
+  const userText = `Fach: ${session.subject}\nWo das Kind hängt: ${kindText(session.struggle)}\n${session.topics ? `Themen der Klassenarbeit: ${kindText(session.topics)}\n` : ""}\nBisheriger Verlauf:\n${verlauf}` +
+    (memory.text ? `\n\nFrühere Einheiten in diesem Fach:\n${memory.text}` : "");
+  const memoryImages = memory.photoPaths.length ? await photoBlocks(memory.photoPaths) : [];
+  const memoryRules = memory.text
+    ? `\n${MEMORY_RULES} Mindestens die Hälfte der Aufgaben sind Wiederholungsaufgaben genau zu diesen Schwachstellen (neue Zahlen, gleiche Art).`
+    : "";
+
   const result = await callJson<{ sorge: boolean; aufgaben: Task[] }>({
     caller,
     sessionId: session.id,
     purpose: "generate_tasks",
     kind: "main",
-    system: systemPrompt(caller.profile.grade, rules),
+    system: systemPrompt(caller.profile.grade, rules + memoryRules),
     messages: [{
       role: "user",
-      content: `Fach: ${session.subject}\nWo das Kind hängt: ${kindText(session.struggle)}\n${session.topics ? `Themen der Klassenarbeit: ${kindText(session.topics)}\n` : ""}\nBisheriger Verlauf:\n${verlauf}`,
+      content: memoryImages.length ? [...memoryImages, { type: "text", text: userText }] : userText,
     }],
     schema: SCHEMA,
     maxTokens: 6000,

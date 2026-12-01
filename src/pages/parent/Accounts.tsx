@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { api } from "../../lib/api";
 import { supabase, type Profile } from "../../lib/supabase";
 import type { Child } from "./Parent";
+import SchoolAccess from "./SchoolAccess";
 
 export default function Accounts({ profile, children, onChanged }: { profile: Profile; children: Child[]; onChanged: () => void }) {
   return (
@@ -12,6 +13,7 @@ export default function Accounts({ profile, children, onChanged }: { profile: Pr
         {children.length === 0 && <p className="muted">Noch keine Kinder angelegt.</p>}
         {children.map((c) => <ChildRow key={c.id} child={c} onChanged={onChanged} />)}
       </div>
+      <SchoolAccess children={children} />
       <NewAccount kind="child" onChanged={onChanged} />
       <NewAccount kind="parent" onChanged={onChanged} />
       <p className="muted small">Angemeldet als {profile.display_name} ({profile.login_email}).</p>

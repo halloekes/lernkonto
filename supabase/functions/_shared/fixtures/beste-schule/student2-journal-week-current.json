@@ -1,0 +1,1107 @@
+{
+  "status": 200,
+  "body": {
+    "data": {
+      "id": "«Text 1789: id»",
+      "calendar_year": 2026,
+      "nr": 49,
+      "year_id": null,
+      "days": [
+        {
+          "id": "2026-11-30",
+          "date": "2026-11-30",
+          "time_name": "«Text 1790: time_name»",
+          "lessons": [
+            {
+              "id": 1105,
+              "nr": 1,
+              "status": "hold",
+              "subject": {
+                "id": 1106,
+                "local_id": "G/R/W",
+                "name": "«Text 1791: name»",
+                "for": "«Text 1792: for»",
+                "tags": []
+              },
+              "group": {
+                "id": 1002,
+                "local_id": "G1",
+                "name": "G1",
+                "meta": 1,
+                "level_id": 1003,
+                "year_id": 1004,
+                "tags": []
+              },
+              "teachers": [
+                {
+                  "id": 1107,
+                  "local_id": "«Person-local_id»",
+                  "forename": "«Person-forename»",
+                  "name": "«Person-name»",
+                  "tags": []
+                }
+              ],
+              "rooms": [
+                {
+                  "id": 1006,
+                  "local_id": "1007"
+                }
+              ],
+              "notes": [
+                {
+                  "id": 1108,
+                  "description": "«Text 1793: description»",
+                  "for": "«Text 1794: for»",
+                  "type": {
+                    "id": 1009,
+                    "local_id": "STU",
+                    "name": "Stundenbericht",
+                    "color": "#FF851B",
+                    "default": 1,
+                    "default_for": "«Text 1795: default_for»",
+                    "journal_notable_type": "«Text 1796: journal_notable_type»"
+                  },
+                  "group": {
+                    "id": 1002,
+                    "local_id": "G1",
+                    "name": "G1",
+                    "meta": 1,
+                    "level_id": 1003,
+                    "year_id": 1004,
+                    "tags": []
+                  },
+                  "notable_type": "lesson"
+                }
+              ],
+              "students_count": 1,
+              "all_students_count": 1,
+              "students_present_count": 1
+            },
+            {
+              "id": 1109,
+              "nr": 2,
+              "status": "hold",
+              "subject": {
+                "id": 1106,
+                "local_id": "G/R/W",
+                "name": "«Text 1797: name»",
+                "for": "«Text 1798: for»",
+                "tags": []
+              },
+              "group": {
+                "id": 1002,
+                "local_id": "G1",
+                "name": "G1",
+                "meta": 1,
+                "level_id": 1003,
+                "year_id": 1004,
+                "tags": []
+              },
+              "teachers": [
+                {
+                  "id": 1107,
+                  "local_id": "«Person-local_id»",
+                  "forename": "«Person-forename»",
+                  "name": "«Person-name»",
+                  "tags": []
+                }
+              ],
+              "rooms": [
+                {
+                  "id": 1006,
+                  "local_id": "1007"
+                }
+              ],
+              "notes": [
+                {
+                  "id": 1110,
+                  "description": "«Text 1799: description»",
+                  "for": "«Text 1800: for»",
+                  "type": {
+                    "id": 1009,
+                    "local_id": "STU",
+                    "name": "Stundenbericht",
+                    "color": "#FF851B",
+                    "default": 1,
+                    "default_for": "«Text 1801: default_for»",
+                    "journal_notable_type": "«Text 1802: journal_notable_type»"
+                  },
+                  "group": {
+                    "id": 1002,
+                    "local_id": "G1",
+                    "name": "G1",
+                    "meta": 1,
+                    "level_id": 1003,
+                    "year_id": 1004,
+                    "tags": []
+                  },
+                  "notable_type": "lesson"
+                }
+              ],
+              "students_count": 1,
+              "all_students_count": 1,
+              "students_present_count": 1
+            },
+            {
+              "id": 1119,
+              "nr": 3,
+              "status": "hold",
+              "subject": {
+                "id": 1120,
+                "local_id": "INF",
+                "name": "Informatik",
+                "for": "«Text 1803: for»",
+                "tags": []
+              },
+              "group": {
+                "id": 1121,
+                "local_id": "G2",
+                "name": "G2",
+                "meta": 0,
+                "level_id": 1003,
+                "year_id": 1004,
+                "tags": []
+              },
+              "teachers": [
+                {
+                  "id": 1122,
+                  "local_id": "«Person-local_id»",
+                  "forename": "«Person-forename»",
+                  "name": "«Person-name»",
+                  "tags": []
+                }
+              ],
+              "rooms": [
+                {
+                  "id": 1123,
+                  "local_id": "1124"
+                }
+              ],
+              "notes": [
+                {
+                  "id": 1125,
+                  "description": "«Text 1804: description»",
+                  "for": "«Text 1805: for»",
+                  "type": {
+                    "id": 1009,
+                    "local_id": "STU",
+                    "name": "Stundenbericht",
+                    "color": "#FF851B",
+                    "default": 1,
+                    "default_for": "«Text 1806: default_for»",
+                    "journal_notable_type": "«Text 1807: journal_notable_type»"
+                  },
+                  "group": {
+                    "id": 1121,
+                    "local_id": "G2",
+                    "name": "G2",
+                    "meta": 0,
+                    "level_id": 1003,
+                    "year_id": 1004,
+                    "tags": []
+                  },
+                  "notable_type": "lesson"
+                }
+              ],
+              "students_count": 1,
+              "all_students_count": 1,
+              "students_present_count": 1
+            },
+            {
+              "id": 1126,
+              "nr": 4,
+              "status": "hold",
+              "subject": {
+                "id": 1120,
+                "local_id": "INF",
+                "name": "Informatik",
+                "for": "«Text 1808: for»",
+                "tags": []
+              },
+              "group": {
+                "id": 1121,
+                "local_id": "G2",
+                "name": "G2",
+                "meta": 0,
+                "level_id": 1003,
+                "year_id": 1004,
+                "tags": []
+              },
+              "teachers": [
+                {
+                  "id": 1122,
+                  "local_id": "«Person-local_id»",
+                  "forename": "«Person-forename»",
+                  "name": "«Person-name»",
+                  "tags": []
+                }
+              ],
+              "rooms": [
+                {
+                  "id": 1123,
+                  "local_id": "1124"
+                }
+              ],
+              "notes": [
+                {
+                  "id": 1127,
+                  "description": "«Text 1809: description»",
+                  "for": "«Text 1810: for»",
+                  "type": {
+                    "id": 1009,
+                    "local_id": "STU",
+                    "name": "Stundenbericht",
+                    "color": "#FF851B",
+                    "default": 1,
+                    "default_for": "«Text 1811: default_for»",
+                    "journal_notable_type": "«Text 1812: journal_notable_type»"
+                  },
+                  "group": {
+                    "id": 1121,
+                    "local_id": "G2",
+                    "name": "G2",
+                    "meta": 0,
+                    "level_id": 1003,
+                    "year_id": 1004,
+                    "tags": []
+                  },
+                  "notable_type": "lesson"
+                }
+              ],
+              "students_count": 1,
+              "all_students_count": 1,
+              "students_present_count": 1
+            },
+            {
+              "id": 1128,
+              "nr": 5,
+              "status": "hold",
+              "subject": {
+                "id": 1129,
+                "local_id": "P:kü",
+                "name": "künstlerisches Profil",
+                "for": "«Text 1813: for»",
+                "tags": []
+              },
+              "group": {
+                "id": 1130,
+                "local_id": "G3",
+                "name": "G3",
+                "meta": 0,
+                "level_id": 1003,
+                "year_id": 1004,
+                "tags": []
+              },
+              "teachers": [
+                {
+                  "id": 1029,
+                  "local_id": "«Person-local_id»",
+                  "forename": "«Person-forename»",
+                  "name": "«Person-name»",
+                  "tags": []
+                }
+              ],
+              "rooms": [
+                {
+                  "id": 1131,
+                  "local_id": "1132"
+                }
+              ],
+              "notes": [],
+              "students_count": 1,
+              "all_students_count": 1,
+              "students_present_count": 1
+            },
+            {
+              "id": 1133,
+              "nr": 6,
+              "status": "hold",
+              "subject": {
+                "id": 1129,
+                "local_id": "P:kü",
+                "name": "künstlerisches Profil",
+                "for": "«Text 1814: for»",
+                "tags": []
+              },
+              "group": {
+                "id": 1130,
+                "local_id": "G3",
+                "name": "G3",
+                "meta": 0,
+                "level_id": 1003,
+                "year_id": 1004,
+                "tags": []
+              },
+              "teachers": [
+                {
+                  "id": 1029,
+                  "local_id": "«Person-local_id»",
+                  "forename": "«Person-forename»",
+                  "name": "«Person-name»",
+                  "tags": []
+                }
+              ],
+              "rooms": [
+                {
+                  "id": 1131,
+                  "local_id": "1132"
+                }
+              ],
+              "notes": [],
+              "students_count": 1,
+              "all_students_count": 1,
+              "students_present_count": 1
+            },
+            {
+              "id": 1111,
+              "nr": 7,
+              "status": "hold",
+              "subject": {
+                "id": 1096,
+                "local_id": "EN",
+                "name": "Englisch",
+                "for": "«Text 1815: for»",
+                "tags": []
+              },
+              "group": {
+                "id": 1002,
+                "local_id": "G1",
+                "name": "G1",
+                "meta": 1,
+                "level_id": 1003,
+                "year_id": 1004,
+                "tags": []
+              },
+              "teachers": [
+                {
+                  "id": 1097,
+                  "local_id": "«Person-local_id»",
+                  "forename": "«Person-forename»",
+                  "name": "«Person-name»",
+                  "tags": []
+                }
+              ],
+              "rooms": [
+                {
+                  "id": 1006,
+                  "local_id": "1007"
+                }
+              ],
+              "notes": [
+                {
+                  "id": 1112,
+                  "description": "«Text 1816: description»",
+                  "for": "«Text 1817: for»",
+                  "type": {
+                    "id": 1009,
+                    "local_id": "STU",
+                    "name": "Stundenbericht",
+                    "color": "#FF851B",
+                    "default": 1,
+                    "default_for": "«Text 1818: default_for»",
+                    "journal_notable_type": "«Text 1819: journal_notable_type»"
+                  },
+                  "group": {
+                    "id": 1002,
+                    "local_id": "G1",
+                    "name": "G1",
+                    "meta": 1,
+                    "level_id": 1003,
+                    "year_id": 1004,
+                    "tags": []
+                  },
+                  "notable_type": "lesson"
+                }
+              ],
+              "students_count": 1,
+              "all_students_count": 1,
+              "students_present_count": 1
+            },
+            {
+              "id": 1113,
+              "nr": 8,
+              "status": "hold",
+              "subject": {
+                "id": 1096,
+                "local_id": "EN",
+                "name": "Englisch",
+                "for": "«Text 1820: for»",
+                "tags": []
+              },
+              "group": {
+                "id": 1002,
+                "local_id": "G1",
+                "name": "G1",
+                "meta": 1,
+                "level_id": 1003,
+                "year_id": 1004,
+                "tags": []
+              },
+              "teachers": [
+                {
+                  "id": 1097,
+                  "local_id": "«Person-local_id»",
+                  "forename": "«Person-forename»",
+                  "name": "«Person-name»",
+                  "tags": []
+                }
+              ],
+              "rooms": [
+                {
+                  "id": 1006,
+                  "local_id": "1007"
+                }
+              ],
+              "notes": [
+                {
+                  "id": 1114,
+                  "description": "«Text 1821: description»",
+                  "for": "«Text 1822: for»",
+                  "type": {
+                    "id": 1009,
+                    "local_id": "STU",
+                    "name": "Stundenbericht",
+                    "color": "#FF851B",
+                    "default": 1,
+                    "default_for": "«Text 1823: default_for»",
+                    "journal_notable_type": "«Text 1824: journal_notable_type»"
+                  },
+                  "group": {
+                    "id": 1002,
+                    "local_id": "G1",
+                    "name": "G1",
+                    "meta": 1,
+                    "level_id": 1003,
+                    "year_id": 1004,
+                    "tags": []
+                  },
+                  "notable_type": "lesson"
+                }
+              ],
+              "students_count": 1,
+              "all_students_count": 1,
+              "students_present_count": 1
+            }
+          ],
+          "notes": []
+        },
+        {
+          "id": "2026-12-01",
+          "date": "2026-12-01",
+          "time_name": "«Text 1825: time_name»",
+          "lessons": [
+            {
+              "id": 1044,
+              "nr": 5,
+              "status": "initial",
+              "subject": {
+                "id": 1001,
+                "local_id": "MA",
+                "name": "Mathematik",
+                "for": "«Text 1826: for»",
+                "tags": []
+              },
+              "group": {
+                "id": 1002,
+                "local_id": "G1",
+                "name": "G1",
+                "meta": 1,
+                "level_id": 1003,
+                "year_id": 1004,
+                "tags": []
+              },
+              "teachers": [
+                {
+                  "id": 1005,
+                  "local_id": "«Person-local_id»",
+                  "forename": "«Person-forename»",
+                  "name": "«Person-name»",
+                  "tags": []
+                }
+              ],
+              "rooms": [
+                {
+                  "id": 1006,
+                  "local_id": "1007"
+                }
+              ],
+              "notes": [
+                {
+                  "id": 1045,
+                  "description": "«Text 1827: description»",
+                  "for": "«Text 1828: for»",
+                  "type": {
+                    "id": 1046,
+                    "local_id": "KLA",
+                    "name": "Klassenarbeit",
+                    "color": "#FF4136",
+                    "default": 0,
+                    "default_for": "«Text 1829: default_for»",
+                    "journal_notable_type": "«Text 1830: journal_notable_type»"
+                  },
+                  "group": {
+                    "id": 1002,
+                    "local_id": "G1",
+                    "name": "G1",
+                    "meta": 1,
+                    "level_id": 1003,
+                    "year_id": 1004,
+                    "tags": []
+                  },
+                  "notable_type": "lesson"
+                },
+                {
+                  "id": 1047,
+                  "description": "«Text 1831: description»",
+                  "for": "«Text 1832: for»",
+                  "type": {
+                    "id": 1009,
+                    "local_id": "STU",
+                    "name": "Stundenbericht",
+                    "color": "#FF851B",
+                    "default": 1,
+                    "default_for": "«Text 1833: default_for»",
+                    "journal_notable_type": "«Text 1834: journal_notable_type»"
+                  },
+                  "group": {
+                    "id": 1002,
+                    "local_id": "G1",
+                    "name": "G1",
+                    "meta": 1,
+                    "level_id": 1003,
+                    "year_id": 1004,
+                    "tags": []
+                  },
+                  "notable_type": "lesson"
+                }
+              ],
+              "students_count": 0,
+              "all_students_count": 1,
+              "students_present_count": 0
+            },
+            {
+              "id": 1048,
+              "nr": 6,
+              "status": "initial",
+              "subject": {
+                "id": 1001,
+                "local_id": "MA",
+                "name": "Mathematik",
+                "for": "«Text 1835: for»",
+                "tags": []
+              },
+              "group": {
+                "id": 1002,
+                "local_id": "G1",
+                "name": "G1",
+                "meta": 1,
+                "level_id": 1003,
+                "year_id": 1004,
+                "tags": []
+              },
+              "teachers": [
+                {
+                  "id": 1005,
+                  "local_id": "«Person-local_id»",
+                  "forename": "«Person-forename»",
+                  "name": "«Person-name»",
+                  "tags": []
+                }
+              ],
+              "rooms": [
+                {
+                  "id": 1006,
+                  "local_id": "1007"
+                }
+              ],
+              "notes": [
+                {
+                  "id": 1049,
+                  "description": "«Text 1836: description»",
+                  "for": "«Text 1837: for»",
+                  "type": {
+                    "id": 1046,
+                    "local_id": "KLA",
+                    "name": "Klassenarbeit",
+                    "color": "#FF4136",
+                    "default": 0,
+                    "default_for": "«Text 1838: default_for»",
+                    "journal_notable_type": "«Text 1839: journal_notable_type»"
+                  },
+                  "group": {
+                    "id": 1002,
+                    "local_id": "G1",
+                    "name": "G1",
+                    "meta": 1,
+                    "level_id": 1003,
+                    "year_id": 1004,
+                    "tags": []
+                  },
+                  "notable_type": "lesson"
+                },
+                {
+                  "id": 1050,
+                  "description": "«Text 1840: description»",
+                  "for": "«Text 1841: for»",
+                  "type": {
+                    "id": 1009,
+                    "local_id": "STU",
+                    "name": "Stundenbericht",
+                    "color": "#FF851B",
+                    "default": 1,
+                    "default_for": "«Text 1842: default_for»",
+                    "journal_notable_type": "«Text 1843: journal_notable_type»"
+                  },
+                  "group": {
+                    "id": 1002,
+                    "local_id": "G1",
+                    "name": "G1",
+                    "meta": 1,
+                    "level_id": 1003,
+                    "year_id": 1004,
+                    "tags": []
+                  },
+                  "notable_type": "lesson"
+                }
+              ],
+              "students_count": 0,
+              "all_students_count": 1,
+              "students_present_count": 0
+            },
+            {
+              "id": 1115,
+              "nr": 3,
+              "status": "hold",
+              "subject": {
+                "id": 1070,
+                "local_id": "ETH",
+                "name": "Ethik",
+                "for": "«Text 1844: for»",
+                "tags": []
+              },
+              "group": {
+                "id": 1002,
+                "local_id": "G1",
+                "name": "G1",
+                "meta": 1,
+                "level_id": 1003,
+                "year_id": 1004,
+                "tags": []
+              },
+              "teachers": [
+                {
+                  "id": 1071,
+                  "local_id": "«Person-local_id»",
+                  "forename": "«Person-forename»",
+                  "name": "«Person-name»",
+                  "tags": []
+                }
+              ],
+              "rooms": [
+                {
+                  "id": 1006,
+                  "local_id": "1007"
+                }
+              ],
+              "notes": [
+                {
+                  "id": 1116,
+                  "description": "«Text 1845: description»",
+                  "for": "«Text 1846: for»",
+                  "type": {
+                    "id": 1009,
+                    "local_id": "STU",
+                    "name": "Stundenbericht",
+                    "color": "#FF851B",
+                    "default": 1,
+                    "default_for": "«Text 1847: default_for»",
+                    "journal_notable_type": "«Text 1848: journal_notable_type»"
+                  },
+                  "group": {
+                    "id": 1002,
+                    "local_id": "G1",
+                    "name": "G1",
+                    "meta": 1,
+                    "level_id": 1003,
+                    "year_id": 1004,
+                    "tags": []
+                  },
+                  "notable_type": "lesson"
+                }
+              ],
+              "students_count": 1,
+              "all_students_count": 1,
+              "students_present_count": 1
+            },
+            {
+              "id": 1117,
+              "nr": 4,
+              "status": "hold",
+              "subject": {
+                "id": 1070,
+                "local_id": "ETH",
+                "name": "Ethik",
+                "for": "«Text 1849: for»",
+                "tags": []
+              },
+              "group": {
+                "id": 1002,
+                "local_id": "G1",
+                "name": "G1",
+                "meta": 1,
+                "level_id": 1003,
+                "year_id": 1004,
+                "tags": []
+              },
+              "teachers": [
+                {
+                  "id": 1071,
+                  "local_id": "«Person-local_id»",
+                  "forename": "«Person-forename»",
+                  "name": "«Person-name»",
+                  "tags": []
+                }
+              ],
+              "rooms": [
+                {
+                  "id": 1006,
+                  "local_id": "1007"
+                }
+              ],
+              "notes": [
+                {
+                  "id": 1118,
+                  "description": "«Text 1850: description»",
+                  "for": "«Text 1851: for»",
+                  "type": {
+                    "id": 1009,
+                    "local_id": "STU",
+                    "name": "Stundenbericht",
+                    "color": "#FF851B",
+                    "default": 1,
+                    "default_for": "«Text 1852: default_for»",
+                    "journal_notable_type": "«Text 1853: journal_notable_type»"
+                  },
+                  "group": {
+                    "id": 1002,
+                    "local_id": "G1",
+                    "name": "G1",
+                    "meta": 1,
+                    "level_id": 1003,
+                    "year_id": 1004,
+                    "tags": []
+                  },
+                  "notable_type": "lesson"
+                }
+              ],
+              "students_count": 1,
+              "all_students_count": 1,
+              "students_present_count": 1
+            }
+          ],
+          "notes": [
+            {
+              "id": 1351,
+              "description": "«Text 1854: description»",
+              "for": "«Text 1855: for»",
+              "type": {
+                "id": 1352,
+                "local_id": "KLA",
+                "name": "Klassenarbeit",
+                "color": "#FF4136",
+                "default": 0,
+                "default_for": "«Text 1856: default_for»",
+                "journal_notable_type": "«Text 1857: journal_notable_type»"
+              },
+              "group": {
+                "id": 1002,
+                "local_id": "G1",
+                "name": "G1",
+                "meta": 1,
+                "level_id": 1003,
+                "year_id": 1004,
+                "tags": []
+              },
+              "teacher": {
+                "id": 1005,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              },
+              "notable_type": "day"
+            }
+          ]
+        },
+        {
+          "id": "2026-12-02",
+          "date": "2026-12-02",
+          "time_name": "«Text 1858: time_name»",
+          "lessons": [],
+          "notes": []
+        },
+        {
+          "id": "2026-12-03",
+          "date": "2026-12-03",
+          "time_name": "«Text 1859: time_name»",
+          "lessons": [
+            {
+              "id": 1035,
+              "nr": 1,
+              "status": "initial",
+              "subject": {
+                "id": 1036,
+                "local_id": "CH",
+                "name": "Chemie",
+                "for": "«Text 1860: for»",
+                "tags": []
+              },
+              "group": {
+                "id": 1002,
+                "local_id": "G1",
+                "name": "G1",
+                "meta": 1,
+                "level_id": 1003,
+                "year_id": 1004,
+                "tags": []
+              },
+              "teachers": [
+                {
+                  "id": 1005,
+                  "local_id": "«Person-local_id»",
+                  "forename": "«Person-forename»",
+                  "name": "«Person-name»",
+                  "tags": []
+                }
+              ],
+              "rooms": [
+                {
+                  "id": 1037,
+                  "local_id": "1038"
+                }
+              ],
+              "notes": [
+                {
+                  "id": 1039,
+                  "description": "«Text 1861: description»",
+                  "for": "«Text 1862: for»",
+                  "type": {
+                    "id": 1024,
+                    "local_id": "LK",
+                    "name": "Lk",
+                    "color": "#85144b",
+                    "default": 0,
+                    "default_for": "«Text 1863: default_for»",
+                    "journal_notable_type": "«Text 1864: journal_notable_type»"
+                  },
+                  "group": {
+                    "id": 1002,
+                    "local_id": "G1",
+                    "name": "G1",
+                    "meta": 1,
+                    "level_id": 1003,
+                    "year_id": 1004,
+                    "tags": []
+                  },
+                  "notable_type": "lesson"
+                },
+                {
+                  "id": 1040,
+                  "description": "«Text 1865: description»",
+                  "for": "«Text 1866: for»",
+                  "type": {
+                    "id": 1009,
+                    "local_id": "STU",
+                    "name": "Stundenbericht",
+                    "color": "#FF851B",
+                    "default": 1,
+                    "default_for": "«Text 1867: default_for»",
+                    "journal_notable_type": "«Text 1868: journal_notable_type»"
+                  },
+                  "group": {
+                    "id": 1002,
+                    "local_id": "G1",
+                    "name": "G1",
+                    "meta": 1,
+                    "level_id": 1003,
+                    "year_id": 1004,
+                    "tags": []
+                  },
+                  "notable_type": "lesson"
+                }
+              ],
+              "students_count": 0,
+              "all_students_count": 1,
+              "students_present_count": 0
+            },
+            {
+              "id": 1041,
+              "nr": 2,
+              "status": "initial",
+              "subject": {
+                "id": 1036,
+                "local_id": "CH",
+                "name": "Chemie",
+                "for": "«Text 1869: for»",
+                "tags": []
+              },
+              "group": {
+                "id": 1002,
+                "local_id": "G1",
+                "name": "G1",
+                "meta": 1,
+                "level_id": 1003,
+                "year_id": 1004,
+                "tags": []
+              },
+              "teachers": [
+                {
+                  "id": 1005,
+                  "local_id": "«Person-local_id»",
+                  "forename": "«Person-forename»",
+                  "name": "«Person-name»",
+                  "tags": []
+                }
+              ],
+              "rooms": [
+                {
+                  "id": 1037,
+                  "local_id": "1038"
+                }
+              ],
+              "notes": [
+                {
+                  "id": 1042,
+                  "description": "«Text 1870: description»",
+                  "for": "«Text 1871: for»",
+                  "type": {
+                    "id": 1024,
+                    "local_id": "LK",
+                    "name": "Lk",
+                    "color": "#85144b",
+                    "default": 0,
+                    "default_for": "«Text 1872: default_for»",
+                    "journal_notable_type": "«Text 1873: journal_notable_type»"
+                  },
+                  "group": {
+                    "id": 1002,
+                    "local_id": "G1",
+                    "name": "G1",
+                    "meta": 1,
+                    "level_id": 1003,
+                    "year_id": 1004,
+                    "tags": []
+                  },
+                  "notable_type": "lesson"
+                },
+                {
+                  "id": 1043,
+                  "description": "«Text 1874: description»",
+                  "for": "«Text 1875: for»",
+                  "type": {
+                    "id": 1009,
+                    "local_id": "STU",
+                    "name": "Stundenbericht",
+                    "color": "#FF851B",
+                    "default": 1,
+                    "default_for": "«Text 1876: default_for»",
+                    "journal_notable_type": "«Text 1877: journal_notable_type»"
+                  },
+                  "group": {
+                    "id": 1002,
+                    "local_id": "G1",
+                    "name": "G1",
+                    "meta": 1,
+                    "level_id": 1003,
+                    "year_id": 1004,
+                    "tags": []
+                  },
+                  "notable_type": "lesson"
+                }
+              ],
+              "students_count": 0,
+              "all_students_count": 1,
+              "students_present_count": 0
+            }
+          ],
+          "notes": [
+            {
+              "id": 1353,
+              "description": "«Text 1878: description»",
+              "for": "«Text 1879: for»",
+              "type": {
+                "id": 1198,
+                "local_id": "LK",
+                "name": "LK",
+                "color": "#85144b",
+                "default": 0,
+                "default_for": "«Text 1880: default_for»",
+                "journal_notable_type": "«Text 1881: journal_notable_type»"
+              },
+              "group": {
+                "id": 1002,
+                "local_id": "G1",
+                "name": "G1",
+                "meta": 1,
+                "level_id": 1003,
+                "year_id": 1004,
+                "tags": []
+              },
+              "teacher": {
+                "id": 1005,
+                "local_id": "«Person-local_id»",
+                "forename": "«Person-forename»",
+                "name": "«Person-name»",
+                "tags": []
+              },
+              "notable_type": "day"
+            }
+          ]
+        },
+        {
+          "id": "2026-12-04",
+          "date": "2026-12-04",
+          "time_name": "«Text 1882: time_name»",
+          "lessons": [],
+          "notes": []
+        }
+      ],
+      "notes": [
+        {
+          "id": 1477,
+          "description": "«Text 1883: description»",
+          "for": "«Text 1884: for»",
+          "type": {
+            "id": 1294,
+            "local_id": "ORD",
+            "name": "Ordnungsdienst",
+            "color": "#7FDBFF",
+            "default": 0,
+            "default_for": "«Text 1885: default_for»",
+            "journal_notable_type": "«Text 1886: journal_notable_type»"
+          },
+          "group": {
+            "id": 1002,
+            "local_id": "G1",
+            "name": "G1",
+            "meta": 1,
+            "level_id": 1003,
+            "year_id": 1004,
+            "tags": []
+          },
+          "teacher": {
+            "id": 1005,
+            "local_id": "«Person-local_id»",
+            "forename": "«Person-forename»",
+            "name": "«Person-name»",
+            "tags": []
+          },
+          "notable_type": "week"
+        }
+      ]
+    },
+    "meta": {
+      "version": "0.3"
+    }
+  }
+}

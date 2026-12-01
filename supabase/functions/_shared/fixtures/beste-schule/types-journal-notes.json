@@ -1,0 +1,187 @@
+{
+  "status": 200,
+  "body": {
+    "data": [
+      {
+        "id": 1424,
+        "local_id": "NOT",
+        "name": "Notiz",
+        "color": "#AAAAAA",
+        "default": 0,
+        "default_for": "«Text 1438: default_for»",
+        "journal_notable_type": "«Text 1439: journal_notable_type»"
+      },
+      {
+        "id": 1294,
+        "local_id": "ORD",
+        "name": "Ordnungsdienst",
+        "color": "#7FDBFF",
+        "default": 0,
+        "default_for": "«Text 1440: default_for»",
+        "journal_notable_type": "«Text 1441: journal_notable_type»"
+      },
+      {
+        "id": 1292,
+        "local_id": "TAF",
+        "name": "Tafeldienst",
+        "color": "#0074D9",
+        "default": 1,
+        "default_for": "«Text 1442: default_for»",
+        "journal_notable_type": "«Text 1443: journal_notable_type»"
+      },
+      {
+        "id": 1465,
+        "local_id": "NOT",
+        "name": "Notiz",
+        "color": "#AAAAAA",
+        "default": 1,
+        "default_for": "«Text 1444: default_for»",
+        "journal_notable_type": "«Text 1445: journal_notable_type»"
+      },
+      {
+        "id": 1009,
+        "local_id": "STU",
+        "name": "Stundenbericht",
+        "color": "#FF851B",
+        "default": 1,
+        "default_for": "«Text 1446: default_for»",
+        "journal_notable_type": "«Text 1447: journal_notable_type»"
+      },
+      {
+        "id": 1011,
+        "local_id": "HAU",
+        "name": "Hausaufgabe",
+        "color": "#F012BE",
+        "default": 0,
+        "default_for": "«Text 1448: default_for»",
+        "journal_notable_type": "«Text 1449: journal_notable_type»"
+      },
+      {
+        "id": 1046,
+        "local_id": "KLA",
+        "name": "Klassenarbeit",
+        "color": "#FF4136",
+        "default": 0,
+        "default_for": "«Text 1450: default_for»",
+        "journal_notable_type": "«Text 1451: journal_notable_type»"
+      },
+      {
+        "id": 1024,
+        "local_id": "LK",
+        "name": "Lk",
+        "color": "#85144b",
+        "default": 0,
+        "default_for": "«Text 1452: default_for»",
+        "journal_notable_type": "«Text 1453: journal_notable_type»"
+      },
+      {
+        "id": 1466,
+        "local_id": "NOT",
+        "name": "Notiz",
+        "color": "#FF851B",
+        "default": 0,
+        "default_for": "«Text 1454: default_for»",
+        "journal_notable_type": "«Text 1455: journal_notable_type»"
+      },
+      {
+        "id": 1467,
+        "local_id": "ELT",
+        "name": "Elternmitteilung",
+        "color": "#0074D9",
+        "default": 1,
+        "default_for": "«Text 1456: default_for»",
+        "journal_notable_type": "«Text 1457: journal_notable_type»"
+      },
+      {
+        "id": 1468,
+        "local_id": "A-W",
+        "name": "A-Woche",
+        "color": null,
+        "default": 0,
+        "default_for": "«Text 1458: default_for»",
+        "journal_notable_type": "«Text 1459: journal_notable_type»"
+      },
+      {
+        "id": 1469,
+        "local_id": "B-W",
+        "name": "B-Woche",
+        "color": null,
+        "default": 0,
+        "default_for": "«Text 1460: default_for»",
+        "journal_notable_type": "«Text 1461: journal_notable_type»"
+      },
+      {
+        "id": 1470,
+        "local_id": "BEL",
+        "name": "Belehrung",
+        "color": "#FFDC00",
+        "default": 0,
+        "default_for": "«Text 1462: default_for»",
+        "journal_notable_type": "«Text 1463: journal_notable_type»"
+      },
+      {
+        "id": 1217,
+        "local_id": "EXK",
+        "name": "Exkursion",
+        "color": "#2ECC40",
+        "default": 0,
+        "default_for": "«Text 1464: default_for»",
+        "journal_notable_type": "«Text 1465: journal_notable_type»"
+      },
+      {
+        "id": 1471,
+        "local_id": "NOT",
+        "name": "Notiz",
+        "color": "#AAAAAA",
+        "default": 0,
+        "default_for": "«Text 1466: default_for»",
+        "journal_notable_type": "«Text 1467: journal_notable_type»"
+      },
+      {
+        "id": 1472,
+        "local_id": "KLA2",
+        "name": "Klausur",
+        "color": "#FF4136",
+        "default": 0,
+        "default_for": "«Text 1468: default_for»",
+        "journal_notable_type": "«Text 1469: journal_notable_type»"
+      },
+      {
+        "id": 1352,
+        "local_id": "KLA",
+        "name": "Klassenarbeit",
+        "color": "#FF4136",
+        "default": 0,
+        "default_for": "«Text 1470: default_for»",
+        "journal_notable_type": "«Text 1471: journal_notable_type»"
+      },
+      {
+        "id": 1198,
+        "local_id": "LK",
+        "name": "LK",
+        "color": "#85144b",
+        "default": 0,
+        "default_for": "«Text 1472: default_for»",
+        "journal_notable_type": "«Text 1473: journal_notable_type»"
+      },
+      {
+        "id": 1473,
+        "local_id": "SCH",
+        "name": "Schulfahrt",
+        "color": "#3D9970",
+        "default": 0,
+        "default_for": "«Text 1474: default_for»",
+        "journal_notable_type": "«Text 1475: journal_notable_type»"
+      },
+      {
+        "id": 1474,
+        "local_id": "SIV",
+        "name": "schulinterne Veranstaltung",
+        "color": "#ebbaf2",
+        "default": 0,
+        "default_for": "«Text 1476: default_for»",
+        "journal_notable_type": "«Text 1477: journal_notable_type»"
+      }
+    ]
+  }
+}

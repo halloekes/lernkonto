@@ -271,6 +271,66 @@ begin
   select count(*) into n from public.ledger where child_id = d1 and date = current_date and kind = 'day';
   if n <> 1 then raise exception 'FAIL: day-Unique verletzt'; end if; checks := checks + 1;
 
+  -- ================================================================ Phase 2: beste.schule
+  insert into public.school_free_days (child_id, date, source) values
+    (c1, current_date + 30, 'beste_schule'), (c2, current_date + 30, 'beste_schule'), (d1, current_date + 30, 'beste_schule');
+  insert into public.school_events (child_id, kind, subject, date, external_id, source) values
+    (c1, 'exam', 'Mathematik', current_date + 3, 'x1', 'beste_schule'),
+    (c2, 'exam', 'Chemie', current_date + 3, 'x2', 'beste_schule'),
+    (d1, 'exam', 'Physik', current_date + 3, 'x3', 'beste_schule');
+  insert into public.lessons (child_id, date, period, subject, source) values
+    (c1, current_date, 1, 'Mathematik', 'beste_schule'), (c2, current_date, 1, 'Chemie', 'beste_schule');
+
+  perform set_config('request.jwt.claims', json_build_object('sub', c1, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.school_free_days;
+  if n <> 1 then raise exception 'FAIL: Kind sieht % schulfreie Tage statt 1', n; end if; checks := checks + 1;
+  select count(*) into n from public.school_events;
+  if n <> 1 then raise exception 'FAIL: Kind sieht % Termine statt 1 (keine der Schwester)', n; end if; checks := checks + 1;
+  select count(*) into n from public.lessons;
+  if n <> 1 then raise exception 'FAIL: Kind sieht % Stunden statt 1', n; end if; checks := checks + 1;
+  select count(*) into n from public.school_links;
+  if n <> 0 then raise exception 'FAIL: Kind sieht school_links'; end if; checks := checks + 1;
+  begin
+    insert into public.school_free_days (child_id, date, source) values (c1, current_date + 31, 'x');
+    raise exception 'FAIL: Kind konnte schulfreie Tage schreiben';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  begin
+    update public.school_events set active = false;
+    raise exception 'FAIL: Kind konnte Termine ändern';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  begin
+    select vault_secret_id into txt from public.school_links limit 1;
+    raise exception 'FAIL: vault_secret_id lesbar';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  execute 'reset role';
+
+  perform set_config('request.jwt.claims', json_build_object('sub', p_a, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.school_free_days;
+  if n <> 2 then raise exception 'FAIL: Eltern sehen % schulfreie Tage statt 2', n; end if; checks := checks + 1;
+  select count(*) into n from public.school_events;
+  if n <> 2 then raise exception 'FAIL: Eltern sehen % Termine statt 2', n; end if; checks := checks + 1;
+  execute 'reset role';
+
+  -- Token-Funktionen nur für service_role
+  if has_function_privilege('authenticated', 'public.school_secret_read(uuid)', 'execute')
+     or has_function_privilege('anon', 'public.school_secret_read(uuid)', 'execute')
+     or has_function_privilege('authenticated', 'public.school_secret_store(text)', 'execute')
+     or has_function_privilege('authenticated', 'public.check_school_cron_token(text)', 'execute') then
+    raise exception 'FAIL: Token-Funktionen für Nutzer ausführbar';
+  end if; checks := checks + 1;
+  if not has_function_privilege('service_role', 'public.school_secret_read(uuid)', 'execute') then
+    raise exception 'FAIL: service_role kann Token nicht lesen';
+  end if; checks := checks + 1;
+  -- Vault-Tabellen nicht für Nutzer lesbar
+  if has_table_privilege('authenticated', 'vault.decrypted_secrets', 'select') or has_table_privilege('anon', 'vault.decrypted_secrets', 'select') then
+    raise exception 'FAIL: Vault für Nutzer lesbar';
+  end if; checks := checks + 1;
+
   -- Jede Tabelle in public hat RLS an
   select count(*) into n from pg_class c join pg_namespace ns on ns.oid = c.relnamespace
    where ns.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity;

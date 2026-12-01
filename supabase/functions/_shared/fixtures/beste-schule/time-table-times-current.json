@@ -1,0 +1,88 @@
+{
+  "status": 200,
+  "body": {
+    "data": {
+      "id": 1415,
+      "name": "Normalplan 8 bis 10",
+      "type": "Sek I: 8 bis 10",
+      "valid_from": "2021-09-06",
+      "valid_to": "2027-07-31",
+      "default": 1,
+      "lessons": [
+        {
+          "id": 1416,
+          "nr": 1,
+          "meta_nr": null,
+          "to": "08:45",
+          "from": "08:00"
+        },
+        {
+          "id": 1417,
+          "nr": 2,
+          "meta_nr": null,
+          "to": "09:30",
+          "from": "08:45"
+        },
+        {
+          "id": 1418,
+          "nr": 3,
+          "meta_nr": null,
+          "to": "10:45",
+          "from": "10:00"
+        },
+        {
+          "id": 1419,
+          "nr": 4,
+          "meta_nr": null,
+          "to": "11:30",
+          "from": "10:45"
+        },
+        {
+          "id": 1420,
+          "nr": 5,
+          "meta_nr": null,
+          "to": "12:25",
+          "from": "11:40"
+        },
+        {
+          "id": 1421,
+          "nr": 6,
+          "meta_nr": null,
+          "to": "13:10",
+          "from": "12:25"
+        },
+        {
+          "id": 1422,
+          "nr": 7,
+          "meta_nr": null,
+          "to": "14:45",
+          "from": "14:00"
+        },
+        {
+          "id": 1423,
+          "nr": 8,
+          "meta_nr": null,
+          "to": "15:30",
+          "from": "14:45"
+        },
+        {
+          "id": 1424,
+          "nr": 9,
+          "meta_nr": null,
+          "to": "16:25",
+          "from": "15:40"
+        },
+        {
+          "id": 1294,
+          "nr": 10,
+          "meta_nr": null,
+          "to": "17:10",
+          "from": "16:25"
+        }
+      ]
+    },
+    "meta": {
+      "version": "0.3"
+    }
+  }
+}

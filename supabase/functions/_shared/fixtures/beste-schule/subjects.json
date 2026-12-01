@@ -1,0 +1,197 @@
+{
+  "status": 200,
+  "body": {
+    "data": [
+      {
+        "id": 1028,
+        "local_id": "BIO",
+        "name": "Biologie",
+        "for": "«Text 1095: for»",
+        "tags": []
+      },
+      {
+        "id": 1036,
+        "local_id": "CH",
+        "name": "Chemie",
+        "for": "«Text 1096: for»",
+        "tags": []
+      },
+      {
+        "id": 1052,
+        "local_id": "DE",
+        "name": "Deutsch",
+        "for": "«Text 1097: for»",
+        "tags": []
+      },
+      {
+        "id": 1096,
+        "local_id": "EN",
+        "name": "Englisch",
+        "for": "«Text 1098: for»",
+        "tags": []
+      },
+      {
+        "id": 1070,
+        "local_id": "ETH",
+        "name": "Ethik",
+        "for": "«Text 1099: for»",
+        "tags": []
+      },
+      {
+        "id": 1102,
+        "local_id": "FR",
+        "name": "Französisch",
+        "for": "«Text 1100: for»",
+        "tags": []
+      },
+      {
+        "id": 1106,
+        "local_id": "G/R/W",
+        "name": "«Text 1101: name»",
+        "for": "«Text 1102: for»",
+        "tags": []
+      },
+      {
+        "id": 1175,
+        "local_id": "GEO",
+        "name": "Geographie",
+        "for": "«Text 1103: for»",
+        "tags": []
+      },
+      {
+        "id": 1020,
+        "local_id": "GE",
+        "name": "Geschichte",
+        "for": "«Text 1104: for»",
+        "tags": []
+      },
+      {
+        "id": 1410,
+        "local_id": "P:gw",
+        "name": "gesellschaftswissenschaftliches Profil",
+        "for": "«Text 1105: for»",
+        "tags": []
+      },
+      {
+        "id": 1120,
+        "local_id": "INF",
+        "name": "Informatik",
+        "for": "«Text 1106: for»",
+        "tags": []
+      },
+      {
+        "id": 1411,
+        "local_id": "KU",
+        "name": "Kunst",
+        "for": "«Text 1107: for»",
+        "tags": []
+      },
+      {
+        "id": 1129,
+        "local_id": "P:kü",
+        "name": "künstlerisches Profil",
+        "for": "«Text 1108: for»",
+        "tags": []
+      },
+      {
+        "id": 1063,
+        "local_id": "LiSSi",
+        "name": "LiSSi",
+        "for": "«Text 1109: for»",
+        "tags": []
+      },
+      {
+        "id": 1001,
+        "local_id": "MA",
+        "name": "Mathematik",
+        "for": "«Text 1110: for»",
+        "tags": []
+      },
+      {
+        "id": 1240,
+        "local_id": "MU",
+        "name": "Musik",
+        "for": "«Text 1111: for»",
+        "tags": []
+      },
+      {
+        "id": 1412,
+        "local_id": "P:nw",
+        "name": "naturwissenschaftliches Profil",
+        "for": "«Text 1112: for»",
+        "tags": []
+      },
+      {
+        "id": 1090,
+        "local_id": "PH",
+        "name": "Physik",
+        "for": "«Text 1113: for»",
+        "tags": []
+      },
+      {
+        "id": 1413,
+        "local_id": "P",
+        "name": "Profilunterricht",
+        "for": "«Text 1114: for»",
+        "tags": []
+      },
+      {
+        "id": 1414,
+        "local_id": "SPA",
+        "name": "Spanisch",
+        "for": "«Text 1115: for»",
+        "tags": []
+      },
+      {
+        "id": 1084,
+        "local_id": "SPO",
+        "name": "Sport",
+        "for": "«Text 1116: for»",
+        "tags": []
+      },
+      {
+        "id": 1230,
+        "local_id": "TC",
+        "name": "Technik/Computer",
+        "for": "«Text 1117: for»",
+        "tags": []
+      }
+    ],
+    "links": {
+      "first": "«Text 1118: first»",
+      "last": "«Text 1119: last»",
+      "prev": null,
+      "next": null
+    },
+    "meta": {
+      "current_page": 1,
+      "from": 1,
+      "last_page": 1,
+      "links": [
+        {
+          "url": null,
+          "label": "&laquo; Previous",
+          "page": null,
+          "active": false
+        },
+        {
+          "url": "«Text 1120: url»",
+          "label": "1",
+          "page": 1,
+          "active": true
+        },
+        {
+          "url": null,
+          "label": "Next &raquo;",
+          "page": null,
+          "active": false
+        }
+      ],
+      "path": "«Text 1121: path»",
+      "per_page": 100,
+      "to": 22,
+      "total": 22,
+      "version": "0.3"
+    }
+  }
+}

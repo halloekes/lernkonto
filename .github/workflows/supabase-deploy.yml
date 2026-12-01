@@ -11,7 +11,7 @@ name: Supabase deployen (Migrationen + Edge Function)
 on:
   push:
     branches: [main]
-    paths: ["supabase/migrations/**", "supabase/functions/**", "scripts/integration-test.ts", ".github/workflows/supabase-deploy.yml"]
+    paths: ["supabase/migrations/**", "supabase/functions/**", "supabase/tests/**", "scripts/integration-test.ts", "scripts/mock-beste-schule*.ts", ".github/workflows/supabase-deploy.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -40,9 +40,15 @@ jobs:
           out=$(psql "$DB_URL" -v ON_ERROR_STOP=1 -f supabase/tests/rls_test.sql 2>&1 || true)
           echo "$out"
           echo "$out" | grep -q "RLS-TESTS OK"
+      - name: beste.schule-Ersatzserver starten (anonymisierte echte Antworten)
+        run: |
+          deno run --node-modules-dir=none --allow-net --allow-read scripts/mock-beste-schule.ts > mock.log 2>&1 &
+          for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8787/api/students && exit 0; sleep 1; done
+          cat mock.log; exit 1
       - name: Edge Function lokal starten
         run: |
-          supabase functions serve --no-verify-jwt > functions.log 2>&1 &
+          printf 'BESTE_SCHULE_BASE=http://host.docker.internal:8787/api\n' > functions.env
+          supabase functions serve --no-verify-jwt --env-file functions.env > functions.log 2>&1 &
           eval "$(supabase status -o env)"
           for i in $(seq 1 60); do
             code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API_URL/functions/v1/api/today" -H "apikey: $ANON_KEY" || true)
@@ -50,13 +56,15 @@ jobs:
             sleep 2
           done
           cat functions.log; exit 1
-      - name: Integrationstest (Storage-Uploads, Metadaten, Backup)
+      - name: Integrationstest (Storage-Uploads, Metadaten, Backup, beste.schule)
+        env:
+          WITH_BESTE_SCHULE_MOCK: "1"
         run: |
           set -a; eval "$(supabase status -o env)"; set +a
-          deno run --node-modules-dir=none --allow-net --allow-env scripts/integration-test.ts
+          deno run --node-modules-dir=none --allow-net --allow-env --allow-read scripts/integration-test.ts
       - name: Funktions-Log bei Fehler
         if: failure()
-        run: cat functions.log || true
+        run: cat functions.log mock.log || true
 
   deploy:
     needs: integration
