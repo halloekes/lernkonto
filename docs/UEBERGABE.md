@@ -50,9 +50,9 @@ Elternbereich → **Konten**:
 
 ## 7. Deploy-Zugang für Supabase (für Änderungen an Datenbank und Server)
 
-Mein direkter Zugang ist seit dem Go-live abgeschaltet. Änderungen gehen über GitHub; dafür braucht es einmalig zwei Einträge:
+Mein direkter Zugang ist seit dem Go-live abgeschaltet. Änderungen gehen über GitHub. **Eingerichtet am 1.12.2026**; die Schritte stehen hier für den Fall, dass der Token abläuft und erneuert werden muss:
 
-1. Supabase-Dashboard → oben rechts Avatar → *Account preferences* → **Access Tokens** → *Generate new token* (Name z. B. `github-deploy`) → kopieren.
+1. Supabase-Dashboard → oben rechts Avatar → *Account preferences* → **Access Tokens** → *Generate new token* (Name `github-deploy`, Resource access: *Project* → lernkonto). Berechtigungen, alles andere *No access*: Project settings *Read only*; Database *Read and write*; Database config *Read only*; Migrations *Read and write*; Connection pooling *Read only*; Edge Functions *Read and write*; API keys *Read only*. → kopieren.
 2. github.com/halloekes/lernkonto → *Settings* → *Secrets and variables* → *Actions* → *New repository secret*: Name `SUPABASE_ACCESS_TOKEN`, Wert einfügen, *Add secret*.
 3. Dasselbe mit Name `SUPABASE_DB_PASSWORD` und dem Datenbank-Passwort des Projekts (Supabase → *Project Settings* → *Database*; falls unbekannt: *Reset database password*, neues Passwort direkt in das GitHub-Secret einfügen).
 
