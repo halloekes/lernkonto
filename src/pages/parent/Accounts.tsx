@@ -24,6 +24,7 @@ export default function Accounts({ profile, children, onChanged }: { profile: Pr
 function ChildRow({ child, onChanged }: { child: Child; onChanged: () => void }) {
   const [edit, setEdit] = useState(false);
   const [name, setName] = useState(child.display_name);
+  const [nick, setNick] = useState(child.nickname ?? "");
   const [grade, setGrade] = useState(String(child.grade ?? ""));
   const [pw, setPw] = useState("");
   const [msg, setMsg] = useState("");
@@ -31,7 +32,7 @@ function ChildRow({ child, onChanged }: { child: Child; onChanged: () => void })
   async function save(e: FormEvent) {
     e.preventDefault();
     setMsg("");
-    const { error } = await supabase.from("profiles").update({ display_name: name.trim(), grade: Number(grade) }).eq("id", child.id);
+    const { error } = await supabase.from("profiles").update({ display_name: name.trim(), nickname: nick.trim() || null, grade: Number(grade) }).eq("id", child.id);
     if (error) return setMsg("Speichern hat nicht geklappt.");
     if (pw) {
       try {
@@ -49,7 +50,7 @@ function ChildRow({ child, onChanged }: { child: Child; onChanged: () => void })
     return (
       <div className="row" style={{ padding: "6px 0", borderBottom: "1px solid var(--line)" }}>
         <div>
-          <strong>{child.display_name}</strong> · Klasse {child.grade}
+          <strong>{child.display_name}</strong>{child.nickname && <> („{child.nickname}“)</>} · Klasse {child.grade}
           <div className="small muted">Login: {child.login_email}</div>
         </div>
         <span className="spacer" />
@@ -61,6 +62,8 @@ function ChildRow({ child, onChanged }: { child: Child; onChanged: () => void })
     <form onSubmit={save} style={{ borderBottom: "1px solid var(--line)", paddingBottom: 10 }}>
       <label htmlFor={`n${child.id}`}>Name</label>
       <input id={`n${child.id}`} type="text" value={name} onChange={(e) => setName(e.target.value)} required />
+      <label htmlFor={`k${child.id}`}>Spitzname <span className="hint-label">(optional – so begrüßt die App {name.trim().split(/\s+/)[0] || "das Kind"})</span></label>
+      <input id={`k${child.id}`} type="text" value={nick} onChange={(e) => setNick(e.target.value)} maxLength={30} placeholder="z. B. Kiki" />
       <label htmlFor={`g${child.id}`}>Klasse</label>
       <input id={`g${child.id}`} type="number" min={1} max={13} value={grade} onChange={(e) => setGrade(e.target.value)} required />
       <label htmlFor={`p${child.id}`}>Neues Passwort <span className="hint-label">(leer lassen = unverändert)</span></label>

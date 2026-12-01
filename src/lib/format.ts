@@ -28,3 +28,9 @@ export function shortDate(iso: string): string {
 export function dayWord(n: number): string {
   return n === 1 ? "Tag" : "Tage";
 }
+
+/** Aktuelle Stunde (0–23) in Europe/Berlin. */
+export function berlinHour(now = new Date()): number {
+  const h = Number(new Intl.DateTimeFormat("de-DE", { hour: "numeric", hourCycle: "h23", timeZone: "Europe/Berlin" }).format(now));
+  return Number.isFinite(h) ? h : 12;
+}

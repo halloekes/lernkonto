@@ -17,6 +17,7 @@ const TABS: [string, string][] = [
 export interface Child {
   id: string;
   display_name: string;
+  nickname: string | null;
   grade: number | null;
   login_email: string | null;
 }
@@ -31,7 +32,7 @@ export default function Parent({ profile }: { profile: Profile }) {
   useEffect(() => {
     supabase
       .from("profiles")
-      .select("id, display_name, grade, login_email")
+      .select("id, display_name, nickname, grade, login_email")
       .eq("role", "child")
       .order("created_at")
       .then(({ data }) => setChildren((data ?? []) as Child[]));

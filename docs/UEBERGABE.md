@@ -19,6 +19,7 @@ Elternbereich → **Konten**:
 - **Kind anlegen:** Name, Klasse, E-Mail, Passwort. Ohne eigene Mail-Adresse nimm deine Gmail-Adresse mit Zusatz, z. B. `deinname+kind1@gmail.com`. Es werden keine Mails verschickt; die Adresse ist nur der Login-Name.
 - **Zweites Elternkonto anlegen:** genauso, mit der Adresse des anderen Elternteils. Beide Elternkonten haben die gleichen Rechte.
 - Passwort vergessen? Unter Konten beim Kind auf **Ändern** → neues Passwort eintragen.
+- **Spitzname:** beim Kind auf **Ändern** → „Spitzname“ (z. B. „Kiki“ für Kim). Damit begrüßt die App das Kind.
 
 ## 3. Was du den Kindern sagen musst
 
@@ -26,13 +27,13 @@ Elternbereich → **Konten**:
   - **iPhone (Safari):** Seite öffnen → Teilen-Symbol (Quadrat mit Pfeil) → „Zum Home-Bildschirm“ → „Hinzufügen“.
   - **Android (Chrome):** Seite öffnen → Menü ⋮ → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.
 - **Login:** die E-Mail und das Passwort, die du beim Anlegen vergeben hast. Das Handy merkt sich die Anmeldung.
-- **Ablauf, jeden Tag 10–15 Minuten:** Fach antippen → aufschreiben, wo es hakt → 1–5 Fotos vom Heft/Buch/Tafel → Erklärung lesen (bis zu 5 Nachfragen) → 4 Aufgaben lösen (in Mathe mit Foto vom Rechenweg) → 1–2 Sätze Zusammenfassung → Geld wird gutgeschrieben.
+- **Ablauf, jeden Tag 10–15 Minuten:** Fach antippen → aufschreiben, wo es hakt → Fotos vom Heft/Buch/Tafel (mindestens eins, so viele wie nötig) → Erklärung lesen (bis zu 5 Nachfragen) → 4 Aufgaben lösen (in Mathe mit Foto vom Rechenweg) → 1–2 Sätze Zusammenfassung → Geld wird gutgeschrieben.
 - **Geld gibt’s fürs Dranbleiben**, nicht für richtige Antworten: 1,00 € pro Tag, alle 5 Schultage in Folge 2,00 € Bonus, höchstens 7,00 € pro Woche (Mo–So). Wochenenden und Ferien unterbrechen die Serie nicht. Mehrere Einheiten am Tag sind erlaubt, Geld gibt es einmal pro Tag.
 - Die Erklärungen kommen von einer KI. Sie kann sich irren – dann nachfragen oder euch fragen.
 
 ## 4. Elternbereich im Überblick
 
-- **Übersicht:** Kontostand, Serie, Einheiten dieser Woche, ausgezahlt gesamt; **Auszahlen** (bucht den ganzen Kontostand als ausgezahlt, mit Bestätigung); Status der nächtlichen Sicherung; Hinweis, falls die KI Anzeichen von Belastung bemerkt hat.
+- **Übersicht:** Kontostand, Serie, Einheiten dieser Woche, ausgezahlt gesamt; **Auszahlen** (bucht den ganzen Kontostand als ausgezahlt, mit Bestätigung; danach steht der Zähler beim Kind auf 0,00 €. Erst bar oder per Überweisung zahlen, dann hier drücken); Status der nächtlichen Sicherung; Hinweis, falls die KI Anzeichen von Belastung bemerkt hat.
 - **Übersicht** zeigt pro Kind außerdem die nächsten Klassenarbeiten (mit beste.schule).
 - **Einheiten:** jede Einheit mit „hing bei“, Erklärung, Aufgaben mit Antworten, Korrektur und Musterlösung, allen Fotos (antippen = groß) und der Zusammenfassung.
 - **Einstellungen:** Betrag pro Tag, Bonus, Wochenlimit, Pflichtfoto-Fächer, KI-Anfragen pro Tag.
@@ -64,6 +65,7 @@ Vor jedem Deploy laufen automatisch alle Tests gegen eine leere lokale Datenbank
 - **Verbinden:** Elternbereich → *Konten* → *Schulzugang (beste.schule)* → „Mit beste.schule verbinden“ → Token aus dem Passwort-Manager einfügen → *Prüfen* → die gefundenen Kinder den App-Kindern zuordnen → *Verbinden*. Der Token wird verschlüsselt gespeichert und nie wieder angezeigt.
 - **Token erstellen/erneuern:** in beste.schule unter *Benutzerkonto → API → Personal Access Token*, nur **Lesezugriff auf die API** (`api:read`). Läuft er ab, steht beim Kind „Fehler … Token abgelaufen“ – dann „Token erneuern“.
 - **Was die Kinder sehen:** auf der Startseite ihre Fächer des Tages (vor 15 Uhr die des letzten Schultags), ausgefallene durchgestrichen; bei einer Klassenarbeit oder einem Test in den nächsten Tagen (Einstellung „Prüfungsmodus ab … Tage“) eine Karte mit **Dafür üben**. Im Prüfungsmodus greift die KI auf frühere Einheiten im selben Fach zurück.
+- **Was im Unterricht dran war:** Die Lehrkräfte tragen zu den meisten Stunden einen Stundenbericht ins Klassenbuch ein. Die App zeigt ihn unter dem Fach, trägt ihn bei „Worum ging es im Unterricht?“ schon ein und gibt ihn der KI mit. Beim Üben für eine Arbeit bekommt die KI die Stundenberichte der letzten 6 Wochen in diesem Fach.
 - **Mein Heft:** Link unten auf der Startseite. Alle eigenen Einheiten nach Fach und Datum zum Nachlesen, ohne Geldbeträge.
 - **Vorlesen:** Knopf 🔊 unter jeder Erklärung und bei jeder Aufgabe (Sprachausgabe des Handys, kostenlos).
 - **Abgleich:** werktags um 6:00 und 14:30 Uhr automatisch, sonst *Jetzt abgleichen*. Noten und Fehlzeiten werden nie abgerufen.
@@ -74,3 +76,12 @@ Vor jedem Deploy laufen automatisch alle Tests gegen eine leere lokale Datenbank
 
 - Code: github.com/halloekes/lernkonto · Entscheidungen: `docs/DECISIONS.md` · Wiederherstellung: `docs/WIEDERHERSTELLUNG.md`
 - Abnahmetests: `supabase/tests/rls_test.sql` (RLS/Grants/Storage), `supabase/functions/_shared/*_test.ts` (Verdienstlogik, JPEG-Metadaten), `scripts/integration-test.ts` (Uploads, Metadaten, Backup gegen lokale Supabase; läuft vor jedem Deploy), `scripts/browser-metadata-check.js` (Neukodierung im Browser), `scripts/e2e.ts` (50 Prüfungen Ende-zu-Ende).
+
+## 10. Spielelemente (seit 1.12.2026)
+
+- **Begrüßung** mit Spitznamen und einem Satz, der zur Lage passt (Serie, Bonus-Tag, Arbeit heute, schon geschafft).
+- **Wochenleiste** Mo–Fr mit Haken für jeden Lerntag, **Weg zum Serienbonus** (fünf Felder, das letzte ist das Geschenk).
+- **Stufen** nach Anzahl geschaffter Einheiten: 🌰 Samenkorn → 🌱 Keimling → … → 🚀 Rakete.
+- **Sticker** für Dranbleiben (Einheiten, Serien), Vielfalt (Fächer), Üben für Arbeiten, Nachfragen und Lernen am Wochenende.
+- **Konfetti** und „Neuer Sticker!“ nach jeder Einheit, dazu der Hinweis, wie lang die Serie morgen wäre.
+- Nichts davon hängt an richtigen Antworten, und die Kinder sehen nur ihren eigenen Stand.

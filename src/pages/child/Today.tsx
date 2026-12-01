@@ -3,9 +3,12 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../lib/api";
-import { dayWord, euro, shortDate } from "../../lib/format";
+import { berlinHour, dayWord, euro, shortDate } from "../../lib/format";
 import { supabase, type Profile } from "../../lib/supabase";
 import { SUBJECTS } from "./subjects";
+import { subjectsOfDay } from "../../lib/school";
+import { callName, greeting, primeStickers, type Progress } from "../../lib/progress";
+import { BonusPath, LevelBar, StickerShelf, WeekStrip } from "../../components/ProgressBits";
 
 interface Exam {
   id: string;
@@ -21,10 +24,12 @@ interface TodayStatus {
   done_today: boolean;
   after_15: boolean;
   open_session: { id: string; subject: string; status: string } | null;
+  nickname?: string | null;
+  progress?: Progress | null;
   school?: {
     connected: boolean;
     lesson_day: string | null;
-    lessons: { period: number; subject: string; cancelled: boolean }[];
+    lessons: { period: number; subject: string; cancelled: boolean; topic: string | null }[];
     exams: Exam[];
   };
 }
@@ -39,13 +44,6 @@ function examLine(e: Exam, today: string): string {
   return `${e.subject}-Arbeit am ${shortDate(e.date)} ${when}`;
 }
 
-/** Fächer eines Tages, je Fach einmal; ein Fach gilt als ausgefallen, wenn alle seine Stunden ausfallen. */
-function subjectsOfDay(lessons: { subject: string; cancelled: boolean }[]) {
-  const map = new Map<string, boolean>();
-  for (const l of lessons) map.set(l.subject, (map.get(l.subject) ?? true) && l.cancelled);
-  return [...map].map(([subject, cancelled]) => ({ subject, cancelled }));
-}
-
 export default function Today({ profile }: { profile: Profile }) {
   const [status, setStatus] = useState<TodayStatus | null>(null);
   const [error, setError] = useState("");
@@ -54,11 +52,16 @@ export default function Today({ profile }: { profile: Profile }) {
   const navigate = useNavigate();
 
   useEffect(() => {
-    api<TodayStatus>("today").then(setStatus).catch((e) => setError(e.message));
-  }, []);
+    api<TodayStatus>("today").then((s) => {
+      setStatus(s);
+      if (s.progress) primeStickers(s.progress.stickers.filter((x) => x.earned).map((x) => x.id), `stickers:${profile.id}`);
+    }).catch((e) => setError(e.message));
+  }, [profile.id]);
 
-  function start(subject: string) {
-    navigate(`/einheit/neu?fach=${encodeURIComponent(subject)}`);
+  function start(subject: string, topic?: string | null) {
+    const q = new URLSearchParams({ fach: subject });
+    if (topic) q.set("unterricht", topic);
+    navigate(`/einheit/neu?${q}`);
   }
   function practice(e: Exam) {
     const q = new URLSearchParams({ fach: e.subject, arbeit: e.id, themen: e.title ?? "" });
@@ -69,24 +72,50 @@ export default function Today({ profile }: { profile: Profile }) {
   const daySubjects = school?.lessons.length ? subjectsOfDay(school.lessons) : [];
   const useSchool = daySubjects.length > 0 && !showAll;
   const isToday = school?.lesson_day && status && school.lesson_day === status.today;
+  const name = callName(status?.nickname, profile.display_name);
+  const progress = status?.progress ?? null;
+  const hello = status
+    ? greeting({
+      name,
+      hour: berlinHour(),
+      today: status.today,
+      streak: status.streak,
+      doneToday: status.done_today,
+      bonusDaysLeft: progress?.bonus?.days_left ?? null,
+      examToday: !!school?.exams.some((e) => e.date === status.today),
+    })
+    : null;
 
   return (
     <main className="wrap">
       <div className="topbar">
-        <h1>Hallo {profile.display_name}</h1>
+        <h1>{hello ? hello.title : `Hallo ${name}!`}</h1>
         <button className="link" onClick={() => supabase.auth.signOut()}>Abmelden</button>
       </div>
+      {hello && <p className="greeting-line">{hello.line}</p>}
 
       {error && <p className="error" role="alert">{error}</p>}
 
       <section className="card" aria-label="Dein Konto">
         {status ? (
           <>
-            <div className="balance"><span className="marker">{euro(status.balance_cents)}</span></div>
+            <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
+              <div className="balance"><span className="marker">{euro(status.balance_cents)}</span></div>
+              <div className={`flame ${status.streak > 0 ? "lit" : ""}`} aria-label={`Serie: ${status.streak} ${dayWord(status.streak)}`}>
+                <span aria-hidden="true">🔥</span>
+                <strong>{status.streak}</strong>
+              </div>
+            </div>
             <div className="stats">
               <span>Serie: <strong>{status.streak} {dayWord(status.streak)}</strong></span>
               <span>Heute: <strong className={status.done_today ? "success" : ""}>{status.done_today ? "geschafft ✓" : "noch offen"}</strong></span>
             </div>
+            {progress && (
+              <>
+                <WeekStrip week={progress.week} />
+                {progress.bonus && <BonusPath bonus={progress.bonus} cents={progress.bonus_cents} doneToday={status.done_today} />}
+              </>
+            )}
           </>
         ) : (
           !error && <p className="muted">Lädt …</p>
@@ -111,7 +140,7 @@ export default function Today({ profile }: { profile: Profile }) {
       <section className="page">
         <h2>Was nimmst du dir vor?</h2>
         {status?.done_today && (
-          <p className="muted small">Für heute hast du dein Geld schon verdient. Üben kannst du trotzdem so viel du willst.</p>
+          <p className="muted small">Für heute hast du dein Geld schon verdient. Üben kannst du trotzdem so viel du willst – das bringt dich auf deiner Stufe weiter.</p>
         )}
         {useSchool && school?.lesson_day && (
           <p className="muted small">{isToday ? "Deine Fächer heute" : `Deine Fächer vom ${shortDate(school.lesson_day)}`}:</p>
@@ -119,13 +148,14 @@ export default function Today({ profile }: { profile: Profile }) {
         <div className="subjects">
           {useSchool
             ? daySubjects.map((s) => (
-              <button key={s.subject} type="button" className={s.cancelled ? "cancelled" : ""} onClick={() => start(s.subject)}
-                aria-label={s.cancelled ? `${s.subject} (fiel aus)` : s.subject}>
-                {s.subject}
+              <button key={s.subject} type="button" className={s.cancelled ? "cancelled" : ""} onClick={() => start(s.subject, s.topic)}
+                aria-label={s.cancelled ? `${s.subject} (fiel aus)` : s.topic ? `${s.subject}: ${s.topic}` : s.subject}>
+                <span className="subject-name">{s.subject}</span>
+                {s.topic && <span className="subject-topic">{s.topic}</span>}
               </button>
             ))
             : SUBJECTS.map((s) => (
-              <button key={s} type="button" onClick={() => start(s)}>{s}</button>
+              <button key={s} type="button" onClick={() => start(s)}><span className="subject-name">{s}</span></button>
             ))}
         </div>
         {daySubjects.length > 0 && (
@@ -148,6 +178,14 @@ export default function Today({ profile }: { profile: Profile }) {
           <button type="submit" className="secondary" disabled={!other.trim()}>Los</button>
         </form>
       </section>
+
+      {progress && (
+        <section className="card" aria-label="Deine Stufe und Sticker">
+          <LevelBar level={progress.level} />
+          <h2 className="small-heading">Deine Sticker</h2>
+          <StickerShelf stickers={progress.stickers} />
+        </section>
+      )}
 
       <p className="center"><Link to="/heft">📒 Mein Heft</Link></p>
       <p className="muted small center">Du lernst hier mit einer KI. Sie kann sich irren – frag im Zweifel nach.</p>

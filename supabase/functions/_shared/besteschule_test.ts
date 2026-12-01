@@ -40,7 +40,7 @@ Deno.test("beste.schule: Klassenarbeiten und Tests, Doppelstunde nur einmal", as
   assert(ma.title && ma.title.length <= 300);
 });
 
-Deno.test("beste.schule: Kind 1 – Tests (LK) und Hausaufgaben, Stundenberichte (STU) ignoriert", async () => {
+Deno.test("beste.schule: Kind 1 – Tests (LK) und Hausaufgaben, Stundenberichte (STU) sind keine Termine", async () => {
   const d = parseJournalDays(await fx("student1-journal-days"));
   const exams = d.events.filter((e) => e.kind === "exam").map((e) => `${e.date} ${e.subject_short}`);
   assertEquals(exams, ["2026-11-25 GE", "2026-11-27 PH", "2026-12-04 FR"]);

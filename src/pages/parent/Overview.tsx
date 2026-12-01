@@ -138,7 +138,7 @@ export default function Overview({ children }: { children: Child[] }) {
       {payout && (
         <dialog open aria-labelledby="payout-title">
           <h2 id="payout-title" style={{ marginTop: 0 }}>Auszahlen?</h2>
-          <p>{payout.display_name} bekommt <strong>{euro(payout.balance_cents)}</strong> bar ausgezahlt. Der Kontostand steht danach auf 0,00 €.</p>
+          <p>{payout.display_name} bekommt <strong>{euro(payout.balance_cents)}</strong> ausgezahlt (bar oder per Überweisung). Der Kontostand steht danach auf 0,00 €.</p>
           <p className="row">
             <button onClick={confirmPayout}>Ja, ausgezahlt</button>
             <button className="secondary" onClick={() => setPayout(null)}>Abbrechen</button>

@@ -6,6 +6,9 @@ import { dayWord, euro } from "../../lib/format";
 import { prepareImage, uploadPhoto, type PreparedImage } from "../../lib/image";
 import { supabase, type Profile } from "../../lib/supabase";
 import { ReadAloud } from "../../components/ReadAloud";
+import { BonusPath, LevelBar, StickerShelf, WeekStrip } from "../../components/ProgressBits";
+import { Confetti } from "../../components/Confetti";
+import { callName, newStickers, type Progress } from "../../lib/progress";
 
 type Step = "stoff" | "erklaerung" | "aufgaben" | "zusammenfassung" | "fertig" | "sorge" | "beendet";
 
@@ -44,9 +47,13 @@ interface CompleteResult {
   already_booked_today?: boolean;
   balance_cents?: number;
   streak?: number;
+  nickname?: string | null;
+  progress?: Progress | null;
 }
 
 const MAX_FOLLOW_UPS = 5;
+// Keine sichtbare Grenze; technische Obergrenze wie auf dem Server (upload_url.ts)
+const MAX_PHOTOS = 20;
 const SORGE_TEXT =
   "Lass uns heute mal nicht weiterüben. Wenn dich etwas beschäftigt, sprich mit deinen Eltern oder einer Vertrauensperson. Du kannst auch die Nummer gegen Kummer anrufen: 116 111 – kostenlos und anonym.";
 
@@ -71,6 +78,13 @@ export default function Unit({ profile }: { profile: Profile }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [result, setResult] = useState<CompleteResult | null>(null);
+  const celebrateName = callName(result?.nickname, profile.display_name);
+  // neue Sticker einmal pro Gerät feiern (nur Komfort, localStorage)
+  const [freshStickers, setFreshStickers] = useState<string[]>([]);
+  useEffect(() => {
+    if (!result?.progress) return;
+    setFreshStickers(newStickers(result.progress.stickers.filter((s) => s.earned).map((s) => s.id), `stickers:${profile.id}`));
+  }, [result, profile.id]);
   const startedExplain = useRef(false);
 
   // Einstellungen: in welchen Fächern ist ein Foto vom Rechenweg Pflicht?
@@ -173,6 +187,7 @@ export default function Unit({ profile }: { profile: Profile }) {
           initialSubject={params.get("fach") ?? ""}
           examEventId={params.get("arbeit")}
           initialTopics={params.get("themen") ?? ""}
+          initialNotes={params.get("unterricht") ?? ""}
           onStarted={(sid) => navigate(`/einheit/${sid}`, { replace: true })}
           setError={setError}
         />
@@ -214,22 +229,43 @@ export default function Unit({ profile }: { profile: Profile }) {
       )}
 
       {step === "fertig" && (
-        <div className="page">
-          <h2>Geschafft!</h2>
+        <div className="page celebrate">
+          {result && !result.already_booked_today && <Confetti />}
+          <h2>Geschafft{celebrateName ? `, ${celebrateName}` : ""}! 🎉</h2>
           {result ? (
             <>
               {result.kommentar && <p className="hand">{result.kommentar}</p>}
               {result.already_booked_today ? (
-                <p>Für heute hattest du dein Geld schon verdient – trotzdem stark, dass du noch geübt hast.</p>
+                <p>Für heute hattest du dein Geld schon verdient – trotzdem stark, dass du noch geübt hast. Das zählt für deine Stufe!</p>
               ) : (
-                <p>
-                  Gutgeschrieben: <span className="marker">{euro(result.credited_cents ?? 0)}</span>
-                  {(result.bonus_cents ?? 0) > 0 && <> plus Serienbonus <span className="marker">{euro(result.bonus_cents ?? 0)}</span></>}
+                <p className="earned">
+                  <span className="marker">+{euro(result.credited_cents ?? 0)}</span>
+                  {(result.bonus_cents ?? 0) > 0 && <> und Serienbonus <span className="marker">+{euro(result.bonus_cents ?? 0)}</span> 🎁</>}
                 </p>
               )}
               <p className="stats">
                 <span>Kontostand: <strong>{euro(result.balance_cents ?? 0)}</strong></span>
-                <span>Serie: <strong>{result.streak ?? 0} {dayWord(result.streak ?? 0)}</strong></span>
+                <span>Serie: <strong>🔥 {result.streak ?? 0} {dayWord(result.streak ?? 0)}</strong></span>
+              </p>
+              {result.progress && (
+                <>
+                  <WeekStrip week={result.progress.week} />
+                  {freshStickers.length > 0 && (
+                    <div className="new-sticker" role="status">
+                      <p style={{ margin: "0 0 6px" }}><strong>Neuer Sticker!</strong></p>
+                      <StickerShelf stickers={result.progress.stickers.filter((s) => freshStickers.includes(s.id))} fresh={freshStickers} />
+                    </div>
+                  )}
+                  <LevelBar level={result.progress.level} />
+                  {result.progress.bonus && !result.already_booked_today && (
+                    <BonusPath bonus={result.progress.bonus} cents={result.progress.bonus_cents} doneToday />
+                  )}
+                </>
+              )}
+              <p className="tomorrow">
+                {result.already_booked_today
+                  ? "Bis morgen! 👋"
+                  : `Komm morgen wieder – dann steht deine Serie bei ${(result.streak ?? 0) + 1} ${dayWord((result.streak ?? 0) + 1)}. 🔥`}
               </p>
             </>
           ) : (
@@ -261,16 +297,17 @@ export default function Unit({ profile }: { profile: Profile }) {
 
 // ---------------------------------------------------------------- Schritt 1: Stoff
 
-function StoffStep({ initialSubject, examEventId, initialTopics, onStarted, setError }: {
+function StoffStep({ initialSubject, examEventId, initialTopics, initialNotes, onStarted, setError }: {
   initialSubject: string;
   examEventId: string | null;
   initialTopics: string;
+  initialNotes: string;
   onStarted: (id: string) => void;
   setError: (s: string) => void;
 }) {
   const [subject, setSubject] = useState(initialSubject);
   const [struggle, setStruggle] = useState("");
-  const [notes, setNotes] = useState("");
+  const [notes, setNotes] = useState(initialNotes);
   const [exam, setExam] = useState(!!examEventId);
   const [topics, setTopics] = useState(initialTopics);
   const [photos, setPhotos] = useState<PreparedImage[]>([]);
@@ -279,7 +316,7 @@ function StoffStep({ initialSubject, examEventId, initialTopics, onStarted, setE
   async function addPhotos(files: FileList | null) {
     if (!files) return;
     setError("");
-    const room = 5 - photos.length;
+    const room = MAX_PHOTOS - photos.length;
     const list = Array.from(files).slice(0, room);
     setBusy("Fotos werden vorbereitet …");
     try {
@@ -345,8 +382,8 @@ function StoffStep({ initialSubject, examEventId, initialTopics, onStarted, setE
         </>
       )}
 
-      <div style={{ fontWeight: 700, margin: "12px 0 4px" }}>Fotos vom Stoff <span className="hint-label">({exam ? "optional, bis 5" : "1 bis 5"}: Heft, Buch oder Tafel)</span></div>
-      <input id="photos" className="file-input" type="file" accept="image/*" multiple disabled={photos.length >= 5 || !!busy}
+      <div style={{ fontWeight: 700, margin: "12px 0 4px" }}>Fotos vom Stoff <span className="hint-label">({exam ? "optional" : "mindestens 1"}: Heft, Buch oder Tafel – so viele du brauchst)</span></div>
+      <input id="photos" className="file-input" type="file" accept="image/*" multiple disabled={photos.length >= MAX_PHOTOS || !!busy}
         onChange={(e) => { addPhotos(e.target.files); e.target.value = ""; }} />
       <label htmlFor="photos" className="button secondary file-button">📷 {photos.length ? "Noch ein Foto" : "Foto aufnehmen oder auswählen"}</label>
       <div className="thumbs">

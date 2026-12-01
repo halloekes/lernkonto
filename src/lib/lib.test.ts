@@ -61,3 +61,45 @@ describe("Vorlesen", () => {
     expect(chunks("a".repeat(500)).every((c) => c.length <= 220)).toBe(true);
   });
 });
+
+import { callName, greeting } from "./progress";
+import { subjectsOfDay } from "./school";
+
+describe("Begrüßung", () => {
+  const base = { name: "Kim", hour: 7, today: "2026-12-01", streak: 0, doneToday: false, bonusDaysLeft: 5, examToday: false };
+  it("spricht mit Spitznamen und Tageszeit an", () => {
+    expect(greeting(base).title).toBe("Guten Morgen, Kim! ☀️");
+    expect(greeting({ ...base, hour: 20 }).title).toBe("Guten Abend, Kim! 🌙");
+  });
+  it("motiviert passend zur Lage", () => {
+    expect(greeting({ ...base, doneToday: true }).line).toMatch(/geschafft|Erledigt|Haken/);
+    expect(greeting({ ...base, streak: 4, bonusDaysLeft: 1 }).line).toMatch(/Serienbonus/);
+    expect(greeting({ ...base, streak: 3 }).line).toMatch(/3/);
+    expect(greeting({ ...base, examToday: true }).line).toMatch(/Arbeit/);
+  });
+  it("ist pro Tag stabil", () => {
+    expect(greeting(base)).toEqual(greeting(base));
+  });
+  it("Spitzname vor Vorname", () => {
+    expect(callName("Kiki", "Kim Beispiel")).toBe("Kiki");
+    expect(callName(null, "Kim Beispiel")).toBe("Kim");
+    expect(callName("  ", "Kim")).toBe("Kim");
+  });
+});
+
+describe("Fächer des Tages", () => {
+  it("fasst Doppelstunden und Themen zusammen, Ausfall nur wenn alle Stunden ausfallen", () => {
+    const r = subjectsOfDay([
+      { subject: "Mathematik", cancelled: false, topic: "Brüche" },
+      { subject: "Mathematik", cancelled: false, topic: "Brüche" },
+      { subject: "Englisch", cancelled: true, topic: "Unit 3" },
+      { subject: "Deutsch", cancelled: true, topic: null },
+      { subject: "Deutsch", cancelled: false, topic: "Gedicht" },
+    ]);
+    expect(r).toEqual([
+      { subject: "Mathematik", cancelled: false, topic: "Brüche" },
+      { subject: "Englisch", cancelled: true, topic: null },
+      { subject: "Deutsch", cancelled: false, topic: "Gedicht" },
+    ]);
+  });
+});

@@ -148,7 +148,7 @@ Zeigt:
 
 ### 5.2 Lerneinheit
 
-1. **Stoff:** Fach (vorausgewählt), 1–5 Fotos, optional „Worum ging es?“, Pflicht „Wo hängst du?“. Fotos werden sofort hochgeladen und gespeichert (4.1), noch bevor die Erklärung startet. Im Prüfungsmodus zusätzlich: „Welche Themen kommen dran?“
+1. **Stoff:** Fach (vorausgewählt), mindestens 1 Foto (technische Obergrenze 20, DECISIONS 43), optional „Worum ging es?“, Pflicht „Wo hängst du?“. Fotos werden sofort hochgeladen und gespeichert (4.1), noch bevor die Erklärung startet. Im Prüfungsmodus zusätzlich: „Welche Themen kommen dran?“
 2. **Erklärung:** Edge Function `explain` streamt die Antwort (SSE). Bis zu 5 Nachfragen. Bilder nur im ersten Aufruf; danach trägt die gespeicherte Erklärung den Kontext.
 3. **Aufgaben:** Edge Function `generate_tasks` erzeugt 4 Aufgaben (Prüfungsmodus: 6, breiter gestreut). Speichert sie inkl. Lösung serverseitig, liefert nur Frage und Tipp.
 4. **Abgabe:** Antworten tippen. In Fächern aus `photo_required_subjects` ist ein Foto des handschriftlichen Rechenwegs Pflicht; es wird als `kind='solution'` mit Runde gespeichert. Edge Function `grade` korrigiert. Runde 1: bei Fehler nur Hinweis. Runde 2 (nur falsche): Lösung plus kurzer Weg.
