@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../lib/api";
-import { dayWord, euro, shortDate } from "../../lib/format";
+import { BACKUP_WARN_BYTES, dayWord, euro, formatBytes, shortDate } from "../../lib/format";
 import { supabase } from "../../lib/supabase";
 import type { Child } from "./Parent";
 
@@ -21,6 +21,7 @@ interface BackupRun {
   photo_count: number | null;
   restore_ok: boolean | null;
   details: string | null;
+  repo_bytes: number | null;
 }
 
 function mondayIso(): string {
@@ -53,9 +54,9 @@ export default function Overview({ children }: { children: Child[] }) {
     setWeekCounts(counts);
     const { data: fl } = await supabase.from("sessions").select("id, child_id, date, subject").eq("flagged", true).order("date", { ascending: false }).limit(5);
     setFlagged(fl ?? []);
-    const { data: runs } = await supabase.from("backup_runs").select("finished_at, ok, photo_count, restore_ok, details").order("started_at", { ascending: false }).limit(1);
+    const { data: runs } = await supabase.from("backup_runs").select("finished_at, ok, photo_count, restore_ok, details, repo_bytes").order("started_at", { ascending: false }).limit(1);
     setBackup((runs?.[0] as BackupRun) ?? null);
-    const { data: okRuns } = await supabase.from("backup_runs").select("finished_at, ok, photo_count, restore_ok, details").eq("ok", true).order("started_at", { ascending: false }).limit(1);
+    const { data: okRuns } = await supabase.from("backup_runs").select("finished_at, ok, photo_count, restore_ok, details, repo_bytes").eq("ok", true).order("started_at", { ascending: false }).limit(1);
     setLastOkBackup((okRuns?.[0] as BackupRun) ?? null);
   }, []);
 
@@ -132,6 +133,18 @@ export default function Overview({ children }: { children: Child[] }) {
             {lastOkBackup.restore_ok ? ", Test-Wiederherstellung erfolgreich." : "."}
             {backup && !backup.ok && <><br /><span className="error">Letzter Lauf fehlgeschlagen: {backup.details}</span></>}
           </p>
+        )}
+        {lastOkBackup?.repo_bytes != null && (
+          lastOkBackup.repo_bytes >= BACKUP_WARN_BYTES ? (
+            <p className="error" role="alert">
+              ⚠️ Das Sicherungs-Repo ist {formatBytes(lastOkBackup.repo_bytes)} groß. GitHub empfiehlt höchstens 1 GB, ab 5 GB wird es kritisch.
+              Die Sicherung läuft weiter. Bitte zeitnah ein zweites Sicherungsziel für die Fotos einrichten (siehe Übergabe, Abschnitt 5).
+            </p>
+          ) : (
+            <p className="small muted" style={{ margin: "4px 0 0" }}>
+              Größe der Sicherung: {formatBytes(lastOkBackup.repo_bytes)} (Warnung ab 1 GB).
+            </p>
+          )
         )}
       </section>
 

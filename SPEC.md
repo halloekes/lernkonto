@@ -168,12 +168,12 @@ Archiv der eigenen Einheiten nach Fach und Datum: Fotos, Erklärung, Aufgaben mi
 
 - Bereits eine `day`-Buchung heute → nichts gutschreiben, Einheit trotzdem `completed`.
 - Sonst:
-  - Serie = Anzahl aufeinanderfolgender Schultage mit `day`-Buchung bis gestern + 1. Wochenenden, Feiertage und Ferien (Sachsen) unterbrechen nicht. Erledigt an einem schulfreien Tag zählt mit.
+  - Serie = Anzahl aufeinanderfolgender Schultage mit `day`-Buchung bis gestern + 1. Wochenenden, Feiertage und Ferien (Bundesland aus `family_settings.school_state`) unterbrechen nicht. Erledigt an einem schulfreien Tag zählt mit.
   - `day` = min(`cents_per_day`, Restbudget der Woche Mo–So bis `weekly_cap_cents`).
   - Wenn Serie % `streak_days` == 0: `streak_bonus` = min(`streak_bonus_cents`, Restbudget).
 - Idempotent über den Unique-Index. Doppelte Requests dürfen nie doppelt buchen.
 
-Schulfreie Tage: zuerst aus beste.schule, falls dort verfügbar; sonst Tabelle `school_holidays(state, date)` mit Ferien und Feiertagen Sachsen, jährlich gepflegt.
+Schulfreie Tage: zuerst aus beste.schule, falls dort verfügbar; sonst Tabelle `school_holidays(state, date)` mit Ferien und Feiertagen des eingestellten Bundeslands, jährlich gepflegt.
 
 ### 5.4 Elternbereich
 
@@ -211,7 +211,7 @@ Web-Push zur `reminder_time`, nur an Schultagen und nur, wenn heute noch keine E
 Alle Aufrufe in Edge Functions, mit `ai_calls`-Protokoll und Tageslimit pro Kind (`daily_ai_call_limit`). Bei Überschreitung freundliche Meldung, keine stillen Fehler.
 
 Gemeinsame Regeln für alle Prompts (System-Prompt):
-- Du bist Nachhilfelehrer für ein Kind der Klasse {grade} in Sachsen. Nur Schulstoff. Bei anderen Themen freundlich zum Stoff zurückführen.
+- Du bist Nachhilfelehrer für ein Kind der Klasse {grade} in {Bundesland}. Nur Schulstoff. Bei anderen Themen freundlich zum Stoff zurückführen.
 - Du-Form, altersgerecht, kurz. Kein LaTeX: Brüche 3/4, Mal ·, Geteilt :, Hochzahlen ² ³.
 - Aufgaben auf den Fotos nicht lösen (können Hausaufgaben sein); eigene Beispiele verwenden.
 - Bei Anzeichen von Belastung, Mobbing oder Gefahr nicht weiterüben, sondern das Kind ermutigen, mit den Eltern oder einer Vertrauensperson zu sprechen; Einheit für die Eltern markieren (`sessions.flagged=true`, Spalte ergänzen).

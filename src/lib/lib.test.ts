@@ -103,3 +103,17 @@ describe("Fächer des Tages", () => {
     ]);
   });
 });
+
+import { BACKUP_WARN_BYTES, formatBytes } from "./format";
+
+describe("Backup-Größe", () => {
+  it("formatiert deutsch", () => {
+    expect(formatBytes(980)).toBe("980 B");
+    expect(formatBytes(96 * 1024)).toBe("96 KB");
+    expect(formatBytes(12.34 * 1024 ** 2)).toBe("12,3 MB");
+    expect(formatBytes(1_234_567_890)).toBe("1,15 GB");
+  });
+  it("warnt ab genau 1 GB", () => {
+    expect(BACKUP_WARN_BYTES).toBe(1073741824);
+  });
+});
