@@ -18,6 +18,6 @@ Jede Nacht wird die Sicherung automatisch in eine leere lokale Supabase-Datenban
 6. Im Frontend `.env.production` auf die neue Projekt-URL und den neuen Publishable Key ändern, pushen.
 7. Neues Backup-Token erzeugen (Hash in `private.backup_tokens`, Token als Secret `BACKUP_TOKEN` im Backup-Repo) und `LERNKONTO_API` im Backup-Workflow anpassen.
 8. **Passwörter neu setzen:** Die Sicherung enthält keine Passwort-Hashes (seit 1.12.2026). Die Konten sind nach Schritt 3 vorhanden, aber ohne Passwort. Elternkonto: im Supabase-Dashboard unter *Authentication → Users* ein neues Passwort setzen. Kinder: danach im Elternbereich unter *Konten → Ändern*.
+9. **beste.schule-Token neu eintragen:** Tokens liegen im Supabase Vault und sind nicht in der Sicherung. Im Elternbereich unter *Konten → Schulzugang* neu verbinden.
 
 Einmal im Quartal: Schritte 1–4 testweise in einem leeren Projekt durchspielen (SPEC 4.1). Die nächtliche lokale Test-Wiederherstellung deckt Schritt 2–3 bereits automatisch ab.
-9. **beste.schule-Token neu eintragen:** Tokens liegen im Supabase Vault und sind nicht in der Sicherung. Im Elternbereich unter *Konten → Schulzugang* neu verbinden.
