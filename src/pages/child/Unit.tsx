@@ -6,6 +6,7 @@ import { dayWord, euro } from "../../lib/format";
 import { prepareImage, uploadPhoto, type PreparedImage } from "../../lib/image";
 import { supabase, type Profile } from "../../lib/supabase";
 import { ReadAloud } from "../../components/ReadAloud";
+import { Dictation } from "../../components/Dictation";
 import { GoalPath, LevelBar, StickerShelf, WeekStrip } from "../../components/ProgressBits";
 import { Confetti } from "../../components/Confetti";
 import { TeamCard } from "../../components/TeamCard";
@@ -388,11 +389,15 @@ function StoffStep({ initialSubject, examEventId, initialTopics, initialNotes, o
       <input id="subject" type="text" value={subject} onChange={(e) => setSubject(e.target.value)} required maxLength={60} />
 
       <label htmlFor="struggle">Wo hängst du? <span className="hint-label">(Pflicht)</span></label>
-      <textarea id="struggle" value={struggle} onChange={(e) => setStruggle(e.target.value)} required minLength={3} maxLength={1000}
-        placeholder="Zum Beispiel: Ich verstehe nicht, warum man hier … / Ich weiß nicht, wann man … nimmt." />
+      <Dictation value={struggle} onText={setStruggle} maxLength={1000} label="Wo hängst du?">
+        <textarea id="struggle" value={struggle} onChange={(e) => setStruggle(e.target.value)} required minLength={3} maxLength={1000}
+          placeholder="Zum Beispiel: Ich verstehe nicht, warum man hier … / Ich weiß nicht, wann man … nimmt." />
+      </Dictation>
 
       <label htmlFor="notes">Worum ging es im Unterricht? <span className="hint-label">(optional)</span></label>
-      <textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} />
+      <Dictation value={notes} onText={setNotes} maxLength={1000} label="Worum ging es im Unterricht?">
+        <textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} />
+      </Dictation>
 
       <label className="row" style={{ fontWeight: 400 }}>
         <input type="checkbox" checked={exam} onChange={(e) => setExam(e.target.checked)} /> Ich übe für eine Klassenarbeit
@@ -400,7 +405,9 @@ function StoffStep({ initialSubject, examEventId, initialTopics, initialNotes, o
       {exam && (
         <>
           <label htmlFor="topics">Welche Themen kommen dran?</label>
-          <textarea id="topics" value={topics} onChange={(e) => setTopics(e.target.value)} maxLength={1000} />
+          <Dictation value={topics} onText={setTopics} maxLength={1000} label="Welche Themen kommen dran?">
+            <textarea id="topics" value={topics} onChange={(e) => setTopics(e.target.value)} maxLength={1000} />
+          </Dictation>
           <p className="muted small">Die KI schaut sich auch an, woran du in diesem Fach in den letzten Wochen gearbeitet hast, und übt genau die Stellen, an denen du gehangen hast.</p>
         </>
       )}
@@ -470,7 +477,9 @@ function ExplainStep(props: {
             >
               <label htmlFor="followup">Noch eine Frage? <span className="hint-label">(noch {props.followUpsLeft})</span></label>
               <div className="row">
-                <input id="followup" type="text" value={q} onChange={(e) => setQ(e.target.value)} maxLength={800} style={{ flex: 1 }} />
+                <Dictation value={q} onText={setQ} maxLength={800} label="Noch eine Frage?">
+                  <input id="followup" type="text" value={q} onChange={(e) => setQ(e.target.value)} maxLength={800} />
+                </Dictation>
                 <button type="submit" className="secondary" disabled={!q.trim()}>Fragen</button>
               </div>
             </form>
@@ -653,7 +662,9 @@ function SummaryStep({ sessionId, setError, onDone }: { sessionId: string; setEr
     <form className="page" onSubmit={submit}>
       <h2>Zusammenfassung</h2>
       <label htmlFor="summary">Was hast du heute verstanden? Ein bis zwei Sätze in deinen eigenen Worten.</label>
-      <textarea id="summary" value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} required />
+      <Dictation value={text} onText={setText} maxLength={1000} label="Zusammenfassung">
+        <textarea id="summary" value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} required />
+      </Dictation>
       {feedback && <p className="hand" role="status">{feedback}</p>}
       <p><button type="submit" className="block" disabled={busy || text.trim().length < 5}>{busy ? "Wird geprüft …" : "Fertig"}</button></p>
     </form>

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { dayWord, euro, parseEuro, shortDate } from "./format";
 import { createSseParser } from "./sse";
 import { targetSize } from "./imageSize";
+import { combine, isAndroid, problemFor, recognitionCtor, remembersDenial, transcriptOf } from "./dictation";
 
 describe("euro", () => {
   it("formatiert Cent als Euro", () => {
@@ -160,5 +161,34 @@ describe("Farbschemata (Mein Look)", () => {
       }
     }
     expect(bad).toEqual([]);
+  });
+});
+
+describe("Diktieren", () => {
+  const res = (parts: [string, boolean][]) => parts.map(([t, f]) => Object.assign([{ transcript: t }], { isFinal: f }));
+  it("hängt Gesprochenes an und beachtet maxLength", () => {
+    expect(combine("", "ich verstehe das nicht")).toBe("Ich verstehe das nicht");
+    expect(combine("Bei Brüchen:  ", " ich  verstehe")).toBe("Bei Brüchen: ich verstehe");
+    expect(combine("abc", "   ")).toBe("abc");
+    expect(combine("abc", "defgh", 6)).toBe("abc de");
+  });
+  it("trennt feste und vorläufige Ergebnisse", () => {
+    expect(transcriptOf(res([["Ich weiß ", true], ["nicht wie", false]]))).toEqual({ final: "Ich weiß ", interim: "nicht wie" });
+  });
+  it("bildet Fehler auf Hinweise ab", () => {
+    expect(problemFor("aborted")).toBeNull();
+    expect(problemFor("no-speech")).toBe("silence");
+    expect(problemFor("not-allowed")).toBe("keyboard");
+    expect(problemFor("service-not-allowed")).toBe("keyboard");
+    expect(problemFor("network")).toBe("keyboard");
+    expect(remembersDenial("not-allowed") && remembersDenial("service-not-allowed") && !remembersDenial("network")).toBe(true);
+  });
+  it("findet die Spracherkennung mit und ohne Präfix", () => {
+    class R {}
+    expect(recognitionCtor({ webkitSpeechRecognition: R })).toBe(R);
+    expect(recognitionCtor({ SpeechRecognition: R })).toBe(R);
+    expect(recognitionCtor({})).toBeNull();
+    expect(isAndroid("Mozilla/5.0 (Linux; Android 14) Chrome/130")).toBe(true);
+    expect(isAndroid("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)")).toBe(false);
   });
 });

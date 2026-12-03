@@ -390,3 +390,27 @@ input.file-input:disabled + .file-button { opacity: 0.55; cursor: default; }
 .theme-card.on { box-shadow: var(--shadow); }
 .theme-sample { display: block; width: 100%; padding: 6px 8px; border-left: 4px solid; border-radius: 6px; font-size: 1.1rem; }
 .theme-card strong { hyphens: auto; overflow-wrap: anywhere; max-width: 100%; }
+
+/* Diktieren: Mikrofon-Knopf im Feld (Kinderansicht) */
+.dictate { width: 100%; }
+.row > .dictate { flex: 1; min-width: 0; }
+.dictate-field { position: relative; }
+.dictate-field textarea, .dictate-field input { padding-right: 58px; }
+.dictate .mic {
+  position: absolute; right: 5px; bottom: 5px;
+  width: 42px; height: 42px; padding: 0; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--accent); color: var(--accent-ink);
+}
+.dictate-field input + .mic { bottom: auto; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; }
+.dictate.listening .mic { background: var(--correct); color: var(--page); animation: mic-pulse 1.4s ease-out infinite; }
+.dictate.listening textarea, .dictate.listening input { border-color: var(--correct); box-shadow: 0 0 0 2px var(--correct); }
+@keyframes mic-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--correct) 55%, transparent); }
+  100% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--correct) 0%, transparent); }
+}
+.dictate-status { margin: 4px 0 0; }
+.dictate-status:empty { margin: 0; }
+.listening-label { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--correct); flex-wrap: wrap; }
+.listening-label .muted { font-weight: 400; }
+.rec-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--correct); animation: blink 1s steps(1) infinite; }

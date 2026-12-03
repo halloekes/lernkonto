@@ -59,8 +59,9 @@ const browser = await chromium.launch();
 const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: "de-DE", timezoneId: "Europe/Berlin" };
 const desk = { viewport: { width: 1100, height: 900 }, locale: "de-DE", timezoneId: "Europe/Berlin" };
 
-async function session(email, opts) {
+async function session(email, opts, init) {
   const ctx = await browser.newContext(opts);
+  if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
   current = page;
   page.on("pageerror", (e) => check(`Keine JS-Fehler (${email})`, false, e.message));
@@ -98,6 +99,7 @@ async function unit(page, label) {
   const inputs = page.locator("input[placeholder='Deine Antwort']");
   await inputs.first().waitFor();
   for (let i = 0; i < (await inputs.count()); i++) await inputs.nth(i).fill("5");
+  check("Kein Mikrofon bei den Antworten zu Übungsaufgaben", (await page.locator(".dictate input[placeholder='Deine Antwort']").count()) === 0);
   await shot(page, `${label}-1-aufgaben`);
   await page.click("button:has-text('Abgeben')");
   await page.click("button:has-text('Weiter zur Zusammenfassung')", { timeout: 30000 });
@@ -361,6 +363,69 @@ try {
     const paper = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--paper").trim());
     check("Look: Elternbereich bleibt im Standard", paper === "#fbfaf5", paper);
     await ctx.close();
+  }
+
+  // 13) Diktieren: simulierte Spracherkennung (Chromium im CI hat kein Mikrofon). Zwischenergebnis live im Feld,
+  // Text bleibt editierbar; abgelehnte Freigabe → Hinweis, kein zweites Nachfragen; ohne API → Hinweis.
+  {
+    const fake = (mode) => {
+      window.__recCount = 0;
+      if (mode === "none") { delete window.SpeechRecognition; delete window.webkitSpeechRecognition; return; }
+      class FakeRec {
+        constructor() { window.__recCount++; window.__rec = this; this.lang = ""; }
+        start() {
+          window.__lang = this.lang;
+          if (mode === "denied") { setTimeout(() => { this.onerror?.({ error: "not-allowed" }); this.onend?.(); }, 50); return; }
+          setTimeout(() => this.onstart?.(), 20);
+          setTimeout(() => this.onresult?.({ results: [Object.assign([{ transcript: "ich verstehe nicht" }], { isFinal: false })] }), 200);
+        }
+        stop() {
+          this.onresult?.({ results: [Object.assign([{ transcript: "ich verstehe nicht warum man kürzt" }], { isFinal: true })] });
+          setTimeout(() => this.onend?.(), 20);
+        }
+        abort() { this.onend?.(); }
+      }
+      window.SpeechRecognition = undefined;
+      window.webkitSpeechRecognition = FakeRec;
+    };
+    {
+      const { ctx, page } = await session(mail.child, phone, `(${fake})("ok")`);
+      await page.goto(BASE + "#/einheit/neu?fach=Englisch");
+      await page.waitForSelector("#struggle");
+      check("Diktieren: Mikrofon bei „Wo hängst du?“ und „Worum ging es?“", (await page.locator(".dictate .mic").count()) === 2);
+      await page.fill("#struggle", "Bei Brüchen:");
+      await page.click("button[aria-label='Diktieren: Wo hängst du?']");
+      await page.waitForFunction(() => document.querySelector("#struggle").value.includes("ich verstehe nicht"));
+      await page.waitForSelector("text=Ich höre zu");
+      await shot(page, "31-kind-diktieren");
+      check("Diktieren: Deutsch, Knopf gedrückt", (await page.evaluate(() => window.__lang)) === "de-DE" && (await page.getAttribute(".dictate.listening .mic", "aria-pressed")) === "true");
+      await page.click("button[aria-label='Diktieren beenden']");
+      await page.waitForSelector(".dictate.listening", { state: "detached" });
+      const v = await page.inputValue("#struggle");
+      check("Diktieren: Text angehängt, Zuhören beendet", v === "Bei Brüchen: ich verstehe nicht warum man kürzt" && !(await text(page)).includes("Ich höre zu"), v);
+      await page.type("#struggle", "?");
+      check("Diktieren: Text bleibt editierbar", (await page.inputValue("#struggle")).endsWith("kürzt?"));
+      await ctx.close();
+    }
+    {
+      const { ctx, page } = await session(mail.child, phone, `(${fake})("denied")`);
+      await page.goto(BASE + "#/einheit/neu?fach=Englisch");
+      await page.click("button[aria-label='Diktieren: Wo hängst du?']");
+      await page.waitForSelector("text=Tipp aufs Mikrofon deiner Tastatur");
+      await shot(page, "32-kind-diktieren-abgelehnt");
+      await page.click("button[aria-label='Diktieren: Worum ging es im Unterricht?']");
+      await page.waitForSelector(".dictate-status:has-text('Tipp aufs Mikrofon deiner Tastatur') >> nth=1");
+      check("Diktieren abgelehnt: Hinweis, kein zweites Nachfragen", (await page.evaluate(() => window.__recCount)) === 1);
+      await ctx.close();
+    }
+    {
+      const { ctx, page } = await session(mail.child, phone, `(${fake})("none")`);
+      await page.goto(BASE + "#/einheit/neu?fach=Englisch");
+      await page.click("button[aria-label='Diktieren: Wo hängst du?']");
+      await page.waitForSelector("text=Tipp aufs Mikrofon deiner Tastatur");
+      check("Ohne Spracherkennung: Hinweis und Fokus im Feld", (await page.evaluate(() => document.activeElement?.id)) === "struggle");
+      await ctx.close();
+    }
   }
 } catch (e) {
   failed++;
