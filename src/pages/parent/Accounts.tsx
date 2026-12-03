@@ -163,13 +163,14 @@ function ParentList({ profile, children, reload, onChanged }: { profile: Profile
         <div key={p.id} style={{ padding: "6px 0", borderBottom: "1px solid var(--line)" }}>
           <strong>{p.display_name}</strong>{p.is_owner && <span className="muted"> · Hauptkonto</span>}{p.id === profile.id && <span className="muted"> (du)</span>}
           <div className="small muted">Login: {p.login_email}</div>
-          {children.length > 0 && (
+          {p.is_owner && children.length > 0 && <div className="small" style={{ marginTop: 4 }}>verwaltet alle Kinder</div>}
+          {!p.is_owner && children.length > 0 && (
             <div className="row small" style={{ flexWrap: "wrap", gap: "4px 14px", marginTop: 4 }}>
               {children.map((c) => {
                 const on = links.has(`${p.id}:${c.id}`);
                 return (
                   <label key={c.id} className="row" style={{ fontWeight: 400, margin: 0 }}>
-                    <input type="checkbox" checked={on} disabled={!owner || p.is_owner}
+                    <input type="checkbox" checked={on} disabled={!owner}
                       onChange={(e) => setManager(p.id, c.id, e.target.checked)} />
                     {c.display_name}: verwaltet
                   </label>
