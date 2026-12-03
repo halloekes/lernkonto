@@ -22,6 +22,7 @@ export interface Profile {
   nickname: string | null;
   grade: number | null;
   active: boolean;
+  is_owner: boolean;
 }
 
 export interface FamilySettings {
@@ -34,6 +35,25 @@ export interface FamilySettings {
   photo_required_subjects: string[];
   daily_ai_call_limit: number;
   school_state: string;
+}
+
+/** Optionen pro Kind (SPEC-belohnungen 2). Fehlt die Zeile, ist alles aus. */
+export interface ChildSettings {
+  money_enabled: boolean;
+  stars_enabled: boolean;
+}
+
+export async function loadChildSettings(childId: string): Promise<ChildSettings> {
+  const { data, error } = await db().from("child_settings").select("money_enabled, stars_enabled").eq("child_id", childId).maybeSingle();
+  if (error) throw new HttpError(500, "Die Optionen des Kindes fehlen.", error.message);
+  return { money_enabled: data?.money_enabled === true, stars_enabled: data?.stars_enabled === true };
+}
+
+/** Darf dieses Elternteil das Kind verwalten (Optionen, Passwort, Auszahlen …)? SPEC-belohnungen 1. */
+export async function managesChild(parentId: string, childId: string): Promise<boolean> {
+  const { data, error } = await db().from("child_managers").select("active").eq("child_id", childId).eq("parent_id", parentId).maybeSingle();
+  if (error) throw new HttpError(500, "Die Rechte konnten nicht geprüft werden.", error.message);
+  return data?.active === true;
 }
 
 export interface Caller {
@@ -50,7 +70,7 @@ export async function getCaller(req: Request): Promise<Caller> {
   if (error || !data.user) throw new HttpError(401, "Bitte melde dich neu an.");
   const { data: profile, error: pErr } = await db()
     .from("profiles")
-    .select("id, family_id, role, display_name, nickname, grade, active")
+    .select("id, family_id, role, display_name, nickname, grade, active, is_owner")
     .eq("id", data.user.id)
     .maybeSingle();
   if (pErr) throw new HttpError(500, "Dein Profil konnte nicht geladen werden.", pErr.message);

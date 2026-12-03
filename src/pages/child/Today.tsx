@@ -8,7 +8,7 @@ import { supabase, type Profile } from "../../lib/supabase";
 import { SUBJECTS } from "./subjects";
 import { subjectsOfDay } from "../../lib/school";
 import { callName, greeting, primeStickers, type Progress } from "../../lib/progress";
-import { BonusPath, LevelBar, StickerShelf, WeekStrip } from "../../components/ProgressBits";
+import { GoalPath, LevelBar, StickerShelf, WeekStrip } from "../../components/ProgressBits";
 
 interface Exam {
   id: string;
@@ -19,7 +19,8 @@ interface Exam {
 
 interface TodayStatus {
   today: string;
-  balance_cents: number;
+  money_enabled?: boolean;
+  balance_cents?: number;
   streak: number;
   done_today: boolean;
   after_15: boolean;
@@ -81,7 +82,7 @@ export default function Today({ profile }: { profile: Profile }) {
       today: status.today,
       streak: status.streak,
       doneToday: status.done_today,
-      bonusDaysLeft: progress?.bonus?.days_left ?? null,
+      goal: progress?.goal ?? null,
       examToday: !!school?.exams.some((e) => e.date === status.today),
     })
     : null;
@@ -100,7 +101,9 @@ export default function Today({ profile }: { profile: Profile }) {
         {status ? (
           <>
             <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
-              <div className="balance"><span className="marker">{euro(status.balance_cents)}</span></div>
+              {status.money_enabled && status.balance_cents !== undefined
+                ? <div className="balance"><span className="marker">{euro(status.balance_cents)}</span></div>
+                : <span />}
               <div className={`flame ${status.streak > 0 ? "lit" : ""}`} aria-label={`Serie: ${status.streak} ${dayWord(status.streak)}`}>
                 <span aria-hidden="true">🔥</span>
                 <strong>{status.streak}</strong>
@@ -113,7 +116,7 @@ export default function Today({ profile }: { profile: Profile }) {
             {progress && (
               <>
                 <WeekStrip week={progress.week} />
-                {progress.bonus && <BonusPath bonus={progress.bonus} cents={progress.bonus_cents} doneToday={status.done_today} />}
+                {progress.goal && <GoalPath goal={progress.goal} doneToday={status.done_today} />}
               </>
             )}
           </>

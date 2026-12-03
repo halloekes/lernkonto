@@ -27,7 +27,7 @@ export default function App() {
     }
     supabase
       .from("profiles")
-      .select("id, family_id, role, display_name, grade, login_email")
+      .select("id, family_id, role, display_name, grade, login_email, is_owner")
       .eq("id", session.user.id)
       .maybeSingle()
       .then(({ data }) => setProfile((data as Profile) ?? null));

@@ -1,6 +1,8 @@
+// Einstellungen: Optionen pro Kind (nur für Kinder, die man verwaltet) und familienweite Werte (nur Hauptkonto).
 import { useEffect, useState, type FormEvent } from "react";
 import { euro, parseEuro } from "../../lib/format";
-import { supabase } from "../../lib/supabase";
+import { supabase, type Profile } from "../../lib/supabase";
+import type { Child } from "./Parent";
 
 interface S {
   family_id: string;
@@ -13,11 +15,55 @@ interface S {
   daily_ai_call_limit: number;
 }
 
-export default function Settings() {
+export default function Settings({ profile, children, onChanged }: { profile: Profile; children: Child[]; onChanged: () => void }) {
+  return (
+    <>
+      <div className="page">
+        <h2>Optionen pro Kind</h2>
+        <p className="muted small">Was ausgeschaltet ist, sieht das Kind gar nicht. Einschalten wirkt nur nach vorn, rückwirkend wird nichts gutgeschrieben.</p>
+        {children.length === 0 && <p className="muted">Noch keine Kinder angelegt.</p>}
+        {children.map((c) => <ChildOptions key={c.id} child={c} onChanged={onChanged} />)}
+      </div>
+      <FamilySettings profile={profile} />
+    </>
+  );
+}
+
+function ChildOptions({ child, onChanged }: { child: Child; onChanged: () => void }) {
+  const [money, setMoney] = useState(child.options.money_enabled);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setMoney(child.options.money_enabled), [child.options.money_enabled]);
+
+  async function toggle(next: boolean) {
+    setError("");
+    setBusy(true);
+    const { data, error } = await supabase.from("child_settings").update({ money_enabled: next }).eq("child_id", child.id).select("child_id");
+    setBusy(false);
+    if (error || !data?.length) return setError("Speichern hat nicht geklappt.");
+    setMoney(next);
+    onChanged();
+  }
+
+  return (
+    <div style={{ padding: "8px 0", borderBottom: "1px solid var(--line)" }}>
+      <strong>{child.display_name}</strong>
+      {!child.manages && <span className="muted small"> · wird von einem anderen Elternteil verwaltet</span>}
+      <label className="row" style={{ fontWeight: 400, margin: "6px 0 0" }}>
+        <input type="checkbox" role="switch" checked={money} disabled={!child.manages || busy} onChange={(e) => toggle(e.target.checked)} />
+        Taschengeld anzeigen und verbuchen
+      </label>
+      {error && <p className="error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+function FamilySettings({ profile }: { profile: Profile }) {
   const [s, setS] = useState<S | null>(null);
   const [form, setForm] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
+  const owner = profile.is_owner === true;
 
   useEffect(() => {
     supabase.from("family_settings").select("*").maybeSingle().then(({ data }) => {
@@ -55,8 +101,8 @@ export default function Settings() {
       daily_ai_call_limit: ints[2],
       photo_required_subjects: form.photo_required_subjects.split(",").map((x) => x.trim()).filter(Boolean),
     };
-    const { error } = await supabase.from("family_settings").update(patch).eq("family_id", s.family_id);
-    if (error) setError("Speichern hat nicht geklappt.");
+    const { data, error } = await supabase.from("family_settings").update(patch).eq("family_id", s.family_id).select("family_id");
+    if (error || !data?.length) setError("Speichern hat nicht geklappt.");
     else setMsg("Gespeichert.");
   }
 
@@ -64,23 +110,25 @@ export default function Settings() {
   const field = (key: string, label: string, hint?: string) => (
     <>
       <label htmlFor={key}>{label} {hint && <span className="hint-label">{hint}</span>}</label>
-      <input id={key} type="text" inputMode="decimal" value={form[key] ?? ""} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
+      <input id={key} type="text" inputMode="decimal" value={form[key] ?? ""} disabled={!owner}
+        onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
     </>
   );
 
   return (
     <form className="page" onSubmit={save}>
-      <h2>Einstellungen</h2>
-      {field("cents_per_day", "Betrag pro Tag (€)")}
-      {field("streak_days", "Serie: Bonus alle … Schultage")}
+      <h2>Für die ganze Familie</h2>
+      {!owner && <p className="muted small">Diese Werte kann nur das Hauptkonto der Familie ändern.</p>}
+      {field("cents_per_day", "Taschengeld pro Lerntag (€)")}
+      {field("streak_days", "Serie: Bonus alle … Schultage", "(ohne Taschengeld: Wochenziel in Lerntagen)")}
       {field("streak_bonus_cents", "Serienbonus (€)")}
       {field("weekly_cap_cents", "Höchstens pro Woche (€)", "(Mo–So, Tagesbetrag + Bonus)")}
-      {field("exam_lead_days", "Prüfungsmodus ab … Tage vor einer Klassenarbeit", "(ab Phase 2)")}
+      {field("exam_lead_days", "Prüfungsmodus ab … Tage vor einer Klassenarbeit")}
       {field("photo_required_subjects", "Fächer mit Pflichtfoto vom Rechenweg", "(mit Komma getrennt)")}
       {field("daily_ai_call_limit", "KI-Anfragen pro Kind und Tag")}
       {error && <p className="error" role="alert">{error}</p>}
       {msg && <p className="success" role="status">{msg}</p>}
-      <p><button type="submit">Speichern</button></p>
+      {owner && <p><button type="submit">Speichern</button></p>}
     </form>
   );
 }

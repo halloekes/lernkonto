@@ -1,6 +1,7 @@
 // Spielelemente: belohnen Dranbleiben, nie Richtigkeit.
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { bestStreak, bonusProgress, levelFor, stickers, weekStrip } from "./progress.ts";
+import { bestStreak, bonusProgress, levelFor, stickers, weekStrip, weeklyGoal } from "./progress.ts";
+import { learnedEntries, withoutMoney } from "./account.ts";
 import type { LedgerEntry } from "./earnings.ts";
 
 const day = (date: string): LedgerEntry => ({ date, kind: "day", cents: 100 });
@@ -43,4 +44,29 @@ Deno.test("Beste Serie: Wochenende unterbricht nicht, verpasster Schultag schon"
   const ledger = ["2026-11-26", "2026-11-27", "2026-11-30", "2026-12-01", "2026-12-03"].map(day);
   assertEquals(bestStreak(ledger, new Set()), 4);
   assertEquals(bestStreak([], new Set()), 0);
+});
+
+Deno.test("Wochenziel ohne Taschengeld: Lerntage Mo–So dieser Woche, höchstens 7, Vorwoche zählt nicht", () => {
+  // Do, 3.12.2026: Mo + Mi gelernt, Vorwoche So 29.11. zählt nicht
+  assertEquals(weeklyGoal("2026-12-03", new Set(["2026-11-29", "2026-11-30", "2026-12-02"]), 5), { filled: 2, of: 5, days_left: 3 });
+  assertEquals(weeklyGoal("2026-11-30", new Set(), 5), { filled: 0, of: 5, days_left: 5 });
+  // Ziel geschafft, Wochenende obendrauf → bleibt voll
+  const all = new Set(["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"]);
+  assertEquals(weeklyGoal("2026-12-06", all, 5), { filled: 5, of: 5, days_left: 0 });
+  assertEquals(weeklyGoal("2026-12-06", all, 10).of, 7);
+});
+
+Deno.test("Lerntage: abgeschlossene Einheiten zählen auch ohne Buchung, keine Doppelten", () => {
+  const e = learnedEntries(["2026-12-01", "2026-12-02"], [day("2026-12-02"), day("2026-11-30"), { date: "2026-12-01", kind: "payout", cents: -300 }]);
+  assertEquals(e.map((x) => x.date).sort(), ["2026-11-30", "2026-12-01", "2026-12-02"]);
+  assert(e.every((x) => x.kind === "day"));
+});
+
+Deno.test("Ohne Taschengeld keine Beträge in der Antwort, mit Taschengeld unverändert", () => {
+  const st = { today: "2026-12-03", streak: 2, balance_cents: 500, paid_out_cents: 100, money_streak: 1, credited_cents: 100, bonus_cents: 0, done_today: true };
+  const off = withoutMoney(st, false) as Record<string, unknown>;
+  for (const k of ["balance_cents", "paid_out_cents", "money_streak", "credited_cents", "bonus_cents"]) assert(!(k in off), k);
+  assertEquals(off.streak, 2);
+  assert(!JSON.stringify(off).includes("cents"));
+  assertEquals(withoutMoney(st, true), st);
 });

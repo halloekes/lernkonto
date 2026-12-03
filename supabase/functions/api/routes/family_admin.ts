@@ -1,7 +1,7 @@
 // Konten verwalten. Ersteinrichtung (Familie + erstes Elternkonto) nur mit Einmal-Code.
 // Kinder- und weitere Elternkonten legt ein Elternteil an. Keine E-Mails nötig (email_confirm=true).
 // Jedes Elternteil kann sein eigenes Passwort ändern (mit dem bisherigen Passwort).
-import { db, requireParent } from "../../_shared/db.ts";
+import { db, managesChild, requireParent } from "../../_shared/db.ts";
 import { HttpError, json, str, uuid } from "../../_shared/http.ts";
 import { sha256Hex } from "../../_shared/jpeg.ts";
 
@@ -47,7 +47,7 @@ export default async function handler(req: Request, body: Record<string, unknown
     const { error: sErr } = await db().from("family_settings").insert({ family_id: fam.id });
     if (sErr) throw new HttpError(500, "Die Einstellungen konnten nicht angelegt werden.", sErr.message);
     const { error: pErr } = await db().from("profiles").insert({
-      id: userId, family_id: fam.id, role: "parent", display_name: displayName, login_email: mail,
+      id: userId, family_id: fam.id, role: "parent", display_name: displayName, login_email: mail, is_owner: true,
     });
     if (pErr) throw new HttpError(500, "Das Profil konnte nicht angelegt werden.", pErr.message);
     return json({ ok: true });
@@ -84,8 +84,28 @@ export default async function handler(req: Request, body: Record<string, unknown
     if (!child || child.family_id !== caller.profile.family_id || child.role !== "child") {
       throw new HttpError(404, "Dieses Kind gibt es nicht.");
     }
+    if (!(await managesChild(caller.userId, childId))) throw new HttpError(403, "Dieses Kind verwaltest du nicht.");
     const { error } = await db().auth.admin.updateUserById(childId, { password: pw });
     if (error) throw new HttpError(500, "Das Passwort konnte nicht geändert werden.", error.message);
+    return json({ ok: true });
+  }
+
+  // Zuordnung „verwaltet“ pflegen: nur der Owner (SPEC-belohnungen 1). Entziehen = active false, nichts wird gelöscht.
+  if (action === "set_manager") {
+    if (!caller.profile.is_owner) throw new HttpError(403, "Die Zuordnung darf nur das Hauptkonto der Familie ändern.");
+    const childId = uuid(body, "child_id");
+    const parentId = uuid(body, "parent_id");
+    if (typeof body.manages !== "boolean") throw new HttpError(400, "Die Anfrage war ungültig.", "manages");
+    const { data: people } = await db().from("profiles").select("id, family_id, role").in("id", [childId, parentId]);
+    const child = people?.find((p) => p.id === childId && p.role === "child");
+    const parent = people?.find((p) => p.id === parentId && p.role === "parent");
+    if (!child || !parent || child.family_id !== caller.profile.family_id || parent.family_id !== caller.profile.family_id) {
+      throw new HttpError(404, "Dieses Konto gibt es nicht.");
+    }
+    if (parentId === caller.userId && !body.manages) throw new HttpError(400, "Das Hauptkonto verwaltet immer alle Kinder.");
+    const { error } = await db().from("child_managers")
+      .upsert({ child_id: childId, parent_id: parentId, active: body.manages }, { onConflict: "child_id,parent_id" });
+    if (error) throw new HttpError(500, "Die Zuordnung konnte nicht gespeichert werden.", error.message);
     return json({ ok: true });
   }
 

@@ -13,10 +13,11 @@ export default function Accounts({ profile, children, onChanged }: { profile: Pr
         <h2>Kinder</h2>
         {children.length === 0 && <p className="muted">Noch keine Kinder angelegt.</p>}
         {children.map((c) => <ChildRow key={c.id} child={c} onChanged={onChanged} />)}
+        {children.some((c) => !c.manages) && <p className="muted small">Kinder ohne „Ändern“ verwaltet ein anderes Elternteil. Die Zuordnung pflegt das Hauptkonto.</p>}
       </div>
       <SchoolAccess children={children} />
       <NewAccount kind="child" onChanged={onChanged} />
-      <ParentList profile={profile} reload={reloadParents} />
+      <ParentList profile={profile} children={children} reload={reloadParents} onChanged={onChanged} />
       <NewAccount kind="parent" onChanged={() => { setReloadParents((n) => n + 1); onChanged(); }} />
       <OwnPassword profile={profile} />
       <p className="muted small">Angemeldet als {profile.display_name} ({profile.login_email}).</p>
@@ -35,8 +36,8 @@ function ChildRow({ child, onChanged }: { child: Child; onChanged: () => void })
   async function save(e: FormEvent) {
     e.preventDefault();
     setMsg("");
-    const { error } = await supabase.from("profiles").update({ display_name: name.trim(), nickname: nick.trim() || null, grade: Number(grade) }).eq("id", child.id);
-    if (error) return setMsg("Speichern hat nicht geklappt.");
+    const { data, error } = await supabase.from("profiles").update({ display_name: name.trim(), nickname: nick.trim() || null, grade: Number(grade) }).eq("id", child.id).select("id");
+    if (error || !data?.length) return setMsg("Speichern hat nicht geklappt.");
     if (pw) {
       try {
         await api("family_admin", { action: "set_password", child_id: child.id, password: pw });
@@ -57,7 +58,7 @@ function ChildRow({ child, onChanged }: { child: Child; onChanged: () => void })
           <div className="small muted">Login: {child.login_email}</div>
         </div>
         <span className="spacer" />
-        <button className="secondary" onClick={() => setEdit(true)}>Ändern</button>
+        {child.manages && <button className="secondary" onClick={() => setEdit(true)}>Ändern</button>}
       </div>
     );
   }
@@ -129,23 +130,56 @@ function OwnPassword({ profile }: { profile: Profile }) {
   );
 }
 
-/** Alle Elternkonten der Familie (gleiche Rechte, sehen alle Kinder der Familie). */
-function ParentList({ profile, reload }: { profile: Profile; reload: number }) {
-  const [parents, setParents] = useState<{ id: string; display_name: string; login_email: string | null }[] | null>(null);
+/** Alle Elternkonten: sehen alle Kinder, verwalten nur die zugeordneten. Zuordnung pflegt nur das Hauptkonto. */
+function ParentList({ profile, children, reload, onChanged }: { profile: Profile; children: Child[]; reload: number; onChanged: () => void }) {
+  const [parents, setParents] = useState<{ id: string; display_name: string; login_email: string | null; is_owner: boolean }[] | null>(null);
+  const [links, setLinks] = useState<Set<string>>(new Set());
+  const [error, setError] = useState("");
+  const [tick, setTick] = useState(0);
+  const owner = profile.is_owner === true;
   useEffect(() => {
-    supabase.from("profiles").select("id, display_name, login_email").eq("role", "parent").order("created_at")
+    supabase.from("profiles").select("id, display_name, login_email, is_owner").eq("role", "parent").order("created_at")
       .then(({ data }) => setParents(data ?? []));
-  }, [reload]);
+    supabase.from("child_managers").select("child_id, parent_id").eq("active", true)
+      .then(({ data }) => setLinks(new Set((data ?? []).map((l) => `${l.parent_id}:${l.child_id}`))));
+  }, [reload, tick]);
+
+  async function setManager(parentId: string, childId: string, manages: boolean) {
+    setError("");
+    try {
+      await api("family_admin", { action: "set_manager", parent_id: parentId, child_id: childId, manages });
+      setTick((n) => n + 1);
+      onChanged();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
   return (
     <div className="page">
       <h2>Elternkonten</h2>
-      <p className="muted small">Alle Elternkonten haben die gleichen Rechte und sehen alle Kinder dieser Familie.</p>
+      <p className="muted small">Alle Elternkonten sehen alle Kinder dieser Familie. Verwalten (Optionen, Klasse, Passwort, Auszahlen) darf nur, wer bei einem Kind „verwaltet“ hat.{owner ? " Das stellst du hier ein." : " Das stellt das Hauptkonto ein."}</p>
       {parents === null ? <p className="muted">Lädt …</p> : parents.map((p) => (
         <div key={p.id} style={{ padding: "6px 0", borderBottom: "1px solid var(--line)" }}>
-          <strong>{p.display_name}</strong>{p.id === profile.id && <span className="muted"> (du)</span>}
+          <strong>{p.display_name}</strong>{p.is_owner && <span className="muted"> · Hauptkonto</span>}{p.id === profile.id && <span className="muted"> (du)</span>}
           <div className="small muted">Login: {p.login_email}</div>
+          {children.length > 0 && (
+            <div className="row small" style={{ flexWrap: "wrap", gap: "4px 14px", marginTop: 4 }}>
+              {children.map((c) => {
+                const on = links.has(`${p.id}:${c.id}`);
+                return (
+                  <label key={c.id} className="row" style={{ fontWeight: 400, margin: 0 }}>
+                    <input type="checkbox" checked={on} disabled={!owner || p.is_owner}
+                      onChange={(e) => setManager(p.id, c.id, e.target.checked)} />
+                    {c.display_name}: verwaltet
+                  </label>
+                );
+              })}
+            </div>
+          )}
         </div>
       ))}
+      {error && <p className="error" role="alert">{error}</p>}
     </div>
   );
 }

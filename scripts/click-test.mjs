@@ -1,0 +1,179 @@
+// Klicktest im echten Browser (Playwright) gegen die lokale Supabase im CI, nie gegen Produktion.
+// Legt eine Testfamilie mit „Testkind“ an, klickt Einheiten mit Taschengeld aus und an durch und
+// speichert Bildschirmfotos in click-shots/ (werden als Artefakt hochgeladen).
+// Voraussetzungen: lokale Supabase, KI-Ersatzserver (scripts/mock-anthropic.ts), Frontend per
+// `vite preview` auf Port 4173. Umgebung: API_URL, ANON_KEY (oder PUBLISHABLE_KEY), DB_URL.
+import { chromium } from "playwright";
+import { execFileSync } from "node:child_process";
+import { createHash, randomUUID } from "node:crypto";
+import { mkdirSync } from "node:fs";
+
+const API_URL = process.env.API_URL;
+const ANON = process.env.ANON_KEY ?? process.env.PUBLISHABLE_KEY;
+const DB_URL = process.env.DB_URL;
+const BASE = "http://127.0.0.1:4173/lernkonto/";
+const SHOTS = "click-shots";
+mkdirSync(SHOTS, { recursive: true });
+
+let failed = 0;
+const check = (name, ok, detail) => {
+  console.log(`${ok ? "OK  " : "FAIL"} ${name}`);
+  if (!ok) {
+    failed++;
+    if (detail !== undefined) console.log("     ", String(detail).slice(0, 600));
+  }
+};
+
+async function api(route, body, token) {
+  const res = await fetch(`${API_URL}/functions/v1/api/${route}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", apikey: ANON, ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(body),
+  });
+  return { status: res.status, data: await res.json().catch(() => ({})) };
+}
+async function token(email, password) {
+  const res = await fetch(`${API_URL}/auth/v1/token?grant_type=password`, {
+    method: "POST", headers: { "content-type": "application/json", apikey: ANON }, body: JSON.stringify({ email, password }),
+  });
+  return (await res.json()).access_token;
+}
+
+// --- Testfamilie anlegen (neutral, nur lokal) ---
+const pw = `Klick-${randomUUID()}`;
+const stamp = Date.now();
+const mail = { parent: `ct-eltern-${stamp}@example.com`, parent2: `ct-eltern2-${stamp}@example.com`, child: `ct-kind-${stamp}@example.com` };
+const code = `CT-${randomUUID()}`;
+const hash = createHash("sha256").update(code).digest("hex");
+execFileSync("psql", [DB_URL, "-c", `insert into private.setup_codes (code_sha256) values ('${hash}')`]);
+const boot = await api("family_admin", { action: "bootstrap", setup_code: code, family_name: "Klicktest", display_name: "Elternteil A", email: mail.parent, password: pw });
+check("Setup: Familie angelegt", boot.status === 200, JSON.stringify(boot));
+const pTok = await token(mail.parent, pw);
+const kid = await api("family_admin", { action: "create_child", display_name: "Testkind", grade: 6, email: mail.child, password: pw }, pTok);
+check("Setup: Testkind angelegt", kid.status === 200, JSON.stringify(kid));
+const p2 = await api("family_admin", { action: "create_parent", display_name: "Elternteil B", email: mail.parent2, password: pw }, pTok);
+check("Setup: zweites Elternkonto (verwaltet nichts)", p2.status === 200, JSON.stringify(p2));
+
+const browser = await chromium.launch();
+const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: "de-DE", timezoneId: "Europe/Berlin" };
+const desk = { viewport: { width: 1100, height: 900 }, locale: "de-DE", timezoneId: "Europe/Berlin" };
+
+async function session(email, opts) {
+  const ctx = await browser.newContext(opts);
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => check(`Keine JS-Fehler (${email})`, false, e.message));
+  await page.goto(BASE + "#/");
+  await page.fill("#email", email);
+  await page.fill("#pw", pw);
+  await page.click("button:has-text('Anmelden')");
+  await page.waitForLoadState("networkidle");
+  return { ctx, page };
+}
+const shot = (page, name) => page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+const text = (page) => page.innerText("body");
+
+async function unit(page, label) {
+  await page.goto(BASE + "#/einheit/neu?fach=Englisch");
+  await page.fill("#struggle", "Ich verstehe Plusrechnen nicht ganz");
+  await page.click("button:has-text('Erklär’s mir')");
+  await page.click("button:has-text('Ich probier die Aufgaben')", { timeout: 30000 });
+  const inputs = page.locator("input[placeholder='Deine Antwort']");
+  await inputs.first().waitFor();
+  for (let i = 0; i < (await inputs.count()); i++) await inputs.nth(i).fill("5");
+  await shot(page, `${label}-1-aufgaben`);
+  await page.click("button:has-text('Abgeben')");
+  await page.click("button:has-text('Weiter zur Zusammenfassung')", { timeout: 30000 });
+  await page.fill("#summary", "Ich habe gelernt, wie man beim Plusrechnen einfach weiterzählt.");
+  await page.click("button:has-text('Fertig')");
+  await page.waitForSelector("text=Geschafft", { timeout: 30000 });
+  await page.waitForTimeout(600);
+  await shot(page, `${label}-2-geschafft`);
+  return text(page);
+}
+
+try {
+  // 1) Kind, Taschengeld aus (Standard)
+  {
+    const { ctx, page } = await session(mail.child, phone);
+    await page.waitForSelector("text=Deine Woche", { state: "attached", timeout: 15000 }).catch(() => {});
+    await shot(page, "01-kind-start-geld-aus");
+    const start = await text(page);
+    check("Geld aus: Startseite ohne Euro", !start.includes("€"), start);
+    check("Geld aus: Wochenziel statt Bonus", start.includes("Wochenziel") && !start.includes("Bonus"), start);
+    const done = await unit(page, "02-kind-einheit-geld-aus");
+    check("Geld aus: Abschluss ohne Euro", !done.includes("€") && !done.includes("Kontostand"), done);
+    check("Geld aus: Abschluss mit Lerntag, Stufe und Sticker", done.includes("Lerntag geschafft") && done.includes("Stufe") && done.includes("Neuer Sticker"), done);
+    await page.goto(BASE + "#/");
+    await page.waitForLoadState("networkidle");
+    await shot(page, "03-kind-start-nach-einheit-geld-aus");
+    const after = await text(page);
+    check("Geld aus: Startseite danach ohne Euro, Serie 1", !after.includes("€") && after.includes("1 Tag"), after);
+    await page.goto(BASE + "#/heft");
+    await page.waitForLoadState("networkidle");
+    await shot(page, "04-kind-heft-geld-aus");
+    check("Geld aus: Mein Heft ohne Euro", !(await text(page)).includes("€"));
+    await ctx.close();
+  }
+
+  // 2) Elternteil B (verwaltet nichts): sieht das Kind, kann nichts schalten
+  {
+    const { ctx, page } = await session(mail.parent2, desk);
+    await page.waitForSelector("text=Testkind");
+    await shot(page, "05-eltern-b-uebersicht");
+    const t = await text(page);
+    check("Elternteil B: sieht Testkind, Hinweis Taschengeld aus, kein Auszahlen", t.includes("Testkind") && t.includes("Taschengeld ist für dieses Kind ausgeschaltet") && !t.includes("Auszahlen"), t);
+    await page.goto(BASE + "#/eltern/einstellungen");
+    await page.waitForSelector("text=Optionen pro Kind");
+    await shot(page, "06-eltern-b-einstellungen");
+    check("Elternteil B: Schalter gesperrt", await page.locator("input[role='switch']").first().isDisabled());
+    await ctx.close();
+  }
+
+  // 3) Hauptkonto: Übersicht, Taschengeld einschalten, Konten
+  {
+    const { ctx, page } = await session(mail.parent, desk);
+    await page.waitForSelector("text=Testkind");
+    await shot(page, "07-eltern-a-uebersicht-geld-aus");
+    await page.goto(BASE + "#/eltern/einstellungen");
+    const sw = page.locator("input[role='switch']").first();
+    await sw.waitFor();
+    await sw.check();
+    await page.waitForTimeout(800);
+    await shot(page, "08-eltern-a-einstellungen-geld-an");
+    check("Hauptkonto: Schalter an", await sw.isChecked());
+    await page.goto(BASE + "#/eltern/konten");
+    await page.waitForSelector("text=Elternkonten");
+    await shot(page, "09-eltern-a-konten");
+    check("Hauptkonto: Zuordnung „verwaltet“ sichtbar", (await text(page)).includes("Testkind: verwaltet"));
+    await ctx.close();
+  }
+
+  // 4) Kind, Taschengeld an: nichts rückwirkend, neue Einheit bucht
+  {
+    const { ctx, page } = await session(mail.child, phone);
+    await page.waitForSelector("text=0,00 €", { timeout: 15000 }).catch(() => {});
+    await shot(page, "10-kind-start-geld-an");
+    const start = await text(page);
+    check("Geld an: Kontostand 0,00 € (nichts rückwirkend)", start.includes("0,00 €"), start);
+    const done = await unit(page, "11-kind-einheit-geld-an");
+    check("Geld an: Abschluss mit +1,00 € und Kontostand", done.includes("+1,00 €") && done.includes("Kontostand"), done);
+    await ctx.close();
+  }
+
+  // 5) Hauptkonto: Kontostand und Auszahlen sichtbar
+  {
+    const { ctx, page } = await session(mail.parent, desk);
+    await page.waitForSelector("text=Auszahlen");
+    await shot(page, "12-eltern-a-uebersicht-geld-an");
+    const t = await text(page);
+    check("Geld an: Elternansicht mit 1,00 € und Auszahlen", t.includes("1,00 €") && t.includes("Auszahlen"), t);
+    await ctx.close();
+  }
+} catch (e) {
+  failed++;
+  console.log("FAIL Abbruch –", e instanceof Error ? e.message : String(e));
+} finally {
+  await browser.close();
+}
+console.log(failed ? `\n${failed} fehlgeschlagen` : "\nKlicktest OK");
+process.exit(failed ? 1 : 0);

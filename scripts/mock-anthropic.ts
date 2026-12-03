@@ -1,0 +1,72 @@
+// Ersatz für die Anthropic-API im CI (Integrationstest und Klicktest). Nur lokal, nur für Tests:
+// kein Schlüssel, keine Kosten, keine echten Kinderdaten. Die Edge Function spricht ihn über
+// ANTHROPIC_BASE_URL an. Antworten sind fest und passen zu den JSON-Schemas der Routen.
+// Aufruf: deno run --allow-net scripts/mock-anthropic.ts  (Port 8788)
+
+interface Req {
+  model?: string;
+  stream?: boolean;
+  system?: string | { text: string }[];
+  messages?: { role: string; content: unknown }[];
+  output_config?: { format?: { schema?: { properties?: Record<string, unknown> } } };
+}
+
+const usage = { input_tokens: 12, output_tokens: 34 };
+const text = (v: unknown) => JSON.stringify(v ?? "");
+
+function systemText(r: Req): string {
+  return typeof r.system === "string" ? r.system : (r.system ?? []).map((b) => b.text).join("\n");
+}
+
+function answerJson(r: Req): unknown {
+  const props = r.output_config?.format?.schema?.properties ?? {};
+  const all = systemText(r) + "\n" + text(r.messages);
+  if ("aufgaben" in props) {
+    const n = Number(/genau (\d+) Übungsaufgaben/.exec(systemText(r))?.[1] ?? 4);
+    return {
+      sorge: false,
+      aufgaben: Array.from({ length: n }, (_, i) => ({
+        frage: `Testaufgabe ${i + 1}: Was ist ${i + 2} + ${i + 3}?`,
+        tipp: "Zähl einfach weiter.",
+        loesung: String(2 * i + 5),
+      })),
+    };
+  }
+  if ("ergebnisse" in props) {
+    // alle bisher fälligen Aufgaben richtig (Nummern außerhalb filtert die Route weg)
+    return { sorge: false, ergebnisse: Array.from({ length: 12 }, (_, i) => ({ nr: i, richtig: true, kommentar: "Richtig, gut gemacht!" })) };
+  }
+  if ("ok" in props) {
+    const ok = !/weiß nicht/i.test(all);
+    return { ok, kommentar: ok ? "Gut zusammengefasst!" : "Schreib bitte in eigenen Worten, was du gelernt hast.", sorge: false };
+  }
+  return {};
+}
+
+function sse(model: string, body: string): Response {
+  const events: [string, unknown][] = [
+    ["message_start", { type: "message_start", message: { id: "msg_mock", type: "message", role: "assistant", model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 12, output_tokens: 1 } } }],
+    ["content_block_start", { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } }],
+    ...body.match(/.{1,40}/gs)!.map((chunk) => ["content_block_delta", { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: chunk } }] as [string, unknown]),
+    ["content_block_stop", { type: "content_block_stop", index: 0 }],
+    ["message_delta", { type: "message_delta", delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 34 } }],
+    ["message_stop", { type: "message_stop" }],
+  ];
+  const out = events.map(([e, d]) => `event: ${e}\ndata: ${JSON.stringify(d)}\n\n`).join("");
+  return new Response(out, { headers: { "content-type": "text/event-stream" } });
+}
+
+Deno.serve({ port: 8788, hostname: "0.0.0.0" }, async (req) => {
+  const url = new URL(req.url);
+  if (req.method !== "POST" || url.pathname !== "/v1/messages") return Response.json({ type: "error", error: { type: "not_found_error", message: "" } }, { status: 404 });
+  const r = (await req.json()) as Req;
+  const model = r.model ?? "mock";
+  if (r.stream) {
+    return sse(model, "Stell dir vor, du hast zwei Äpfel und bekommst drei dazu. Dann zählst du einfach weiter: drei, vier, fünf. So funktioniert Plusrechnen.");
+  }
+  return Response.json({
+    id: "msg_mock", type: "message", role: "assistant", model,
+    content: [{ type: "text", text: JSON.stringify(answerJson(r)) }],
+    stop_reason: "end_turn", stop_sequence: null, usage,
+  });
+});

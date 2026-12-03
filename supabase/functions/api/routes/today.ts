@@ -1,8 +1,8 @@
 // Status für den Heute-Screen (Kind) bzw. die Elternübersicht: Kontostand, Serie, heute geschafft.
 // Serie wird mit derselben getesteten Logik berechnet wie die Gutschrift.
-import { db, getCaller, loadSettings } from "../../_shared/db.ts";
+import { db, getCaller, loadChildSettings, loadSettings } from "../../_shared/db.ts";
 import { HttpError, json } from "../../_shared/http.ts";
-import { accountStatus } from "../../_shared/account.ts";
+import { accountStatus, withoutMoney } from "../../_shared/account.ts";
 import { addDays, berlinHour, berlinToday } from "../../_shared/dates.ts";
 import { schoolDay } from "../../_shared/schoolday.ts";
 import { childProgress } from "../../_shared/progress.ts";
@@ -12,7 +12,8 @@ export default async function handler(req: Request, body: Record<string, unknown
   const settings = await loadSettings(caller.profile.family_id);
 
   if (caller.profile.role === "child") {
-    const status = await accountStatus(caller.userId, settings);
+    const opts = await loadChildSettings(caller.userId);
+    const status = await accountStatus(caller.userId, settings, opts.money_enabled);
     const { data: open } = await db()
       .from("sessions")
       .select("id, subject, status, mode, created_at")
@@ -30,10 +31,10 @@ export default async function handler(req: Request, body: Record<string, unknown
         return { connected: false, lesson_day: null, lessons: [], exams: [] };
       });
     return json({
-      ...status,
+      ...withoutMoney(status, opts.money_enabled),
       display_name: caller.profile.display_name,
       nickname: caller.profile.nickname,
-      progress: await childProgress(caller.userId, settings, status.today, status.streak, status.done_today).catch((e) => {
+      progress: await childProgress(caller.userId, settings, status).catch((e) => {
         console.error("today/progress:", e instanceof Error ? e.message : String(e));
         return null;
       }),
@@ -53,11 +54,20 @@ export default async function handler(req: Request, body: Record<string, unknown
     .order("created_at");
   if (error) throw new HttpError(500, "Die Kinder konnten nicht geladen werden.", error.message);
   const today = berlinToday();
+  const { data: managed } = await db().from("child_managers").select("child_id").eq("parent_id", caller.userId).eq("active", true);
+  const mine = new Set((managed ?? []).map((m) => m.child_id as string));
   const children = await Promise.all((kids ?? []).map(async (k) => {
+    const opts = await loadChildSettings(k.id);
     const { data: exams } = await db().from("school_events").select("id, subject, date, title").eq("child_id", k.id)
       .eq("kind", "exam").eq("active", true).gte("date", today).lte("date", addDays(today, 21)).order("date");
-    return { ...k, ...(await accountStatus(k.id, settings)), exams: exams ?? [] };
+    return {
+      ...k,
+      ...withoutMoney(await accountStatus(k.id, settings, opts.money_enabled), opts.money_enabled),
+      options: opts,
+      manages: mine.has(k.id),
+      exams: exams ?? [],
+    };
   }));
   void body;
-  return json({ children });
+  return json({ is_owner: caller.profile.is_owner, children });
 }
