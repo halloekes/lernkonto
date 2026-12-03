@@ -37,7 +37,9 @@ function answerJson(r: Req): unknown {
     return { sorge: false, ergebnisse: Array.from({ length: 12 }, (_, i) => ({ nr: i, richtig: true, kommentar: "Richtig, gut gemacht!" })) };
   }
   if ("ok" in props) {
-    const ok = !/weiß nicht/i.test(all);
+    // nur die Zusammenfassung des Kindes prüfen (die Regeln im System-Prompt nennen „weiß nicht“ selbst)
+    const summary = /Zusammenfassung des Kindes:([\s\S]*)/.exec(all)?.[1] ?? "";
+    const ok = !/weiß nicht/i.test(summary);
     return { ok, kommentar: ok ? "Gut zusammengefasst!" : "Schreib bitte in eigenen Worten, was du gelernt hast.", sorge: false };
   }
   return {};
