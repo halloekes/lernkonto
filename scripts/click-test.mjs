@@ -279,7 +279,7 @@ try {
     await page.waitForLoadState("networkidle");
     check("Reaktion nach dem Ansehen nicht mehr oben", !(await text(page)).includes("findet deine"));
     await page.goto(BASE + "#/heft");
-    await page.locator("a[href*='#/heft/']").last().click();
+    await page.locator("a[href*='#/heft/']").first().click();
     await page.waitForSelector("text=Reaktionen");
     await shot(page, "22-kind-heft-reaktion");
     check("Reaktion im Heft", (await text(page)).includes("Elternteil A findet deine Englisch-Einheit 💪"));
