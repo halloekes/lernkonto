@@ -8,6 +8,7 @@ import { supabase, type Profile } from "../../lib/supabase";
 import { ReadAloud } from "../../components/ReadAloud";
 import { GoalPath, LevelBar, StickerShelf, WeekStrip } from "../../components/ProgressBits";
 import { Confetti } from "../../components/Confetti";
+import { TeamCard } from "../../components/TeamCard";
 import { callName, newStickers, type Progress, type Stars } from "../../lib/progress";
 import { SORGE_TEXT } from "../../lib/care";
 
@@ -50,6 +51,7 @@ interface CompleteResult {
   money_enabled?: boolean;
   stars?: Stars;
   blitz_available?: boolean;
+  team?: { units: number; of: number; reward: string | null; reached: boolean; reached_now: boolean };
   streak?: number;
   nickname?: string | null;
   progress?: Progress | null;
@@ -234,7 +236,7 @@ export default function Unit({ profile }: { profile: Profile }) {
 
       {step === "fertig" && (
         <div className="page celebrate">
-          {result && fresh && <Confetti />}
+          {result && (fresh || result.team?.reached_now) && <Confetti />}
           <h2>Geschafft{celebrateName ? `, ${celebrateName}` : ""}! 🎉</h2>
           {result ? (
             <>
@@ -285,6 +287,7 @@ export default function Unit({ profile }: { profile: Profile }) {
           ) : (
             <p>Diese Einheit ist abgeschlossen.</p>
           )}
+          {result?.team && <TeamCard team={result.team} justReached={result.team.reached_now} />}
           {result?.blitz_available && (
             <p className="blitz-offer card" style={{ margin: "12px 0" }}>
               <strong>⚡ Blitzrunde?</strong> 60 Sekunden, 5 Fragen aus deinen alten Aufgaben.<br />

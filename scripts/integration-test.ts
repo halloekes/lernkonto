@@ -295,15 +295,15 @@ try {
     check("Rechte: Familienwerte nur das Hauptkonto", (famP2.data ?? []).length === 0, famP2);
 
     if (Deno.env.get("WITH_ANTHROPIC_MOCK")) {
-      const unit = async (subject: string, mode = "daily") => {
-        const st = await call("session", { action: "start", subject, struggle: "Ich verstehe Plusrechnen nicht ganz", mode, topics: mode === "exam_prep" ? "Plusrechnen" : undefined }, child.token);
+      const unit = async (subject: string, mode = "daily", tok = child.token) => {
+        const st = await call("session", { action: "start", subject, struggle: "Ich verstehe Plusrechnen nicht ganz", mode, topics: mode === "exam_prep" ? "Plusrechnen" : undefined }, tok);
         const id = (st.data.session as { id: string })?.id;
-        const ex = await call("explain", { session_id: id }, child.token);
-        const gen = await call("generate_tasks", { session_id: id }, child.token);
+        const ex = await call("explain", { session_id: id }, tok);
+        const gen = await call("generate_tasks", { session_id: id }, tok);
         const tasks = (gen.data.tasks ?? []) as { idx: number }[];
-        const gr = await call("grade", { session_id: id, round: 1, answers: tasks.map((t) => ({ idx: t.idx, answer: "5" })) }, child.token);
-        const bad = await call("complete", { session_id: id, summary: "weiß nicht, keine Ahnung, ehrlich" }, child.token);
-        const done = await call("complete", { session_id: id, summary: "Ich habe gelernt, wie man beim Plusrechnen weiterzählt." }, child.token);
+        const gr = await call("grade", { session_id: id, round: 1, answers: tasks.map((t) => ({ idx: t.idx, answer: "5" })) }, tok);
+        const bad = await call("complete", { session_id: id, summary: "weiß nicht, keine Ahnung, ehrlich" }, tok);
+        const done = await call("complete", { session_id: id, summary: "Ich habe gelernt, wie man beim Plusrechnen weiterzählt." }, tok);
         return { id, ok: st.status === 200 && ex.status === 200 && tasks.length === (mode === "exam_prep" ? 6 : 4) && gr.status === 200, bad, done, debug: { st, ex: ex.data, gen, gr } };
       };
       const ledgerCount = async () => Number((await sql`select count(*)::int as n from public.ledger where child_id = ${childId}`)[0].n);
@@ -427,6 +427,35 @@ try {
       check("Reaktion: geänderte Reaktion ist wieder neu", ((tRe3.data.reactions_new ?? []) as { emoji: string }[])[0]?.emoji === "🎉", tRe3.data.reactions_new);
       const [aiLeak] = await sql`select count(*)::int as n from public.session_messages where content like ${"%Super gemacht%"}`;
       check("Reaktion: Text landet nicht im KI-Verlauf", aiLeak.n === 0);
+      // Gestaltung (SPEC-belohnungen 7): Freischaltung nach Stufe, nur über die Edge Function
+      const lockedLook = await call("set_look", { theme: "neon" }, child.token);
+      const [lvl] = await sql`select count(*)::int as n from public.sessions where child_id = ${childId} and status = 'completed'`;
+      check("Look: gesperrtes Farbschema abgelehnt (Stufe zu niedrig)", lvl.n < 13 && lockedLook.status === 403, { lockedLook, units: lvl.n });
+      const okLook = await call("set_look", { theme: "wald", avatar: "🦊" }, child.token);
+      const [prof] = await sql`select theme, avatar from public.profiles where id = ${childId}`;
+      check("Look: freigeschaltetes Farbschema und Emoji gespeichert", okLook.status === 200 && prof.theme === "wald" && prof.avatar === "🦊", { okLook, prof });
+      const badAvatar = await call("set_look", { avatar: "💩" }, child.token);
+      const parentLook = await call("set_look", { theme: "karo" }, parent.token);
+      check("Look: freies Emoji und Elternkonto abgelehnt", badAvatar.status === 400 && parentLook.status === 403, { badAvatar, parentLook });
+      const tLook = await call("today", {}, child.token);
+      check("Look: Startseite kennt Schema und Emoji", (tLook.data.look as { theme: string; avatar: string })?.theme === "wald" && (tLook.data.look as { avatar: string }).avatar === "🦊", tLook.data.look);
+
+      // Teamziel (SPEC-belohnungen 6): aus → nichts; an → gemeinsamer Zähler, eine Einheit pro Kind und Tag
+      check("Teamziel aus: nicht in der Antwort", tLook.data.team === null || tLook.data.team === undefined, tLook.data.team);
+      await parent.client.from("family_settings").update({ team_goal_enabled: true, team_goal_units: 2, team_goal_reward: "Pizzaabend" }).eq("family_id", familyId);
+      const tTeam = await call("today", {}, child.token);
+      check("Teamziel an: 1 von 2 (mehrere Einheiten heute zählen einmal)", JSON.stringify(tTeam.data.team) === JSON.stringify({ units: 1, of: 2, reward: "Pizzaabend", reached: false }), tTeam.data.team);
+      const kid2Mail = `it-kind2-${stamp}@example.com`;
+      const kid2 = await call("family_admin", { action: "create_child", display_name: "Geschwisterkind", grade: 4, email: kid2Mail, password: pw }, parent.token);
+      const child2 = await signIn(kid2Mail, pw);
+      const u5 = await unit("Deutsch", "daily", child2.token);
+      const team5 = u5.done.data.team as { units: number; of: number; reached: boolean; reached_now: boolean } | undefined;
+      check("Teamziel: zweites Kind macht den letzten Schritt → erreicht, nur bei ihm „gerade erreicht“", kid2.status === 200 && team5?.reached === true && team5.reached_now === true && team5.units === 2, u5.done.data.team);
+      const tTeam2 = await call("today", {}, child.token);
+      check("Teamziel: erstes Kind sieht „erreicht“ ohne Aufschlüsselung", (tTeam2.data.team as { reached: boolean })?.reached === true && !JSON.stringify(tTeam2.data.team).includes(childId), tTeam2.data.team);
+      const pTeam = await call("today", {}, parent.token);
+      check("Teamziel: Elternansicht „erreicht“", (pTeam.data.team as { reached: boolean })?.reached === true, pTeam.data.team);
+      await parent.client.from("family_settings").update({ team_goal_enabled: false }).eq("family_id", familyId);
       // wieder aus für die folgenden Tests
       await parent.client.from("child_settings").update({ money_enabled: false }).eq("child_id", childId);
     }

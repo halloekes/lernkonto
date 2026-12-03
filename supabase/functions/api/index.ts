@@ -16,6 +16,7 @@ import backupExport from "./routes/backup_export.ts";
 import syncSchool from "./routes/sync_school.ts";
 import schoolAdmin from "./routes/school_admin.ts";
 import { blitzFinish, blitzStart } from "./routes/blitz.ts";
+import setLook from "./routes/set_look.ts";
 
 type Handler = (req: Request, body: Record<string, unknown>) => Promise<Response>;
 
@@ -33,6 +34,7 @@ const routes: Record<string, Handler> = {
   school_admin: schoolAdmin,
   blitz_start: blitzStart,
   blitz_finish: blitzFinish,
+  set_look: setLook,
 };
 
 serve((req, body) => {

@@ -138,3 +138,27 @@ describe("Reaktionen", () => {
     expect(reactionLine({ parent_name: "Elternteil A", subject: "Mathematik", emoji: "💪" })).toBe("Elternteil A findet deine Mathematik-Einheit 💪");
   });
 });
+
+import { contrast, KARO_REFERENCE, TEXT_PAIRS, THEMES, themeById } from "./themes";
+describe("Farbschemata (Mein Look)", () => {
+  it("mindestens sechs, zwei von Anfang an, Karopapier dabei", () => {
+    expect(THEMES.length).toBeGreaterThanOrEqual(6);
+    expect(THEMES.filter((t) => t.unlock <= 1).length).toBe(2);
+    expect(themeById("karo").name).toBe("Karopapier");
+    expect(themeById("gibt-es-nicht").id).toBe("karo");
+  });
+  it("alle Text-Hintergrund-Paare erfüllen WCAG AA (4,5:1), auch Rotstift und Feedback-Farben", () => {
+    const sets: [string, Record<string, string>][] = [
+      ["karo-hell", KARO_REFERENCE.light], ["karo-dunkel", KARO_REFERENCE.dark],
+      ...THEMES.filter((t) => t.vars).map((t) => [t.id, t.vars!] as [string, Record<string, string>]),
+    ];
+    const bad: string[] = [];
+    for (const [id, v] of sets) {
+      for (const [a, b] of TEXT_PAIRS) {
+        const c = contrast(v[a], v[b]);
+        if (c < 4.5) bad.push(`${id} ${a} auf ${b}: ${c.toFixed(2)}`);
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+});

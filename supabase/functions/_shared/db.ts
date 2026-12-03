@@ -23,6 +23,8 @@ export interface Profile {
   grade: number | null;
   active: boolean;
   is_owner: boolean;
+  theme?: string;
+  avatar?: string | null;
 }
 
 export interface FamilySettings {
@@ -41,6 +43,9 @@ export interface FamilySettings {
   stars_blitz_per_correct: number;
   /** Wochenziel: so viele Lerntage Mo–So */
   week_goal_days: number;
+  team_goal_enabled: boolean;
+  team_goal_units: number;
+  team_goal_reward: string | null;
 }
 
 /** Optionen pro Kind (SPEC-belohnungen 2). Fehlt die Zeile, ist alles aus. */
@@ -76,7 +81,7 @@ export async function getCaller(req: Request): Promise<Caller> {
   if (error || !data.user) throw new HttpError(401, "Bitte melde dich neu an.");
   const { data: profile, error: pErr } = await db()
     .from("profiles")
-    .select("id, family_id, role, display_name, nickname, grade, active, is_owner")
+    .select("id, family_id, role, display_name, nickname, grade, active, is_owner, theme, avatar")
     .eq("id", data.user.id)
     .maybeSingle();
   if (pErr) throw new HttpError(500, "Dein Profil konnte nicht geladen werden.", pErr.message);

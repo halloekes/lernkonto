@@ -16,4 +16,7 @@ export interface Profile {
   login_email: string | null;
   /** Hauptkonto der Familie: pflegt, wer welches Kind verwaltet, und die familienweiten Werte. */
   is_owner?: boolean;
+  /** Kinderansicht: Farbschema und Profil-Emoji (SPEC-belohnungen 7) */
+  theme?: string;
+  avatar?: string | null;
 }

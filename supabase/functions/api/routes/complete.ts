@@ -8,6 +8,7 @@ import { berlinToday } from "../../_shared/dates.ts";
 import { childProgress } from "../../_shared/progress.ts";
 import { bookUnitStars, learnedThisWeek, starStatus } from "../../_shared/stars.ts";
 import { blitzInfo } from "../../_shared/blitz.ts";
+import { reachedNow, teamStatus } from "../../_shared/team.ts";
 
 const SCHEMA = {
   type: "object",
@@ -117,6 +118,13 @@ export default async function handler(req: Request, body: Record<string, unknown
     kommentar: result.kommentar,
     already_booked_today: !newDay,
     blitz_available: (await blitzInfo(caller.userId, today).catch(() => null))?.available === true,
+    ...(await (async () => {
+      // Teamziel: Hat genau dieser Abschluss das Ziel erreicht? (neuer Lerntag zählt einen Schritt)
+      const team = await teamStatus(caller.profile.family_id, settings, today).catch(() => null);
+      if (!team) return {};
+      const { count, ...shown } = team;
+      return { team: { ...shown, reached_now: newDay && reachedNow(count - 1, count, team.of) } };
+    })()),
     ...withoutMoney({ ...status, ...money_part }, money),
     ...stars_part,
   });

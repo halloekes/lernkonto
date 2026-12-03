@@ -18,6 +18,9 @@ interface S {
   stars_week_goal: number;
   stars_blitz_per_correct: number;
   week_goal_days: number;
+  team_goal_enabled: boolean;
+  team_goal_units: number;
+  team_goal_reward: string | null;
 }
 
 const STAR_FIELDS = ["stars_per_unit", "stars_exam_bonus", "stars_week_goal", "stars_blitz_per_correct", "week_goal_days"] as const;
@@ -83,6 +86,7 @@ function FamilySettings({ profile }: { profile: Profile }) {
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
   const owner = profile.is_owner === true;
+  const [teamOn, setTeamOn] = useState(false);
 
   useEffect(() => {
     supabase.from("family_settings").select("*").maybeSingle().then(({ data }) => {
@@ -98,7 +102,10 @@ function FamilySettings({ profile }: { profile: Profile }) {
         daily_ai_call_limit: String(d.daily_ai_call_limit),
         photo_required_subjects: d.photo_required_subjects.join(", "),
         ...Object.fromEntries(STAR_FIELDS.map((k) => [k, String(d[k])])),
+        team_goal_units: String(d.team_goal_units),
+        team_goal_reward: d.team_goal_reward ?? "",
       });
+      setTeamOn(d.team_goal_enabled);
     });
   }, []);
 
@@ -114,6 +121,9 @@ function FamilySettings({ profile }: { profile: Profile }) {
       return setError("Bitte prüf die Eingaben: Beträge wie 1,00 und ganze Zahlen.");
     }
     if (stars[4] < 1 || stars[4] > 7) return setError("Das Wochenziel liegt zwischen 1 und 7 Lerntagen.");
+    const teamUnits = Number(form.team_goal_units);
+    if (!Number.isInteger(teamUnits) || teamUnits < 1 || teamUnits > 50) return setError("Das Teamziel liegt zwischen 1 und 50 Einheiten pro Woche.");
+    if ((form.team_goal_reward ?? "").trim().length > 80) return setError("Die Teamziel-Belohnung hat höchstens 80 Zeichen.");
     const patch = {
       cents_per_day: money[0],
       streak_bonus_cents: money[1],
@@ -123,6 +133,9 @@ function FamilySettings({ profile }: { profile: Profile }) {
       daily_ai_call_limit: ints[2],
       photo_required_subjects: form.photo_required_subjects.split(",").map((x) => x.trim()).filter(Boolean),
       ...Object.fromEntries(STAR_FIELDS.map((k, i) => [k, stars[i]])),
+      team_goal_enabled: teamOn,
+      team_goal_units: teamUnits,
+      team_goal_reward: (form.team_goal_reward ?? "").trim() || null,
     };
     const { data, error } = await supabase.from("family_settings").update(patch).eq("family_id", s.family_id).select("family_id");
     if (error || !data?.length) setError("Speichern hat nicht geklappt.");
@@ -151,6 +164,21 @@ function FamilySettings({ profile }: { profile: Profile }) {
       {field("stars_exam_bonus", "Zusatzsterne für Üben auf eine Klassenarbeit")}
       {field("stars_week_goal", "Sterne fürs erreichte Wochenziel")}
       {field("stars_blitz_per_correct", "Sterne pro richtiger Antwort in der Blitzrunde", "(höchstens einmal pro Tag)")}
+      <h3>Teamziel</h3>
+      <label className="row" style={{ fontWeight: 400 }}>
+        <input type="checkbox" role="switch" data-option="team_goal_enabled" checked={teamOn} disabled={!owner} onChange={(e) => setTeamOn(e.target.checked)} />
+        Teamziel für alle Kinder
+      </label>
+      <p className="muted small" style={{ marginTop: 0 }}>Alle Kinder sammeln gemeinsam: jede abgeschlossene Einheit zählt, höchstens eine pro Kind und Tag (Mo–So). Niemand sieht, wer wie viel beigetragen hat.</p>
+      {teamOn && (
+        <>
+          {field("team_goal_units", "Einheiten pro Woche")}
+          <label htmlFor="team_goal_reward">Gemeinsame Belohnung <span className="hint-label">(z. B. „Pizzaabend“, höchstens 80 Zeichen)</span></label>
+          <input id="team_goal_reward" type="text" maxLength={80} value={form.team_goal_reward ?? ""} disabled={!owner}
+            onChange={(e) => setForm({ ...form, team_goal_reward: e.target.value })} />
+        </>
+      )}
+      <h3>Sonstiges</h3>
       {field("exam_lead_days", "Prüfungsmodus ab … Tage vor einer Klassenarbeit")}
       {field("photo_required_subjects", "Fächer mit Pflichtfoto vom Rechenweg", "(mit Komma getrennt)")}
       {field("daily_ai_call_limit", "KI-Anfragen pro Kind und Tag")}

@@ -9,6 +9,7 @@ import { SUBJECTS } from "./subjects";
 import { subjectsOfDay } from "../../lib/school";
 import { callName, greeting, type Stars, primeStickers, type Progress } from "../../lib/progress";
 import { NewReactions, type ChildReaction } from "../../components/Reactions";
+import { TeamCard } from "../../components/TeamCard";
 import { GoalPath, LevelBar, StickerShelf, WeekStrip } from "../../components/ProgressBits";
 
 interface Exam {
@@ -24,6 +25,8 @@ interface TodayStatus {
   stars?: Stars;
   reactions_new?: ChildReaction[];
   blitz?: { available: boolean; done_today: boolean; best: number | null } | null;
+  team?: { units: number; of: number; reward: string | null; reached: boolean } | null;
+  look?: { theme: string; avatar: string | null };
   balance_cents?: number;
   streak: number;
   done_today: boolean;
@@ -94,7 +97,7 @@ export default function Today({ profile }: { profile: Profile }) {
   return (
     <main className="wrap">
       <div className="topbar">
-        <h1>{hello ? hello.title : `Hallo ${name}!`}</h1>
+        <h1>{status?.look?.avatar && <span aria-hidden="true">{status.look.avatar} </span>}{hello ? hello.title : `Hallo ${name}!`}</h1>
         <button className="link" onClick={() => supabase.auth.signOut()}>Abmelden</button>
       </div>
       {hello && <p className="greeting-line">{hello.line}</p>}
@@ -203,6 +206,7 @@ export default function Today({ profile }: { profile: Profile }) {
         </section>
       )}
 
+      {status?.team && <TeamCard team={status.team} />}
       {status?.blitz?.available && !status.blitz.done_today && (
         <section className="card blitz-offer">
           <p style={{ margin: 0 }}><strong>⚡ Blitzrunde?</strong> 60 Sekunden, 5 Fragen aus deinen alten Aufgaben.{status.blitz.best !== null && <> Dein Rekord: {status.blitz.best} von 5.</>}</p>
@@ -212,6 +216,7 @@ export default function Today({ profile }: { profile: Profile }) {
       <p className="center">
         <Link to="/heft">📒 Mein Heft</Link>
         {status?.stars && <> · <Link to="/wuensche">🎁 Meine Wünsche</Link></>}
+        {" · "}<Link to="/look">🎨 Mein Look</Link>
       </p>
       <p className="muted small center">Du lernst hier mit einer KI. Sie kann sich irren – frag im Zweifel nach.</p>
     </main>

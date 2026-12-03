@@ -313,6 +313,55 @@ try {
     check("Blitz: Angebot auf der Startseite einmal pro Tag", !(await text(page)).includes("Blitzrunde starten"));
     await ctx.close();
   }
+
+  // 11) Teamziel: Hauptkonto schaltet es ein, Kind sieht den gemeinsamen Fortschritt
+  {
+    const { ctx, page } = await session(mail.parent, desk);
+    await page.goto(BASE + "#/eltern/einstellungen");
+    const sw = page.locator("input[data-option='team_goal_enabled']");
+    await sw.waitFor();
+    await sw.click();
+    await page.fill("#team_goal_units", "3");
+    await page.fill("#team_goal_reward", "Pizzaabend");
+    await page.click("button:has-text('Speichern')");
+    await page.waitForSelector("text=Gespeichert.");
+    await shot(page, "27-eltern-a-teamziel");
+    await page.goto(BASE + "#/eltern");
+    await page.waitForSelector("text=Teamziel: 1 von 3");
+    await shot(page, "28-eltern-a-uebersicht-teamziel");
+    await ctx.close();
+  }
+
+  // 12) Mein Look: Farbschema mit Vorschau, gesperrte Schemata, Emoji; gilt danach in der ganzen Kinderansicht
+  {
+    const { ctx, page } = await session(mail.child, phone);
+    await page.waitForSelector("text=Teamziel: 1 von 3");
+    check("Kind sieht das Teamziel", (await text(page)).includes("zusammen schafft ihr Pizzaabend"));
+    await page.click("text=Mein Look");
+    await page.waitForSelector("text=Farben");
+    const t = await text(page);
+    check("Look: zwei Schemata frei, höhere gesperrt", t.includes("Karopapier") && t.includes("Ozean") && t.includes("🔒 ab Stufe 3") && t.includes("🔒 ab Stufe 5"), t);
+    await page.click("button.theme-card:has-text('Ozean')");
+    await page.click("button.emoji-pick:has-text('🦊')");
+    await shot(page, "29-kind-mein-look");
+    await page.click("button:has-text('Speichern')");
+    await page.waitForSelector("text=Gespeichert!");
+    await page.goto(BASE + "#/");
+    await page.reload();
+    await page.waitForSelector("text=Teamziel");
+    await page.waitForTimeout(500);
+    await shot(page, "30-kind-start-ozean");
+    const paper = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--paper").trim());
+    check("Look: Ozean bleibt nach dem Neuladen, Emoji im Titel", paper === "#eaf4fa" && (await page.innerText("h1")).includes("🦊"), paper);
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await session(mail.parent, desk);
+    await page.waitForSelector("text=Testkind");
+    const paper = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--paper").trim());
+    check("Look: Elternbereich bleibt im Standard", paper === "#fbfaf5", paper);
+    await ctx.close();
+  }
 } catch (e) {
   failed++;
   if (current) await shot(current, "99-fehler").catch(() => {});

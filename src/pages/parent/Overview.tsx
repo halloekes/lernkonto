@@ -4,6 +4,7 @@ import { api } from "../../lib/api";
 import { BACKUP_WARN_BYTES, dayWord, euro, formatBytes, shortDate } from "../../lib/format";
 import { supabase } from "../../lib/supabase";
 import type { Child } from "./Parent";
+import { TeamCard, type Team } from "../../components/TeamCard";
 
 interface ChildStatus {
   id: string;
@@ -43,11 +44,13 @@ export default function Overview({ children }: { children: Child[] }) {
   const [lastOkBackup, setLastOkBackup] = useState<BackupRun | null>(null);
   const [error, setError] = useState("");
   const [payout, setPayout] = useState<ChildStatus | null>(null);
+  const [team, setTeam] = useState<Team | null>(null);
 
   const load = useCallback(async () => {
     try {
-      const r = await api<{ children: ChildStatus[] }>("today");
+      const r = await api<{ children: ChildStatus[]; team?: Team | null }>("today");
       setStatus(r.children);
+      setTeam(r.team ?? null);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -93,6 +96,9 @@ export default function Overview({ children }: { children: Child[] }) {
       )}
 
       <OpenRedemptions children={children} onChanged={load} />
+      {team && (team.reached
+        ? <p className="notice" role="status">Teamziel erreicht 🎉 {team.units} von {team.of}{team.reward && <> – {team.reward}</>}</p>
+        : <TeamCard team={team} />)}
 
       {children.length === 0 && (
         <div className="page">

@@ -736,6 +736,43 @@ begin
   select public.book_blitz_stars(c1, current_date, 6) + public.book_blitz_stars(c1, current_date, 8) into n;
   if n <> 6 then raise exception 'FAIL: Blitz-Sterne zweimal am Tag gebucht (%)', n; end if; checks := checks + 1;
 
+  -- ================================================================ Teamziel und Gestaltung (SPEC-belohnungen 6, 7)
+  perform set_config('request.jwt.claims', json_build_object('sub', c1, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  begin
+    update public.profiles set theme = 'neon' where id = c1;
+    raise exception 'FAIL: Kind setzt Farbschema direkt (an der Freischaltung vorbei)';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', p_a2, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  update public.family_settings set team_goal_enabled = true where family_id = fam_a;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: Nicht-Hauptkonto schaltet Teamziel'; end if; checks := checks + 1;
+  begin
+    update public.profiles set avatar = '🦊' where id = c1;
+    raise exception 'FAIL: Eltern setzen Profil-Emoji direkt';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', p_a, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  update public.family_settings set team_goal_enabled = true, team_goal_units = 8, team_goal_reward = 'Pizzaabend' where family_id = fam_a;
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL: Hauptkonto kann Teamziel nicht einstellen'; end if; checks := checks + 1;
+  begin
+    update public.family_settings set team_goal_reward = repeat('x', 81) where family_id = fam_a;
+    raise exception 'FAIL: Belohnung über 80 Zeichen';
+  exception when check_violation then checks := checks + 1;
+  end;
+  execute 'reset role';
+  begin
+    update public.profiles set theme = 'regenbogen' where id = c1;
+    raise exception 'FAIL: unbekanntes Farbschema gespeichert';
+  exception when check_violation then checks := checks + 1;
+  end;
+
   -- Passwort-Prüfung nur für service_role (Edge Function)
   if has_function_privilege('authenticated', 'public.check_own_password(uuid, text)', 'execute')
      or has_function_privilege('anon', 'public.check_own_password(uuid, text)', 'execute') then
