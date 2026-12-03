@@ -32,6 +32,12 @@ function answerJson(r: Req): unknown {
       })),
     };
   }
+  if ("fragen" in props) {
+    // Blitzrunde: Musterlösung als richtige Antwort, drei abgewandelte falsche
+    const user = text(r.messages);
+    const sols = [...user.matchAll(/Musterlösung: ([^\\]*?)(?:\\n|")/g)].map((m) => m[1].trim());
+    return { fragen: sols.map((s, i) => ({ nr: i + 1, richtig: s, falsch: [`${s}1`, `${s}2`, `${s}3`] })) };
+  }
   if ("ergebnisse" in props) {
     // alle bisher fälligen Aufgaben richtig (Nummern außerhalb filtert die Route weg)
     return { sorge: false, ergebnisse: Array.from({ length: 12 }, (_, i) => ({ nr: i, richtig: true, kommentar: "Richtig, gut gemacht!" })) };

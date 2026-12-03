@@ -7,6 +7,7 @@ import { accountStatus, earningFor, loadLearnedDays, withoutMoney } from "../../
 import { berlinToday } from "../../_shared/dates.ts";
 import { childProgress } from "../../_shared/progress.ts";
 import { bookUnitStars, learnedThisWeek, starStatus } from "../../_shared/stars.ts";
+import { blitzInfo } from "../../_shared/blitz.ts";
 
 const SCHEMA = {
   type: "object",
@@ -115,6 +116,7 @@ export default async function handler(req: Request, body: Record<string, unknown
     nickname: caller.profile.nickname,
     kommentar: result.kommentar,
     already_booked_today: !newDay,
+    blitz_available: (await blitzInfo(caller.userId, today).catch(() => null))?.available === true,
     ...withoutMoney({ ...status, ...money_part }, money),
     ...stars_part,
   });

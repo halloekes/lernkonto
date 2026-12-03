@@ -150,6 +150,7 @@ function FamilySettings({ profile }: { profile: Profile }) {
       {field("stars_per_unit", "Sterne pro Lerntag")}
       {field("stars_exam_bonus", "Zusatzsterne für Üben auf eine Klassenarbeit")}
       {field("stars_week_goal", "Sterne fürs erreichte Wochenziel")}
+      {field("stars_blitz_per_correct", "Sterne pro richtiger Antwort in der Blitzrunde", "(höchstens einmal pro Tag)")}
       {field("exam_lead_days", "Prüfungsmodus ab … Tage vor einer Klassenarbeit")}
       {field("photo_required_subjects", "Fächer mit Pflichtfoto vom Rechenweg", "(mit Komma getrennt)")}
       {field("daily_ai_call_limit", "KI-Anfragen pro Kind und Tag")}

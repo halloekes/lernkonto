@@ -49,6 +49,7 @@ interface CompleteResult {
   balance_cents?: number;
   money_enabled?: boolean;
   stars?: Stars;
+  blitz_available?: boolean;
   streak?: number;
   nickname?: string | null;
   progress?: Progress | null;
@@ -283,6 +284,12 @@ export default function Unit({ profile }: { profile: Profile }) {
             </>
           ) : (
             <p>Diese Einheit ist abgeschlossen.</p>
+          )}
+          {result?.blitz_available && (
+            <p className="blitz-offer card" style={{ margin: "12px 0" }}>
+              <strong>⚡ Blitzrunde?</strong> 60 Sekunden, 5 Fragen aus deinen alten Aufgaben.<br />
+              <button className="secondary" style={{ marginTop: 8 }} onClick={() => navigate("/blitz")}>Blitzrunde starten</button>
+            </p>
           )}
           <button className="block" onClick={() => navigate("/")}>Zur Startseite</button>
         </div>

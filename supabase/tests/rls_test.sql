@@ -21,6 +21,7 @@ declare
   w_c1_big uuid := gen_random_uuid();
   w_c2 uuid := gen_random_uuid();
   r1 uuid;
+  b_c1 uuid := gen_random_uuid();
   s_open uuid := gen_random_uuid();
   re_pa uuid := gen_random_uuid();
   r2 uuid;
@@ -692,6 +693,48 @@ begin
   exception when insufficient_privilege then checks := checks + 1;
   end;
   execute 'reset role';
+
+  -- ================================================================ Blitzrunde (SPEC-belohnungen 5)
+  insert into public.blitz_runs (id, child_id, date, total, task_ids, questions)
+  values (b_c1, c1, current_date, 1, array[gen_random_uuid()], '[{"question":"Q","options":["a","b","c","d"],"correct":2}]');
+  perform set_config('request.jwt.claims', json_build_object('sub', c1, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.blitz_runs where id = b_c1;
+  if n <> 1 then raise exception 'FAIL: Kind sieht eigene Blitzrunde nicht'; end if; checks := checks + 1;
+  begin
+    execute 'select questions from public.blitz_runs' into txt;
+    raise exception 'FAIL: Kind liest gespeicherte Antworten der Blitzrunde direkt';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  begin
+    insert into public.blitz_runs (child_id, date, total, task_ids, questions) values (c1, current_date, 1, '{}', '[]');
+    raise exception 'FAIL: Kind legt Blitzrunde direkt an';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  begin
+    update public.blitz_runs set correct = 5 where id = b_c1;
+    raise exception 'FAIL: Kind ändert Ergebnis';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  begin
+    perform public.book_blitz_stars(c1, current_date, 100);
+    raise exception 'FAIL: Kind bucht Blitz-Sterne';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', c2, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.blitz_runs;
+  if n <> 0 then raise exception 'FAIL: Geschwisterkind sieht fremde Blitzrunde'; end if; checks := checks + 1;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', p_a2, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.blitz_runs;
+  if n <> 1 then raise exception 'FAIL: Eltern sehen die Blitzrunde nicht'; end if; checks := checks + 1;
+  execute 'reset role';
+  -- Blitz-Sterne höchstens einmal pro Tag
+  select public.book_blitz_stars(c1, current_date, 6) + public.book_blitz_stars(c1, current_date, 8) into n;
+  if n <> 6 then raise exception 'FAIL: Blitz-Sterne zweimal am Tag gebucht (%)', n; end if; checks := checks + 1;
 
   -- Passwort-Prüfung nur für service_role (Edge Function)
   if has_function_privilege('authenticated', 'public.check_own_password(uuid, text)', 'execute')

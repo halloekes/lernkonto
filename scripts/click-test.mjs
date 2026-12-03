@@ -285,6 +285,34 @@ try {
     check("Reaktion im Heft", (await text(page)).includes("Elternteil A findet deine Englisch-Einheit 💪"));
     await ctx.close();
   }
+
+  // 10) Blitzrunde: Angebot auf der Startseite, 5 Fragen, Feedback, Ergebnis mit Rekord
+  {
+    const { ctx, page } = await session(mail.child, phone);
+    await page.waitForSelector("text=Blitzrunde starten", { timeout: 15000 });
+    await shot(page, "23-kind-start-blitz-angebot");
+    await page.click("text=Blitzrunde starten");
+    await page.click("button:has-text('Los!')", { timeout: 30000 });
+    for (let i = 0; i < 5; i++) {
+      await page.locator(".blitz-option").first().waitFor();
+      if (i === 0) await shot(page, "24-kind-blitz-frage");
+      await page.locator(".blitz-option").first().click();
+      if (i === 0) {
+        await page.waitForTimeout(200);
+        await shot(page, "25-kind-blitz-feedback");
+      }
+      await page.waitForTimeout(800);
+    }
+    await page.waitForSelector("text=von 5 richtig", { timeout: 15000 });
+    await page.waitForTimeout(400);
+    await shot(page, "26-kind-blitz-ergebnis");
+    const t = await text(page);
+    check("Blitz: Ergebnis mit erstem Rekord", t.includes("von 5 richtig") && t.includes("Dein erster Rekord"), t);
+    await page.goto(BASE + "#/");
+    await page.waitForLoadState("networkidle");
+    check("Blitz: Angebot auf der Startseite einmal pro Tag", !(await text(page)).includes("Blitzrunde starten"));
+    await ctx.close();
+  }
 } catch (e) {
   failed++;
   if (current) await shot(current, "99-fehler").catch(() => {});

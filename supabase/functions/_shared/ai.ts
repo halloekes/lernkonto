@@ -100,7 +100,7 @@ export async function photoBlocks(paths: string[]): Promise<Anthropic.ImageBlock
 
 export interface StreamOptions {
   caller: Caller;
-  sessionId: string;
+  sessionId: string | null;
   purpose: string;
   system: string;
   messages: Anthropic.MessageParam[];
@@ -159,7 +159,7 @@ export async function streamText(o: StreamOptions): Promise<{ text: string; flag
 
 export interface JsonOptions<T> {
   caller: Caller;
-  sessionId: string;
+  sessionId: string | null;
   purpose: string;
   kind: "main" | "quick";
   system: string;

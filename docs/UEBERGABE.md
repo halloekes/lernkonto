@@ -91,4 +91,5 @@ Vor jedem Deploy laufen automatisch alle Tests gegen eine leere lokale Datenbank
 - **Stufen** nach Anzahl geschaffter Einheiten: 🌰 Samenkorn → 🌱 Keimling → … → 🚀 Rakete.
 - **Sticker** für Dranbleiben (Einheiten, Serien), Vielfalt (Fächer), Üben für Arbeiten, Nachfragen und Lernen am Wochenende.
 - **Konfetti** und „Neuer Sticker!“ nach jeder Einheit, dazu der Hinweis, wie lang die Serie morgen wäre.
+- **Blitzrunde** (seit 3.12.2026): nach jeder Einheit und einmal am Tag auf der Startseite. 60 Sekunden, 5 Multiple-Choice-Fragen aus den eigenen alten Aufgaben, vor allem aus denen mit Fehlern. Am Ende Ergebnis und persönlicher Rekord. Mit eingeschalteten Sternen gibt es pro richtiger Antwort Sterne, höchstens einmal am Tag (Wert unter *Einstellungen*). Das ist die einzige Stelle, an der richtige Antworten etwas bringen – bewusst klein.
 - Nichts davon hängt an richtigen Antworten, und die Kinder sehen nur ihren eigenen Stand.

@@ -377,6 +377,33 @@ try {
       check("Ablehnen: Sterne sind zurück, nichts reserviert", dec.data === "declined" && (tD.data.stars as { balance: number; reserved: number })?.balance === 35 &&
         (tD.data.stars as { reserved: number })?.reserved === 0, { dec, stars: tD.data.stars });
 
+      // Blitzrunde (SPEC-belohnungen 5): genug alte Aufgaben → Angebot; Server zählt; Sterne einmal pro Tag
+      const tB = await call("today", {}, child.token);
+      const bInfo = tB.data.blitz as { available: boolean; done_today: boolean; best: number | null } | null;
+      check("Blitz: Angebot auf der Startseite (genug Material, heute noch nicht gespielt)", bInfo?.available === true && bInfo.done_today === false && bInfo.best === null, bInfo);
+      const b1 = await call("blitz_start", {}, child.token);
+      const qs = (b1.data.questions ?? []) as { question: string; options: string[]; correct: number }[];
+      check("Blitz: 5 Fragen mit 4 Antworten, richtige Option mitgeliefert", b1.status === 200 && qs.length === 5 &&
+        qs.every((q) => q.options.length === 4 && q.correct >= 0 && q.correct < 4), b1);
+      const [mat] = await sql`select count(*)::int as n from public.session_tasks t join public.sessions s on s.id = t.session_id
+        where t.id = any(${(await sql`select task_ids from public.blitz_runs where id = ${String(b1.data.run_id)}`)[0].task_ids}::uuid[])
+          and s.child_id = ${childId} and s.status = 'completed'`;
+      check("Blitz: nur eigene Aufgaben aus abgeschlossenen Einheiten", mat.n === 5, mat);
+      const f1 = await call("blitz_finish", { run_id: b1.data.run_id, answers: qs.map((q, i) => (i < 4 ? q.correct : (q.correct + 1) % 4)) }, child.token);
+      const st1 = f1.data.stars as { balance: number; credited: { blitz: number } } | undefined;
+      check("Blitz: Server zählt 4 von 5, erster Rekord, 8 ⭐ (4 × 2)", f1.data.correct === 4 && f1.data.total === 5 && f1.data.new_record === true &&
+        f1.data.best_before === null && st1?.credited?.blitz === 8, f1.data);
+      const f1again = await call("blitz_finish", { run_id: b1.data.run_id, answers: qs.map((q) => q.correct) }, child.token);
+      check("Blitz: Ergebnis lässt sich nicht nachträglich verbessern", f1again.data.correct === 4 && (f1again.data.stars as { credited: { blitz: number } })?.credited?.blitz === 0, f1again.data);
+      const b2 = await call("blitz_start", {}, child.token);
+      const qs2 = (b2.data.questions ?? []) as { correct: number }[];
+      const f2 = await call("blitz_finish", { run_id: b2.data.run_id, answers: qs2.map((q) => q.correct) }, child.token);
+      check("Blitz: zweite Runde am Tag – neuer Rekord 5 von 5, aber keine Sterne mehr", f2.data.correct === 5 && f2.data.new_record === true &&
+        f2.data.best_before === 4 && (f2.data.stars as { credited: { blitz: number } })?.credited?.blitz === 0, f2.data);
+      const otherChild = await call("blitz_finish", { run_id: b2.data.run_id, answers: [] }, parent.token);
+      check("Blitz: Elternkonto kann keine Runde abschließen", otherChild.status === 403, otherChild);
+      const tB2 = await call("today", {}, child.token);
+      check("Blitz: heute gespielt, Rekord 5", (tB2.data.blitz as { done_today: boolean; best: number })?.done_today === true && (tB2.data.blitz as { best: number }).best === 5, tB2.data.blitz);
       // Sterne wieder aus: nichts mehr sichtbar, auch nicht direkt über die Datenbank
       await parent.client.from("child_settings").update({ stars_enabled: false }).eq("child_id", childId);
       const tOffS = await call("today", {}, child.token);

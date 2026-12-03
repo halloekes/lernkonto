@@ -9,6 +9,7 @@ import Unit from "./pages/child/Unit";
 import Parent from "./pages/parent/Parent";
 import Heft from "./pages/child/Heft";
 import Wishes from "./pages/child/Wishes";
+import Blitz from "./pages/child/Blitz";
 
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
@@ -75,6 +76,7 @@ export default function App() {
       <Route path="/einheit/:id" element={<Unit profile={profile} />} />
       <Route path="/heft/*" element={<Heft />} />
       <Route path="/wuensche" element={<Wishes />} />
+      <Route path="/blitz" element={<Blitz />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
