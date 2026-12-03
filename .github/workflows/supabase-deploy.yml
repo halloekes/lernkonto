@@ -11,7 +11,7 @@ name: Supabase deployen (Migrationen + Edge Function)
 on:
   push:
     branches: [main]
-    paths: ["supabase/migrations/**", "supabase/functions/**", "supabase/tests/**", "scripts/integration-test.ts", "scripts/mock-beste-schule*.ts", ".github/workflows/supabase-deploy.yml"]
+    paths: ["supabase/migrations/**", "supabase/functions/**", "supabase/tests/**", "scripts/integration-test.ts", "scripts/mock-beste-schule*.ts", "scripts/mock-anthropic.ts", "scripts/click-test.mjs", ".github/workflows/supabase-deploy.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -45,9 +45,14 @@ jobs:
           deno run --node-modules-dir=none --allow-net --allow-read scripts/mock-beste-schule.ts > mock.log 2>&1 &
           for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8787/api/students && exit 0; sleep 1; done
           cat mock.log; exit 1
+      - name: KI-Ersatzserver starten (feste Antworten, kein Schlüssel, keine Kosten)
+        run: |
+          deno run --allow-net scripts/mock-anthropic.ts > mock-ai.log 2>&1 &
+          for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8788/ && exit 0; sleep 1; done
+          cat mock-ai.log; exit 1
       - name: Edge Function lokal starten
         run: |
-          printf 'BESTE_SCHULE_BASE=http://host.docker.internal:8787/api\n' > functions.env
+          printf 'BESTE_SCHULE_BASE=http://host.docker.internal:8787/api\nANTHROPIC_BASE_URL=http://host.docker.internal:8788\nANTHROPIC_API_KEY=mock\nMODEL_MAIN=mock-main\nMODEL_QUICK=mock-quick\n' > functions.env
           supabase functions serve --no-verify-jwt --env-file functions.env > functions.log 2>&1 &
           eval "$(supabase status -o env)"
           for i in $(seq 1 60); do
@@ -59,15 +64,39 @@ jobs:
       - name: Integrationstest (Storage-Uploads, Metadaten, Backup, beste.schule)
         env:
           WITH_BESTE_SCHULE_MOCK: "1"
+          WITH_ANTHROPIC_MOCK: "1"
         run: |
           set -a; eval "$(supabase status -o env)"; set +a
           deno run --node-modules-dir=none --allow-net --allow-env --allow-read scripts/integration-test.ts
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - name: Klicktest mit Testkind (Browser, Geld aus und an)
+        run: |
+          set -a; eval "$(supabase status -o env)"; set +a
+          npm ci
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+          VITE_SUPABASE_URL="$API_URL" VITE_SUPABASE_PUBLISHABLE_KEY="${ANON_KEY:-$PUBLISHABLE_KEY}" npm run build
+          npx vite preview --host 127.0.0.1 --port 4173 --strictPort > preview.log 2>&1 &
+          for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:4173/lernkonto/ && break; sleep 1; done
+          node scripts/click-test.mjs
+      - name: Bildschirmfotos vom Klicktest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: klicktest
+          path: click-shots
+          if-no-files-found: ignore
       - name: Funktions-Log bei Fehler
         if: failure()
-        run: cat functions.log mock.log || true
+        run: cat functions.log mock.log mock-ai.log || true
 
   deploy:
     needs: integration
+    # Probeläufe auf anderen Branches (workflow_dispatch) testen nur, deployen nie
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}

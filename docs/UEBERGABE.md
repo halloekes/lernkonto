@@ -17,8 +17,9 @@ Funktioniert im Browser auf Handy, Tablet und Computer. Alles, was die Kinder ei
 Elternbereich → **Konten**:
 
 - **Kind anlegen:** Name, Klasse, E-Mail, Passwort. Ohne eigene Mail-Adresse nimm deine Gmail-Adresse mit Zusatz, z. B. `deinname+kind1@gmail.com`. Es werden keine Mails verschickt; die Adresse ist nur der Login-Name.
-- **Weiteres Elternkonto anlegen:** genauso, mit der Adresse des anderen Elternteils. Alle Elternkonten haben die gleichen Rechte und sehen alle Kinder der Familie. Sie stehen unter *Konten → Elternkonten*.
-- Passwort vergessen? Unter Konten beim Kind auf **Ändern** → neues Passwort eintragen.
+- **Weiteres Elternkonto anlegen:** genauso, mit der Adresse des anderen Elternteils. Alle Elternkonten sehen alle Kinder der Familie. Sie stehen unter *Konten → Elternkonten*.
+- **Wer verwaltet welches Kind:** Unter *Konten → Elternkonten* steht bei jedem Elternkonto pro Kind ein Häkchen „verwaltet“. Nur wer das Häkchen hat, kann bei diesem Kind Optionen schalten, Klasse/Name/Spitzname ändern, das Passwort setzen und auszahlen. Die Häkchen setzt nur das **Hauptkonto** (das zuerst angelegte Elternkonto). Ein neu angelegtes Elternkonto verwaltet zunächst kein Kind – danach die passenden Häkchen setzen. Die bisherigen Elternkonten verwalten nach dem Update alle Kinder.
+- Passwort vergessen? Unter Konten beim Kind auf **Ändern** → neues Passwort eintragen (nur bei Kindern, die du verwaltest).
 - **Eigenes Passwort ändern:** Jedes Elternteil unter *Konten → Mein Passwort ändern* (bisheriges Passwort, neues mit mindestens 8 Zeichen, zweimal).
 - **Spitzname:** beim Kind auf **Ändern** → „Spitzname“ (z. B. „Kiki“ für Kim). Damit begrüßt die App das Kind.
 
@@ -28,7 +29,7 @@ Elternbereich → **Konten**:
   - **iPhone (Safari):** Seite öffnen → Teilen-Symbol (Quadrat mit Pfeil) → „Zum Home-Bildschirm“ → „Hinzufügen“.
   - **Android (Chrome):** Seite öffnen → Menü ⋮ → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“.
 - **Login:** die E-Mail und das Passwort, die du beim Anlegen vergeben hast. Das Handy merkt sich die Anmeldung.
-- **Ablauf, jeden Tag 10–15 Minuten:** Fach antippen → aufschreiben, wo es hakt → Fotos vom Heft/Buch/Tafel (mindestens eins, so viele wie nötig) → Erklärung lesen (bis zu 5 Nachfragen) → 4 Aufgaben lösen (in Mathe mit Foto vom Rechenweg) → 1–2 Sätze Zusammenfassung → Geld wird gutgeschrieben.
+- **Ablauf, jeden Tag 10–15 Minuten:** Fach antippen → aufschreiben, wo es hakt → Fotos vom Heft/Buch/Tafel (mindestens eins, so viele wie nötig) → Erklärung lesen (bis zu 5 Nachfragen) → 4 Aufgaben lösen (in Mathe mit Foto vom Rechenweg) → 1–2 Sätze Zusammenfassung → fertig (Geld wird nur gutgeschrieben, wenn Taschengeld für das Kind eingeschaltet ist).
 - **Geld gibt’s fürs Dranbleiben**, nicht für richtige Antworten: 1,00 € pro Tag, alle 5 Schultage in Folge 2,00 € Bonus, höchstens 7,00 € pro Woche (Mo–So). Wochenenden und Ferien unterbrechen die Serie nicht. Mehrere Einheiten am Tag sind erlaubt, Geld gibt es einmal pro Tag.
 - Die Erklärungen kommen von einer KI. Sie kann sich irren – dann nachfragen oder euch fragen.
 
@@ -37,7 +38,8 @@ Elternbereich → **Konten**:
 - **Übersicht:** Kontostand, Serie, Einheiten dieser Woche, ausgezahlt gesamt; **Auszahlen** (bucht den ganzen Kontostand als ausgezahlt, mit Bestätigung; danach steht der Zähler beim Kind auf 0,00 €. Erst bar oder per Überweisung zahlen, dann hier drücken); Status der nächtlichen Sicherung; Hinweis, falls die KI Anzeichen von Belastung bemerkt hat.
 - **Übersicht** zeigt pro Kind außerdem die nächsten Klassenarbeiten (mit beste.schule).
 - **Einheiten:** jede Einheit mit „hing bei“, Erklärung, Aufgaben mit Antworten, Korrektur und Musterlösung, allen Fotos (antippen = groß) und der Zusammenfassung.
-- **Einstellungen:** Betrag pro Tag, Bonus, Wochenlimit, Pflichtfoto-Fächer, KI-Anfragen pro Tag.
+- **Einstellungen → Optionen pro Kind:** Schalter „Taschengeld anzeigen und verbuchen“, für jedes Kind einzeln. **Nach dem Update ist er für alle Kinder aus.** Aus heißt: Das Kind sieht keinen Euro-Betrag, es wird nichts gebucht; Serie, Wochenziel, Stufen und Sticker laufen weiter. Beim Einschalten wird nichts rückwirkend gutgeschrieben. Im Elternbereich steht beim Kind dann „Taschengeld ist für dieses Kind ausgeschaltet“, Kontostand und Auszahlen sind ausgeblendet.
+- **Einstellungen → Für die ganze Familie:** Betrag pro Tag, Bonus, Wochenlimit, Pflichtfoto-Fächer, KI-Anfragen pro Tag. Ändern kann sie nur das Hauptkonto.
 
 ## 5. Was im Hintergrund läuft
 
@@ -82,7 +84,7 @@ Vor jedem Deploy laufen automatisch alle Tests gegen eine leere lokale Datenbank
 ## 10. Spielelemente (seit 1.12.2026)
 
 - **Begrüßung** mit Spitznamen und einem Satz, der zur Lage passt (Serie, Bonus-Tag, Arbeit heute, schon geschafft).
-- **Wochenleiste** Mo–Fr mit Haken für jeden Lerntag, **Weg zum Serienbonus** (fünf Felder, das letzte ist das Geschenk).
+- **Wochenleiste** Mo–Fr mit Haken für jeden Lerntag, **Weg zum Serienbonus** (fünf Felder, das letzte ist das Geschenk). Ist Taschengeld für das Kind aus, wird daraus das **Wochenziel** („Noch 2 Lerntage bis zum Wochenziel“, ohne Betrag).
 - **Stufen** nach Anzahl geschaffter Einheiten: 🌰 Samenkorn → 🌱 Keimling → … → 🚀 Rakete.
 - **Sticker** für Dranbleiben (Einheiten, Serien), Vielfalt (Fächer), Üben für Arbeiten, Nachfragen und Lernen am Wochenende.
 - **Konfetti** und „Neuer Sticker!“ nach jeder Einheit, dazu der Hinweis, wie lang die Serie morgen wäre.

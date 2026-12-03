@@ -10,6 +10,7 @@ declare
   p_a  uuid := gen_random_uuid();  -- Elternteil Familie A
   c1   uuid := gen_random_uuid();  -- Kind 1 Familie A
   c2   uuid := gen_random_uuid();  -- Kind 2 Familie A (Geschwisterkind)
+  p_a2 uuid := gen_random_uuid();  -- zweites Elternteil Familie A (verwaltet nur Kind 1)
   p_b  uuid := gen_random_uuid();  -- Elternteil Familie B
   d1   uuid := gen_random_uuid();  -- Kind Familie B
   s_c1 uuid := gen_random_uuid();
@@ -324,6 +325,129 @@ begin
   if n <> 2 then raise exception 'FAIL: Eltern sehen % schulfreie Tage statt 2', n; end if; checks := checks + 1;
   select count(*) into n from public.school_events;
   if n <> 2 then raise exception 'FAIL: Eltern sehen % Termine statt 2', n; end if; checks := checks + 1;
+  execute 'reset role';
+
+  -- ================================================================ Rechte pro Kind (SPEC-belohnungen 1, 2)
+  -- Elternteil A2: sieht alle Kinder der Familie, verwaltet aber nur Kind 1. Hauptkonto ist Elternteil A.
+  insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, created_at, updated_at)
+  values (p_a2, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', p_a2::text || '@rls-test.invalid', '', now(), now(), now());
+  insert into public.profiles (id, family_id, role, display_name) values (p_a2, fam_a, 'parent', 'Eltern A2');
+  update public.profiles set is_owner = true where id in (p_a, p_b);
+  insert into public.child_managers (child_id, parent_id) values (c1, p_a2);
+  -- Trigger: neue Kinder bekommen Optionen (alles aus) und alle Eltern als Verwalter; neue Eltern verwalten niemanden
+  select count(*) into n from public.child_settings where child_id in (c1, c2) and not money_enabled and not stars_enabled;
+  if n <> 2 then raise exception 'FAIL: Optionen für neue Kinder fehlen oder sind nicht aus (%)', n; end if; checks := checks + 1;
+  select count(*) into n from public.child_managers where parent_id = p_a and child_id in (c1, c2) and active;
+  if n <> 2 then raise exception 'FAIL: Eltern A verwaltet % statt 2 Kinder', n; end if; checks := checks + 1;
+  select count(*) into n from public.child_managers where parent_id = p_a2;
+  if n <> 1 then raise exception 'FAIL: Eltern A2 hat % Zuordnungen statt 1', n; end if; checks := checks + 1;
+  -- nur ein Hauptkonto pro Familie
+  begin
+    update public.profiles set is_owner = true where id = p_a2;
+    raise exception 'FAIL: zweites Hauptkonto möglich';
+  exception when unique_violation then checks := checks + 1;
+  end;
+  -- Kinder können kein Hauptkonto sein
+  begin
+    update public.profiles set is_owner = true where id = d1;
+    raise exception 'FAIL: Kind als Hauptkonto möglich';
+  exception when check_violation or unique_violation then checks := checks + 1;
+  end;
+  -- Buchung für Kind 2, damit Auszahlen etwas zu tun hätte
+  insert into public.ledger (child_id, date, cents, kind, note) values (c2, current_date, 300, 'correction', 'Test');
+
+  perform set_config('request.jwt.claims', json_build_object('sub', p_a2, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  -- sieht weiterhin alle Kinder, Einheiten und Optionen der Familie
+  select count(*) into n from public.profiles where role = 'child';
+  if n <> 2 then raise exception 'FAIL: Eltern A2 sieht % Kinder statt 2', n; end if; checks := checks + 1;
+  select count(*) into n from public.sessions;
+  if n <> 2 then raise exception 'FAIL: Eltern A2 sieht % Einheiten statt 2', n; end if; checks := checks + 1;
+  select count(*) into n from public.child_settings;
+  if n <> 2 then raise exception 'FAIL: Eltern A2 sieht % Optionen statt 2', n; end if; checks := checks + 1;
+  select count(*) into n from public.child_managers;
+  if n < 3 then raise exception 'FAIL: Eltern A2 sieht die Zuordnungen nicht (%)', n; end if; checks := checks + 1;
+  -- verwaltetes Kind 1: Optionen und Klasse änderbar
+  update public.child_settings set money_enabled = true where child_id = c1;
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL: Eltern A2 konnte Optionen von Kind 1 nicht ändern'; end if; checks := checks + 1;
+  update public.profiles set grade = 7 where id = c1;
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL: Eltern A2 konnte Klasse von Kind 1 nicht ändern'; end if; checks := checks + 1;
+  -- nicht verwaltetes Kind 2: Optionen, Klasse, Auszahlen, Korrekturbuchung gesperrt
+  update public.child_settings set money_enabled = true where child_id = c2;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: Eltern A2 konnte Optionen von Kind 2 ändern'; end if; checks := checks + 1;
+  update public.profiles set grade = 9 where id = c2;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: Eltern A2 konnte Klasse von Kind 2 ändern'; end if; checks := checks + 1;
+  begin
+    perform public.pay_out(c2);
+    raise exception 'FAIL: Eltern A2 konnte für Kind 2 auszahlen';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  begin
+    insert into public.ledger (child_id, cents, kind, created_by) values (c2, -100, 'correction', p_a2);
+    raise exception 'FAIL: Eltern A2 durfte für Kind 2 buchen';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  -- familienweite Einstellungen nur das Hauptkonto
+  update public.family_settings set cents_per_day = 999 where family_id = fam_a;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: Nicht-Hauptkonto konnte Familieneinstellungen ändern'; end if; checks := checks + 1;
+  -- Zuordnung nicht direkt schreibbar (nur über Edge Function)
+  begin
+    insert into public.child_managers (child_id, parent_id) values (c2, p_a2);
+    raise exception 'FAIL: Eltern A2 konnte sich selbst Kind 2 zuordnen';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  begin
+    update public.child_managers set active = true where child_id = c2;
+    raise exception 'FAIL: Zuordnung direkt änderbar';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  -- Hauptkonto-Flag und Protokollfelder nicht selbst setzbar
+  begin
+    update public.profiles set is_owner = true where id = p_a2;
+    raise exception 'FAIL: Elternteil konnte sich zum Hauptkonto machen';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  begin
+    update public.child_settings set updated_by = p_a where child_id = c1;
+    raise exception 'FAIL: updated_by direkt änderbar';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  execute 'reset role';
+  select updated_by into txt from public.child_settings where child_id = c1;
+  if txt is distinct from p_a2::text then raise exception 'FAIL: updated_by nicht protokolliert (%)', txt; end if; checks := checks + 1;
+
+  -- Hauptkonto: familienweite Werte änderbar, Optionen der verwalteten Kinder auch
+  perform set_config('request.jwt.claims', json_build_object('sub', p_a, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  update public.family_settings set cents_per_day = 120 where family_id = fam_a;
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL: Hauptkonto konnte Familieneinstellungen nicht ändern'; end if; checks := checks + 1;
+  update public.child_settings set stars_enabled = true where child_id = c2;
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL: Hauptkonto konnte Optionen von Kind 2 nicht ändern'; end if; checks := checks + 1;
+  -- fremde Familie: weder sehen noch ändern
+  select count(*) into n from public.child_settings where child_id = d1;
+  if n <> 0 then raise exception 'FAIL: fremde Optionen sichtbar'; end if; checks := checks + 1;
+  update public.child_settings set money_enabled = true where child_id = d1;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: fremde Optionen änderbar'; end if; checks := checks + 1;
+  execute 'reset role';
+
+  -- Kind: sieht eigene Optionen, kann sie nicht ändern, sieht keine Zuordnungen
+  perform set_config('request.jwt.claims', json_build_object('sub', c1, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.child_settings;
+  if n <> 1 then raise exception 'FAIL: Kind sieht % Optionen statt 1', n; end if; checks := checks + 1;
+  update public.child_settings set money_enabled = false where child_id = c1;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: Kind konnte eigene Optionen ändern'; end if; checks := checks + 1;
+  select count(*) into n from public.child_managers;
+  if n <> 0 then raise exception 'FAIL: Kind sieht Zuordnungen'; end if; checks := checks + 1;
   execute 'reset role';
 
   -- Passwort-Prüfung nur für service_role (Edge Function)

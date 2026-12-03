@@ -4,7 +4,7 @@
 import { db, type FamilySettings } from "./db.ts";
 import { addDays } from "./dates.ts";
 import { chainLength, isSchoolDay, type LedgerEntry } from "./earnings.ts";
-import { loadHolidays, loadLedgerWindow } from "./account.ts";
+import { learnedEntries, loadHolidays, loadLearnedDays, loadLedgerWindow } from "./account.ts";
 import { subjectKey } from "./memory.ts";
 
 export type DayState = "done" | "missed" | "free" | "open" | "future";
@@ -44,6 +44,16 @@ export function bonusProgress(streak: number, streakDays: number, doneToday: boo
   // wie viele Lerntage (inkl. heute, falls noch offen) bis zum nächsten Bonus
   const days_left = filled === streakDays ? streakDays : streakDays - rest;
   return { filled, of: streakDays, days_left };
+}
+
+/** Ohne Taschengeld: Wochenziel = Lerntage in dieser Woche (Mo–So) von `goal` (höchstens 7). */
+export function weeklyGoal(today: string, learned: Set<string>, goal: number): { filled: number; of: number; days_left: number } {
+  const of = Math.max(1, Math.min(7, goal));
+  const monday = addDays(today, -((weekday(today) + 6) % 7));
+  let count = 0;
+  for (let i = 0; i < 7; i++) if (learned.has(addDays(monday, i))) count++;
+  const filled = Math.min(count, of);
+  return { filled, of, days_left: of - filled };
 }
 
 export const LEVELS = [
@@ -123,27 +133,42 @@ export function bestStreak(ledger: LedgerEntry[], holidays: Set<string>): number
   return best;
 }
 
-export async function childProgress(childId: string, settings: FamilySettings, today: string, streak: number, doneToday: boolean) {
-  const [ledger, holidayList, { data: sessions }] = await Promise.all([
+export interface ProgressInput {
+  today: string;
+  streak: number;
+  money_streak: number;
+  done_today: boolean;
+}
+
+export async function childProgress(childId: string, settings: FamilySettings, st: ProgressInput & { money_enabled: boolean }) {
+  const { today, streak } = st;
+  const [ledger, holidayList, learnedDays, { data: sessions }] = await Promise.all([
     loadLedgerWindow(childId, today),
     loadHolidays(settings.school_state, today, childId),
+    loadLearnedDays(childId, today),
     db().from("sessions").select("subject, mode, follow_ups, date").eq("child_id", childId).eq("status", "completed"),
   ]);
   const holidays = new Set(holidayList);
-  const booked = new Set(ledger.filter((e) => e.kind === "day").map((e) => e.date));
+  const learned = learnedEntries(learnedDays, ledger);
+  const booked = new Set(learned.map((e) => e.date));
   const done = sessions ?? [];
   const stats: Stats = {
     units: done.length,
     subjects: new Set(done.map((s) => subjectKey(s.subject))).size,
     exam_units: done.filter((s) => s.mode === "exam_prep").length,
-    best_streak: Math.max(bestStreak(ledger, holidays), streak),
+    best_streak: Math.max(bestStreak(learned, holidays), streak),
     follow_ups: done.reduce((n, s) => n + (s.follow_ups ?? 0), 0),
     weekend_units: done.filter((s) => [0, 6].includes(weekday(s.date))).length,
   };
   return {
     week: weekStrip(today, booked, holidays),
-    bonus: bonusProgress(streak, settings.streak_days, doneToday),
-    bonus_cents: settings.streak_bonus_cents,
+    // Taschengeld an: Weg zum Serienbonus (laut Buchungen). Aus: Wochenziel ohne Betrag.
+    goal: st.money_enabled
+      ? (() => {
+        const b = bonusProgress(st.money_streak, settings.streak_days, st.done_today);
+        return b ? { kind: "bonus" as const, ...b, bonus_cents: settings.streak_bonus_cents } : null;
+      })()
+      : { kind: "week" as const, ...weeklyGoal(today, booked, settings.streak_days) },
     level: levelFor(stats.units),
     stickers: stickers(stats),
     stats,

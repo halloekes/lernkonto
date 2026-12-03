@@ -1,9 +1,9 @@
 // Zusammenfassung prüfen und Einheit abschließen (SPEC 5.2 Schritt 5, 5.3).
 // Geld gibt es fürs Dranbleiben: Bedingung ist nur ein ernsthafter eigener Versuch, nicht richtige Antworten.
-import { db, loadOwnSession, loadSettings, requireChild, requireStatus, setFlagged } from "../../_shared/db.ts";
+import { db, loadChildSettings, loadOwnSession, loadSettings, requireChild, requireStatus, setFlagged } from "../../_shared/db.ts";
 import { HttpError, json, str, uuid } from "../../_shared/http.ts";
 import { callJson, checkDailyLimit, kindText, systemPrompt } from "../../_shared/ai.ts";
-import { accountStatus, earningFor } from "../../_shared/account.ts";
+import { accountStatus, earningFor, loadLearnedDays, withoutMoney } from "../../_shared/account.ts";
 import { berlinToday } from "../../_shared/dates.ts";
 import { childProgress } from "../../_shared/progress.ts";
 
@@ -22,9 +22,11 @@ export default async function handler(req: Request, body: Record<string, unknown
   const caller = await requireChild(req);
   const session = await loadOwnSession(caller, uuid(body, "session_id"));
   const settings = await loadSettings(caller.profile.family_id);
+  const opts = await loadChildSettings(caller.userId);
+  const money = opts.money_enabled;
 
   if (session.status === "completed") {
-    return json({ ok: true, kommentar: "Diese Einheit ist schon abgeschlossen.", already_completed: true, ...(await accountStatus(caller.userId, settings)) });
+    return json({ ok: true, kommentar: "Diese Einheit ist schon abgeschlossen.", already_completed: true, ...withoutMoney(await accountStatus(caller.userId, settings, money), money) });
   }
   requireStatus(session, "tasks_done");
 
@@ -66,6 +68,25 @@ export default async function handler(req: Request, body: Record<string, unknown
   if (!result.ok) return json({ ok: false, kommentar: result.kommentar });
 
   const today = berlinToday();
+
+  if (!money) {
+    // Taschengeld aus: Einheit abschließen, nichts ins Ledger buchen. Serie, Stufen, Sticker laufen weiter.
+    const learnedBefore = await loadLearnedDays(caller.userId, today);
+    const { data: done, error: upErr } = await db().from("sessions")
+      .update({ status: "completed", reflection: summary })
+      .eq("id", session.id).eq("status", "tasks_done").select("id");
+    if (upErr) throw new HttpError(500, "Die Einheit konnte nicht abgeschlossen werden.", upErr.message);
+    const status = await accountStatus(caller.userId, settings, money);
+    return json({
+      progress: await childProgress(caller.userId, settings, status).catch(() => null),
+      ok: true,
+      nickname: caller.profile.nickname,
+      kommentar: result.kommentar,
+      already_booked_today: !(done?.length) || learnedBefore.includes(today),
+      ...withoutMoney(status, false),
+    });
+  }
+
   const earning = await earningFor(caller.userId, settings, today);
   const { data: booked, error } = await db().rpc("complete_session_and_book", {
     p_session: session.id,
@@ -78,9 +99,9 @@ export default async function handler(req: Request, body: Record<string, unknown
 
   const dayBooked = Boolean((booked as { day_booked?: boolean })?.day_booked);
   const bonusBooked = Boolean((booked as { bonus_booked?: boolean })?.bonus_booked);
-  const status = await accountStatus(caller.userId, settings);
+  const status = await accountStatus(caller.userId, settings, money);
   return json({
-    progress: await childProgress(caller.userId, settings, status.today, status.streak, status.done_today).catch(() => null),
+    progress: await childProgress(caller.userId, settings, status).catch(() => null),
     ok: true,
     nickname: caller.profile.nickname,
     kommentar: result.kommentar,
