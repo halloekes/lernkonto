@@ -294,8 +294,8 @@ try {
     check("Rechte: Familienwerte nur das Hauptkonto", (famP2.data ?? []).length === 0, famP2);
 
     if (Deno.env.get("WITH_ANTHROPIC_MOCK")) {
-      const unit = async (subject: string) => {
-        const st = await call("session", { action: "start", subject, struggle: "Ich verstehe Plusrechnen nicht ganz" }, child.token);
+      const unit = async (subject: string, mode = "daily") => {
+        const st = await call("session", { action: "start", subject, struggle: "Ich verstehe Plusrechnen nicht ganz", mode, topics: mode === "exam_prep" ? "Plusrechnen" : undefined }, child.token);
         const id = (st.data.session as { id: string })?.id;
         const ex = await call("explain", { session_id: id }, child.token);
         const gen = await call("generate_tasks", { session_id: id }, child.token);
@@ -303,7 +303,7 @@ try {
         const gr = await call("grade", { session_id: id, round: 1, answers: tasks.map((t) => ({ idx: t.idx, answer: "5" })) }, child.token);
         const bad = await call("complete", { session_id: id, summary: "weiß nicht, keine Ahnung, ehrlich" }, child.token);
         const done = await call("complete", { session_id: id, summary: "Ich habe gelernt, wie man beim Plusrechnen weiterzählt." }, child.token);
-        return { id, ok: st.status === 200 && ex.status === 200 && tasks.length === 4 && gr.status === 200, bad, done, debug: { st, ex: ex.data, gen, gr } };
+        return { id, ok: st.status === 200 && ex.status === 200 && tasks.length === (mode === "exam_prep" ? 6 : 4) && gr.status === 200, bad, done, debug: { st, ex: ex.data, gen, gr } };
       };
       const ledgerCount = async () => Number((await sql`select count(*)::int as n from public.ledger where child_id = ${childId}`)[0].n);
 
@@ -340,6 +340,48 @@ try {
       const pOn = await call("today", {}, parent.token);
       const pKidOn = ((pOn.data.children ?? []) as Record<string, unknown>[]).find((k) => k.id === childId);
       check("Geld an: Elternansicht mit Kontostand", pKidOn?.balance_cents === fs.cents_per_day, pKidOn);
+      // Sterne (SPEC-belohnungen 3): aus → nichts; an → Einheit, Prüfungsbonus, Wochenziel je einmal
+      const starRows = async () => (await sql`select kind, stars from public.star_ledger where child_id = ${childId} order by created_at`) as unknown as { kind: string; stars: number }[];
+      check("Sterne aus: bisher keine Sternbuchung und kein Sterne-Feld", (await starRows()).length === 0 && !("stars" in onRes), onRes);
+      await sql`update public.family_settings set week_goal_days = 1 where family_id = ${familyId}`;
+      const starsOn = await parent.client.from("child_settings").update({ stars_enabled: true }).eq("child_id", childId).select("child_id");
+      check("Sterne: verwaltendes Elternteil schaltet an", (starsOn.data ?? []).length === 1, starsOn);
+      const u3 = await unit("Englisch");
+      const s3 = u3.done.data.stars as { balance: number; reserved: number; credited: Record<string, number> } | undefined;
+      check("Sterne an: Einheit bringt 10 ⭐ und das Wochenziel 20 ⭐", s3?.credited?.unit === 10 && s3?.credited?.week_goal === 20 && s3?.balance === 30, u3.done.data);
+      const g3 = (u3.done.data.progress as { goals?: { kind: string; stars?: number }[] })?.goals ?? [];
+      check("Sterne an: Wochenziel mit Sternen neben dem Bonusweg", g3.some((g) => g.kind === "week" && g.stars === 20) && g3.some((g) => g.kind === "bonus"), g3);
+      const u4 = await unit("Englisch", "exam_prep");
+      const s4 = u4.done.data.stars as { balance: number; credited: Record<string, number> } | undefined;
+      check("Sterne an: Prüfungsvorbereitung bringt nur den Prüfungsbonus (Einheit und Wochenziel schon gebucht)",
+        u4.ok && s4?.credited?.exam_bonus === 5 && !s4?.credited?.unit && !s4?.credited?.week_goal && s4?.balance === 35, u4.done.data);
+      const u4again = await call("complete", { session_id: u4.id, summary: "Ich habe gelernt, wie man beim Plusrechnen weiterzählt." }, child.token);
+      check("Sterne: erneuter Abschluss bucht nichts doppelt", (await starRows()).length === 3 && (u4again.data.stars as { balance: number })?.balance === 35, await starRows());
+      const tS = await call("today", {}, child.token);
+      check("Sterne an: Startseite zeigt den Stand", (tS.data.stars as { balance: number })?.balance === 35, tS.data.stars);
+
+      // Wunschliste: anlegen (Eltern), einlösen (Kind), ablehnen (Eltern), Sterne zurück
+      const wish = await parent.client.from("wishes").insert({ child_id: childId, title: "Kinoabend", emoji: "🎬", stars: 30, created_by: parentId }).select("id").single();
+      check("Wunsch anlegen (verwaltendes Elternteil)", !wish.error, wish.error);
+      const wishP2 = await parent2.client.from("wishes").insert({ child_id: childId, title: "Fremd", stars: 1, created_by: p2Id }).select("id");
+      check("Wunsch anlegen ohne Verwaltung abgelehnt (API)", !!wishP2.error, wishP2.data);
+      const red = await child.client.rpc("redeem_wish", { p_wish: wish.data?.id });
+      const tR = await call("today", {}, child.token);
+      check("Einlösen: 30 ⭐ reserviert, 5 frei", !red.error && (tR.data.stars as { balance: number; reserved: number })?.reserved === 30 &&
+        (tR.data.stars as { balance: number })?.balance === 5, { err: red.error, stars: tR.data.stars });
+      const decP2 = await parent2.client.rpc("decide_redemption", { p_redemption: red.data, p_approve: true, p_note: null });
+      check("Entscheiden ohne Verwaltung abgelehnt (API)", !!decP2.error, decP2.data);
+      const dec = await parent.client.rpc("decide_redemption", { p_redemption: red.data, p_approve: false, p_note: "Am Wochenende" });
+      const tD = await call("today", {}, child.token);
+      check("Ablehnen: Sterne sind zurück, nichts reserviert", dec.data === "declined" && (tD.data.stars as { balance: number; reserved: number })?.balance === 35 &&
+        (tD.data.stars as { reserved: number })?.reserved === 0, { dec, stars: tD.data.stars });
+
+      // Sterne wieder aus: nichts mehr sichtbar, auch nicht direkt über die Datenbank
+      await parent.client.from("child_settings").update({ stars_enabled: false }).eq("child_id", childId);
+      const tOffS = await call("today", {}, child.token);
+      const direct = await child.client.from("star_ledger").select("id");
+      check("Sterne aus: keine Sterne in der Antwort und nicht direkt lesbar", !("stars" in tOffS.data) && (direct.data ?? []).length === 0 && !JSON.stringify(tOffS.data).includes("⭐"), tOffS.data);
+      await sql`update public.family_settings set week_goal_days = 5 where family_id = ${familyId}`;
       // wieder aus für die folgenden Tests
       await parent.client.from("child_settings").update({ money_enabled: false }).eq("child_id", childId);
     }

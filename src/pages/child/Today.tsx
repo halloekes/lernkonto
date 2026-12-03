@@ -7,7 +7,7 @@ import { berlinHour, dayWord, euro, shortDate } from "../../lib/format";
 import { supabase, type Profile } from "../../lib/supabase";
 import { SUBJECTS } from "./subjects";
 import { subjectsOfDay } from "../../lib/school";
-import { callName, greeting, primeStickers, type Progress } from "../../lib/progress";
+import { callName, greeting, type Stars, primeStickers, type Progress } from "../../lib/progress";
 import { GoalPath, LevelBar, StickerShelf, WeekStrip } from "../../components/ProgressBits";
 
 interface Exam {
@@ -20,6 +20,7 @@ interface Exam {
 interface TodayStatus {
   today: string;
   money_enabled?: boolean;
+  stars?: Stars;
   balance_cents?: number;
   streak: number;
   done_today: boolean;
@@ -82,7 +83,7 @@ export default function Today({ profile }: { profile: Profile }) {
       today: status.today,
       streak: status.streak,
       doneToday: status.done_today,
-      goal: progress?.goal ?? null,
+      goal: progress?.goals?.[0] ?? null,
       examToday: !!school?.exams.some((e) => e.date === status.today),
     })
     : null;
@@ -101,9 +102,17 @@ export default function Today({ profile }: { profile: Profile }) {
         {status ? (
           <>
             <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
-              {status.money_enabled && status.balance_cents !== undefined
-                ? <div className="balance"><span className="marker">{euro(status.balance_cents)}</span></div>
-                : <span />}
+              <div className="row" style={{ gap: 14, alignItems: "baseline", flexWrap: "wrap" }}>
+                {status.money_enabled && status.balance_cents !== undefined && (
+                  <div className="balance"><span className="marker">{euro(status.balance_cents)}</span></div>
+                )}
+                {status.stars && (
+                  <Link to="/wuensche" className="balance star-chip" aria-label={`${status.stars.balance} Sterne, zu deinen Wünschen`} style={{ textDecoration: "none", color: "inherit" }}>
+                    <span className="marker">⭐ {status.stars.balance}</span>
+                    {status.stars.reserved > 0 && <span className="small muted"> ({status.stars.reserved} reserviert)</span>}
+                  </Link>
+                )}
+              </div>
               <div className={`flame ${status.streak > 0 ? "lit" : ""}`} aria-label={`Serie: ${status.streak} ${dayWord(status.streak)}`}>
                 <span aria-hidden="true">🔥</span>
                 <strong>{status.streak}</strong>
@@ -116,7 +125,7 @@ export default function Today({ profile }: { profile: Profile }) {
             {progress && (
               <>
                 <WeekStrip week={progress.week} />
-                {progress.goal && <GoalPath goal={progress.goal} doneToday={status.done_today} />}
+                {progress.goals.map((g) => <GoalPath key={g.kind} goal={g} doneToday={status.done_today} />)}
               </>
             )}
           </>
@@ -190,7 +199,10 @@ export default function Today({ profile }: { profile: Profile }) {
         </section>
       )}
 
-      <p className="center"><Link to="/heft">📒 Mein Heft</Link></p>
+      <p className="center">
+        <Link to="/heft">📒 Mein Heft</Link>
+        {status?.stars && <> · <Link to="/wuensche">🎁 Meine Wünsche</Link></>}
+      </p>
       <p className="muted small center">Du lernst hier mit einer KI. Sie kann sich irren – frag im Zweifel nach.</p>
     </main>
   );

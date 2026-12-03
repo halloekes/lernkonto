@@ -8,7 +8,7 @@ import { supabase, type Profile } from "../../lib/supabase";
 import { ReadAloud } from "../../components/ReadAloud";
 import { GoalPath, LevelBar, StickerShelf, WeekStrip } from "../../components/ProgressBits";
 import { Confetti } from "../../components/Confetti";
-import { callName, newStickers, type Progress } from "../../lib/progress";
+import { callName, newStickers, type Progress, type Stars } from "../../lib/progress";
 import { SORGE_TEXT } from "../../lib/care";
 
 type Step = "stoff" | "erklaerung" | "aufgaben" | "zusammenfassung" | "fertig" | "sorge" | "beendet";
@@ -48,6 +48,7 @@ interface CompleteResult {
   already_booked_today?: boolean;
   balance_cents?: number;
   money_enabled?: boolean;
+  stars?: Stars;
   streak?: number;
   nickname?: string | null;
   progress?: Progress | null;
@@ -79,6 +80,8 @@ export default function Unit({ profile }: { profile: Profile }) {
   const [busy, setBusy] = useState("");
   const [result, setResult] = useState<CompleteResult | null>(null);
   const celebrateName = callName(result?.nickname, profile.display_name);
+  // heute etwas Neues geschafft: erster Lerntag des Tages oder neu gebuchte Sterne
+  const fresh = !!result && (!result.already_booked_today || Object.keys(result.stars?.credited ?? {}).length > 0);
   // neue Sticker einmal pro Gerät feiern (nur Komfort, localStorage)
   const [freshStickers, setFreshStickers] = useState<string[]>([]);
   useEffect(() => {
@@ -230,13 +233,20 @@ export default function Unit({ profile }: { profile: Profile }) {
 
       {step === "fertig" && (
         <div className="page celebrate">
-          {result && !result.already_booked_today && <Confetti />}
+          {result && fresh && <Confetti />}
           <h2>Geschafft{celebrateName ? `, ${celebrateName}` : ""}! 🎉</h2>
           {result ? (
             <>
               {result.kommentar && <p className="hand">{result.kommentar}</p>}
+              {result.stars?.credited && Object.keys(result.stars.credited).length > 0 && (
+                <p className="earned">
+                  <span className="marker">+{result.stars.credited.unit ?? 0} ⭐</span>
+                  {result.stars.credited.exam_bonus && <> und Prüfungsbonus <span className="marker">+{result.stars.credited.exam_bonus} ⭐</span></>}
+                  {result.stars.credited.week_goal && <> und Wochenziel geschafft <span className="marker">+{result.stars.credited.week_goal} ⭐</span> 🏁</>}
+                </p>
+              )}
               {!result.money_enabled ? (
-                result.already_booked_today
+                result.stars ? null : result.already_booked_today
                   ? <p>Heute hattest du schon eine Einheit geschafft – stark, dass du noch mehr geübt hast. Das zählt für deine Stufe!</p>
                   : <p className="earned"><span className="marker">Lerntag geschafft ✓</span></p>
               ) : result.already_booked_today ? (
@@ -249,6 +259,7 @@ export default function Unit({ profile }: { profile: Profile }) {
               )}
               <p className="stats">
                 {result.money_enabled && result.balance_cents !== undefined && <span>Kontostand: <strong>{euro(result.balance_cents)}</strong></span>}
+                {result.stars && <span>Sterne: <strong>⭐ {result.stars.balance}</strong></span>}
                 <span>Serie: <strong>🔥 {result.streak ?? 0} {dayWord(result.streak ?? 0)}</strong></span>
               </p>
               {result.progress && (
@@ -261,9 +272,7 @@ export default function Unit({ profile }: { profile: Profile }) {
                     </div>
                   )}
                   <LevelBar level={result.progress.level} />
-                  {result.progress.goal && !result.already_booked_today && (
-                    <GoalPath goal={result.progress.goal} doneToday />
-                  )}
+                  {fresh && result.progress.goals.map((g) => <GoalPath key={g.kind} goal={g} doneToday />)}
                 </>
               )}
               <p className="tomorrow">

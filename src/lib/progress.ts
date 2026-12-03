@@ -5,13 +5,21 @@ export type DayState = "done" | "missed" | "free" | "open" | "future";
 
 export interface Progress {
   week: { date: string; label: string; state: DayState }[];
-  /** Taschengeld an: Weg zum Serienbonus. Aus: Wochenziel ohne Betrag. */
-  goal:
-    | { kind: "bonus"; filled: number; of: number; days_left: number; bonus_cents: number }
-    | { kind: "week"; filled: number; of: number; days_left: number }
-    | null;
+  /** Taschengeld an: Weg zum Serienbonus. Sterne an: Wochenziel mit Sternen. Nichts an: Wochenziel ohne Betrag. */
+  goals: Goal[];
   level: { level: number; name: string; emoji: string; units: number; next_at: number | null; next_name: string | null; progress: number };
   stickers: { id: string; emoji: string; title: string; text: string; earned: boolean; have: number; need: number }[];
+}
+
+export type Goal =
+  | { kind: "bonus"; filled: number; of: number; days_left: number; bonus_cents: number }
+  | { kind: "week"; filled: number; of: number; days_left: number; stars?: number };
+
+/** Sterne-Stand (nur vorhanden, wenn Sterne für das Kind an sind). */
+export interface Stars {
+  balance: number;
+  reserved: number;
+  credited?: { unit?: number; exam_bonus?: number; week_goal?: number };
 }
 
 export interface GreetingInput {

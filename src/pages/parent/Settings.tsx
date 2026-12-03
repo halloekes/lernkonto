@@ -13,7 +13,14 @@ interface S {
   exam_lead_days: number;
   photo_required_subjects: string[];
   daily_ai_call_limit: number;
+  stars_per_unit: number;
+  stars_exam_bonus: number;
+  stars_week_goal: number;
+  stars_blitz_per_correct: number;
+  week_goal_days: number;
 }
+
+const STAR_FIELDS = ["stars_per_unit", "stars_exam_bonus", "stars_week_goal", "stars_blitz_per_correct", "week_goal_days"] as const;
 
 export default function Settings({ profile, children, onChanged }: { profile: Profile; children: Child[]; onChanged: () => void }) {
   return (
@@ -29,20 +36,26 @@ export default function Settings({ profile, children, onChanged }: { profile: Pr
   );
 }
 
+type Option = "money_enabled" | "stars_enabled";
+const OPTION_LABEL: Record<Option, string> = {
+  money_enabled: "Taschengeld anzeigen und verbuchen",
+  stars_enabled: "Sterne und Wunschliste",
+};
+
 function ChildOptions({ child, onChanged }: { child: Child; onChanged: () => void }) {
-  const [money, setMoney] = useState(child.options.money_enabled);
+  const [opts, setOpts] = useState(child.options);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  useEffect(() => setMoney(child.options.money_enabled), [child.options.money_enabled]);
+  useEffect(() => setOpts(child.options), [child.options]);
 
-  async function toggle(next: boolean) {
+  async function toggle(key: Option, next: boolean) {
     setError("");
     setBusy(true);
-    setMoney(next); // sofort umschalten, bei Fehler zurück
-    const { data, error } = await supabase.from("child_settings").update({ money_enabled: next }).eq("child_id", child.id).select("child_id");
+    setOpts((o) => ({ ...o, [key]: next })); // sofort umschalten, bei Fehler zurück
+    const { data, error } = await supabase.from("child_settings").update({ [key]: next }).eq("child_id", child.id).select("child_id");
     setBusy(false);
     if (error || !data?.length) {
-      setMoney(!next);
+      setOpts((o) => ({ ...o, [key]: !next }));
       return setError("Speichern hat nicht geklappt.");
     }
     onChanged();
@@ -52,10 +65,13 @@ function ChildOptions({ child, onChanged }: { child: Child; onChanged: () => voi
     <div style={{ padding: "8px 0", borderBottom: "1px solid var(--line)" }}>
       <strong>{child.display_name}</strong>
       {!child.manages && <span className="muted small"> · wird von einem anderen Elternteil verwaltet</span>}
-      <label className="row" style={{ fontWeight: 400, margin: "6px 0 0" }}>
-        <input type="checkbox" role="switch" checked={money} disabled={!child.manages || busy} onChange={(e) => toggle(e.target.checked)} />
-        Taschengeld anzeigen und verbuchen
-      </label>
+      {(Object.keys(OPTION_LABEL) as Option[]).map((key) => (
+        <label key={key} className="row" style={{ fontWeight: 400, margin: "6px 0 0" }}>
+          <input type="checkbox" role="switch" data-option={key} checked={opts[key]} disabled={!child.manages || busy}
+            onChange={(e) => toggle(key, e.target.checked)} />
+          {OPTION_LABEL[key]}
+        </label>
+      ))}
       {error && <p className="error" role="alert">{error}</p>}
     </div>
   );
@@ -81,6 +97,7 @@ function FamilySettings({ profile }: { profile: Profile }) {
         exam_lead_days: String(d.exam_lead_days),
         daily_ai_call_limit: String(d.daily_ai_call_limit),
         photo_required_subjects: d.photo_required_subjects.join(", "),
+        ...Object.fromEntries(STAR_FIELDS.map((k) => [k, String(d[k])])),
       });
     });
   }, []);
@@ -92,9 +109,11 @@ function FamilySettings({ profile }: { profile: Profile }) {
     if (!s) return;
     const money = ["cents_per_day", "streak_bonus_cents", "weekly_cap_cents"].map((k) => parseEuro(form[k].replace(/\./g, "")));
     const ints = ["streak_days", "exam_lead_days", "daily_ai_call_limit"].map((k) => Number(form[k]));
-    if (money.some((v) => v === null) || ints.some((v) => !Number.isInteger(v) || v < 1)) {
-      return setError("Bitte prüf die Eingaben: Beträge wie 1,00 und ganze Zahlen ab 1.");
+    const stars = STAR_FIELDS.map((k) => Number(form[k]));
+    if (money.some((v) => v === null) || ints.some((v) => !Number.isInteger(v) || v < 1) || stars.some((v) => !Number.isInteger(v) || v < 0)) {
+      return setError("Bitte prüf die Eingaben: Beträge wie 1,00 und ganze Zahlen.");
     }
+    if (stars[4] < 1 || stars[4] > 7) return setError("Das Wochenziel liegt zwischen 1 und 7 Lerntagen.");
     const patch = {
       cents_per_day: money[0],
       streak_bonus_cents: money[1],
@@ -103,6 +122,7 @@ function FamilySettings({ profile }: { profile: Profile }) {
       exam_lead_days: ints[1],
       daily_ai_call_limit: ints[2],
       photo_required_subjects: form.photo_required_subjects.split(",").map((x) => x.trim()).filter(Boolean),
+      ...Object.fromEntries(STAR_FIELDS.map((k, i) => [k, stars[i]])),
     };
     const { data, error } = await supabase.from("family_settings").update(patch).eq("family_id", s.family_id).select("family_id");
     if (error || !data?.length) setError("Speichern hat nicht geklappt.");
@@ -123,9 +143,13 @@ function FamilySettings({ profile }: { profile: Profile }) {
       <h2>Für die ganze Familie</h2>
       {!owner && <p className="muted small">Diese Werte kann nur das Hauptkonto der Familie ändern.</p>}
       {field("cents_per_day", "Taschengeld pro Lerntag (€)")}
-      {field("streak_days", "Serie: Bonus alle … Schultage", "(ohne Taschengeld: Wochenziel in Lerntagen)")}
+      {field("streak_days", "Serie: Bonus alle … Schultage")}
       {field("streak_bonus_cents", "Serienbonus (€)")}
       {field("weekly_cap_cents", "Höchstens pro Woche (€)", "(Mo–So, Tagesbetrag + Bonus)")}
+      {field("week_goal_days", "Wochenziel: Lerntage pro Woche (Mo–So)")}
+      {field("stars_per_unit", "Sterne pro Lerntag")}
+      {field("stars_exam_bonus", "Zusatzsterne für Üben auf eine Klassenarbeit")}
+      {field("stars_week_goal", "Sterne fürs erreichte Wochenziel")}
       {field("exam_lead_days", "Prüfungsmodus ab … Tage vor einer Klassenarbeit")}
       {field("photo_required_subjects", "Fächer mit Pflichtfoto vom Rechenweg", "(mit Komma getrennt)")}
       {field("daily_ai_call_limit", "KI-Anfragen pro Kind und Tag")}

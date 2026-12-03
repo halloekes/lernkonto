@@ -35,6 +35,12 @@ export interface FamilySettings {
   photo_required_subjects: string[];
   daily_ai_call_limit: number;
   school_state: string;
+  stars_per_unit: number;
+  stars_exam_bonus: number;
+  stars_week_goal: number;
+  stars_blitz_per_correct: number;
+  /** Wochenziel: so viele Lerntage Mo–So */
+  week_goal_days: number;
 }
 
 /** Optionen pro Kind (SPEC-belohnungen 2). Fehlt die Zeile, ist alles aus. */

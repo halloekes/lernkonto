@@ -356,3 +356,10 @@ input.file-input:disabled + .file-button { opacity: 0.55; cursor: default; }
   0% { opacity: 1; transform: translateY(0) rotate(0); }
   100% { opacity: 0; transform: translateY(520px) rotate(540deg); }
 }
+
+/* Wunschliste */
+.ul.plain, ul.plain { list-style: none; padding: 0; margin: 0; }
+.wish { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.wish:last-child { border-bottom: 0; }
+.wish button { margin-top: 4px; }
+.star-chip { font-size: 1.3rem; font-weight: 700; }

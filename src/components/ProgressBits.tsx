@@ -1,6 +1,6 @@
 // Anzeige der Spielelemente: Wochenleiste, Weg zum Bonus bzw. Wochenziel, Stufe, Sticker.
 import { euro } from "../lib/format";
-import type { Progress } from "../lib/progress";
+import type { Goal, Progress } from "../lib/progress";
 
 const DAY_ICON: Record<string, string> = { done: "✓", missed: "·", free: "–", open: "?", future: "" };
 const DAY_TEXT: Record<string, string> = {
@@ -21,15 +21,16 @@ export function WeekStrip({ week }: { week: Progress["week"] }) {
 }
 
 /** Punkte-Weg: mit Taschengeld zum Serienbonus, ohne Taschengeld zum Wochenziel (ohne Betrag). */
-export function GoalPath({ goal, doneToday }: { goal: NonNullable<Progress["goal"]>; doneToday: boolean }) {
+export function GoalPath({ goal, doneToday }: { goal: Goal; doneToday: boolean }) {
   const full = goal.filled === goal.of;
   let text: string;
   if (goal.kind === "week") {
+    const prize = goal.stars ? ` (+${goal.stars} ⭐)` : "";
     text = full
-      ? "Wochenziel geschafft! 🏁"
+      ? `Wochenziel geschafft!${goal.stars ? ` +${goal.stars} ⭐` : ""} 🏁`
       : goal.days_left === 1
-        ? "Noch 1 Lerntag bis zum Wochenziel 🏁"
-        : `Noch ${goal.days_left} Lerntage bis zum Wochenziel`;
+        ? `Noch 1 Lerntag bis zum Wochenziel${prize} 🏁`
+        : `Noch ${goal.days_left} Lerntage bis zum Wochenziel${prize}`;
   } else {
     const cents = goal.bonus_cents;
     text = full && doneToday

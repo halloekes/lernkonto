@@ -6,6 +6,7 @@ import { callJson, checkDailyLimit, kindText, systemPrompt } from "../../_shared
 import { accountStatus, earningFor, loadLearnedDays, withoutMoney } from "../../_shared/account.ts";
 import { berlinToday } from "../../_shared/dates.ts";
 import { childProgress } from "../../_shared/progress.ts";
+import { bookUnitStars, learnedThisWeek, starStatus } from "../../_shared/stars.ts";
 
 const SCHEMA = {
   type: "object",
@@ -26,7 +27,11 @@ export default async function handler(req: Request, body: Record<string, unknown
   const money = opts.money_enabled;
 
   if (session.status === "completed") {
-    return json({ ok: true, kommentar: "Diese Einheit ist schon abgeschlossen.", already_completed: true, ...withoutMoney(await accountStatus(caller.userId, settings, money), money) });
+    return json({
+      ok: true, kommentar: "Diese Einheit ist schon abgeschlossen.", already_completed: true,
+      ...withoutMoney(await accountStatus(caller.userId, settings, money), money),
+      ...(opts.stars_enabled ? { stars: await starStatus(caller.userId) } : {}),
+    });
   }
   requireStatus(session, "tasks_done");
 
@@ -68,46 +73,49 @@ export default async function handler(req: Request, body: Record<string, unknown
   if (!result.ok) return json({ ok: false, kommentar: result.kommentar });
 
   const today = berlinToday();
+  const learnedBefore = await loadLearnedDays(caller.userId, today);
 
-  if (!money) {
-    // Taschengeld aus: Einheit abschließen, nichts ins Ledger buchen. Serie, Stufen, Sticker laufen weiter.
-    const learnedBefore = await loadLearnedDays(caller.userId, today);
+  // Taschengeld an: abschließen und Tagesbetrag/Bonus buchen. Aus: nur abschließen, nichts ins Ledger.
+  let money_part: Record<string, unknown> = {};
+  let newDay: boolean;
+  if (money) {
+    const earning = await earningFor(caller.userId, settings, today);
+    const { data: booked, error } = await db().rpc("complete_session_and_book", {
+      p_session: session.id,
+      p_reflection: summary,
+      p_date: today,
+      p_day_cents: earning.alreadyBookedToday ? 0 : earning.dayCents,
+      p_bonus_cents: earning.alreadyBookedToday ? 0 : earning.bonusCents,
+    });
+    if (error) throw new HttpError(500, "Die Gutschrift konnte nicht gebucht werden.", error.message);
+    const dayBooked = Boolean((booked as { day_booked?: boolean })?.day_booked);
+    const bonusBooked = Boolean((booked as { bonus_booked?: boolean })?.bonus_booked);
+    money_part = { credited_cents: dayBooked ? earning.dayCents : 0, bonus_cents: bonusBooked ? earning.bonusCents : 0 };
+    newDay = dayBooked;
+  } else {
     const { data: done, error: upErr } = await db().from("sessions")
       .update({ status: "completed", reflection: summary })
       .eq("id", session.id).eq("status", "tasks_done").select("id");
     if (upErr) throw new HttpError(500, "Die Einheit konnte nicht abgeschlossen werden.", upErr.message);
-    const status = await accountStatus(caller.userId, settings, money);
-    return json({
-      progress: await childProgress(caller.userId, settings, status).catch(() => null),
-      ok: true,
-      nickname: caller.profile.nickname,
-      kommentar: result.kommentar,
-      already_booked_today: !(done?.length) || learnedBefore.includes(today),
-      ...withoutMoney(status, false),
-    });
+    newDay = !!done?.length && !learnedBefore.includes(today);
   }
 
-  const earning = await earningFor(caller.userId, settings, today);
-  const { data: booked, error } = await db().rpc("complete_session_and_book", {
-    p_session: session.id,
-    p_reflection: summary,
-    p_date: today,
-    p_day_cents: earning.alreadyBookedToday ? 0 : earning.dayCents,
-    p_bonus_cents: earning.alreadyBookedToday ? 0 : earning.bonusCents,
-  });
-  if (error) throw new HttpError(500, "Die Gutschrift konnte nicht gebucht werden.", error.message);
+  // Sterne an: Einheit, Prüfungsbonus, Wochenziel (je einmal pro Tag bzw. Woche, die Datenbank sichert das ab)
+  let stars_part: Record<string, unknown> = {};
+  if (opts.stars_enabled) {
+    const week = learnedThisWeek(today, [...learnedBefore, today]);
+    const credited = await bookUnitStars(caller.userId, session.id, today, settings, session.mode === "exam_prep", week);
+    stars_part = { stars: { ...(await starStatus(caller.userId)), credited } };
+  }
 
-  const dayBooked = Boolean((booked as { day_booked?: boolean })?.day_booked);
-  const bonusBooked = Boolean((booked as { bonus_booked?: boolean })?.bonus_booked);
   const status = await accountStatus(caller.userId, settings, money);
   return json({
-    progress: await childProgress(caller.userId, settings, status).catch(() => null),
+    progress: await childProgress(caller.userId, settings, { ...status, stars_enabled: opts.stars_enabled }).catch(() => null),
     ok: true,
     nickname: caller.profile.nickname,
     kommentar: result.kommentar,
-    credited_cents: dayBooked ? earning.dayCents : 0,
-    bonus_cents: bonusBooked ? earning.bonusCents : 0,
-    already_booked_today: !dayBooked,
-    ...status,
+    already_booked_today: !newDay,
+    ...withoutMoney({ ...status, ...money_part }, money),
+    ...stars_part,
   });
 }

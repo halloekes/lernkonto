@@ -116,10 +116,10 @@ try {
     await page.waitForSelector("text=Deine Woche", { state: "attached", timeout: 15000 }).catch(() => {});
     await shot(page, "01-kind-start-geld-aus");
     const start = await text(page);
-    check("Geld aus: Startseite ohne Euro", !start.includes("€"), start);
+    check("Alles aus: Startseite ohne Euro und ohne Stern", !start.includes("€") && !start.includes("⭐") && !start.includes("Wünsche"), start);
     check("Geld aus: Wochenziel statt Bonus", start.includes("Wochenziel") && !start.includes("Bonus"), start);
     const done = await unit(page, "02-kind-einheit-geld-aus");
-    check("Geld aus: Abschluss ohne Euro", !done.includes("€") && !done.includes("Kontostand"), done);
+    check("Alles aus: Abschluss ohne Euro und ohne Stern", !done.includes("€") && !done.includes("⭐") && !done.includes("Kontostand"), done);
     check("Geld aus: Abschluss mit Lerntag, Stufe und Sticker", done.includes("Lerntag geschafft") && done.includes("Stufe") && done.includes("Neuer Sticker"), done);
     await page.goto(BASE + "#/");
     await page.waitForLoadState("networkidle");
@@ -186,6 +186,73 @@ try {
     await shot(page, "12-eltern-a-uebersicht-geld-an");
     const t = await text(page);
     check("Geld an: Elternansicht mit 1,00 € und Auszahlen", t.includes("1,00 €") && t.includes("Auszahlen"), t);
+    await ctx.close();
+  }
+
+  // 6) Hauptkonto: Sterne einschalten, Wunsch anlegen
+  {
+    const { ctx, page } = await session(mail.parent, desk);
+    await page.goto(BASE + "#/eltern/einstellungen");
+    const sw = page.locator("input[data-option='stars_enabled']").first();
+    await sw.waitFor();
+    await sw.click();
+    await page.waitForFunction(() => document.querySelector("input[data-option=stars_enabled]")?.checked === true);
+    await page.waitForTimeout(800);
+    await page.goto(BASE + "#/eltern/wuensche");
+    await page.click("button:has-text('Wunsch hinzufügen')");
+    await page.fill("input[id^='t-new-']", "Kinoabend");
+    await page.fill("input[id^='e-new-']", "🎬");
+    await page.fill("input[id^='s-new-']", "10");
+    await page.click("button:has-text('Hinzufügen')");
+    await page.waitForSelector("text=Kinoabend");
+    await shot(page, "13-eltern-a-wuensche");
+    check("Hauptkonto: Wunsch angelegt", (await text(page)).includes("Kinoabend · 10 ⭐"));
+    await ctx.close();
+  }
+
+  // 7) Kind: Sterne sammeln, Wunsch einlösen
+  {
+    const { ctx, page } = await session(mail.child, phone);
+    await page.waitForSelector("text=⭐ 0", { timeout: 15000 }).catch(() => {});
+    await shot(page, "14-kind-start-sterne");
+    const start = await text(page);
+    check("Sterne an: Startseite mit ⭐ 0 und Link zu den Wünschen", start.includes("⭐ 0") && start.includes("Meine Wünsche"), start);
+    const done = await unit(page, "15-kind-einheit-sterne");
+    check("Sterne an: Abschluss mit +10 ⭐ und Wochenziel mit Sternen", done.includes("+10 ⭐") && done.includes("Wochenziel (+20 ⭐)"), done);
+    await page.goto(BASE + "#/wuensche");
+    await page.waitForSelector("text=Kinoabend");
+    await shot(page, "16-kind-wuensche");
+    check("Wunschliste: genug Sterne", (await text(page)).includes("Genug Sterne gesammelt"));
+    await page.click("button:has-text('Einlösen')");
+    await page.waitForSelector("text=wartet auf Mama oder Papa");
+    await shot(page, "17-kind-wunsch-eingeloest");
+    check("Einlösen: Sterne reserviert", (await text(page)).includes("⭐ 0") && (await text(page)).includes("10 sind für offene Wünsche reserviert"), await text(page));
+    await ctx.close();
+  }
+
+  // 8) Elternteil B sieht die Einlösung nicht (verwaltet nicht); Hauptkonto bestätigt
+  {
+    const { ctx, page } = await session(mail.parent2, desk);
+    await page.waitForSelector("text=Testkind");
+    check("Elternteil B: keine Einlösung zum Bestätigen", !(await text(page)).includes("Wünsche zum Einlösen"));
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await session(mail.parent, desk);
+    await page.waitForSelector("text=Wünsche zum Einlösen");
+    await page.fill("input[placeholder='Ein Satz ans Kind (optional)']", "Am Samstag gehen wir!");
+    await shot(page, "18-eltern-a-einloesung");
+    await page.click("button:has-text('Bestätigen')");
+    await page.waitForSelector("text=Wünsche zum Einlösen", { state: "detached" });
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await session(mail.child, phone);
+    await page.goto(BASE + "#/wuensche");
+    await page.waitForSelector("text=bestätigt");
+    await shot(page, "19-kind-wunsch-bestaetigt");
+    const t = await text(page);
+    check("Kind sieht Bestätigung und den Satz der Eltern", t.includes("bestätigt") && t.includes("Am Samstag gehen wir!"), t);
     await ctx.close();
   }
 } catch (e) {

@@ -6,6 +6,7 @@ import { accountStatus, withoutMoney } from "../../_shared/account.ts";
 import { addDays, berlinHour, berlinToday } from "../../_shared/dates.ts";
 import { schoolDay } from "../../_shared/schoolday.ts";
 import { childProgress } from "../../_shared/progress.ts";
+import { starStatus } from "../../_shared/stars.ts";
 
 export default async function handler(req: Request, body: Record<string, unknown>): Promise<Response> {
   const caller = await getCaller(req);
@@ -32,9 +33,10 @@ export default async function handler(req: Request, body: Record<string, unknown
       });
     return json({
       ...withoutMoney(status, opts.money_enabled),
+      ...(opts.stars_enabled ? { stars: await starStatus(caller.userId) } : {}),
       display_name: caller.profile.display_name,
       nickname: caller.profile.nickname,
-      progress: await childProgress(caller.userId, settings, status).catch((e) => {
+      progress: await childProgress(caller.userId, settings, { ...status, stars_enabled: opts.stars_enabled }).catch((e) => {
         console.error("today/progress:", e instanceof Error ? e.message : String(e));
         return null;
       }),
@@ -63,6 +65,7 @@ export default async function handler(req: Request, body: Record<string, unknown
     return {
       ...k,
       ...withoutMoney(await accountStatus(k.id, settings, opts.money_enabled), opts.money_enabled),
+      ...(opts.stars_enabled ? { stars: await starStatus(k.id) } : {}),
       options: opts,
       manages: mine.has(k.id),
       exams: exams ?? [],

@@ -17,6 +17,11 @@ declare
   s_c2 uuid := gen_random_uuid();
   s_d1 uuid := gen_random_uuid();
   n int;
+  w_c1 uuid := gen_random_uuid();
+  w_c1_big uuid := gen_random_uuid();
+  w_c2 uuid := gen_random_uuid();
+  r1 uuid;
+  r2 uuid;
   checks int := 0;
   ok boolean;
   txt text;
@@ -448,6 +453,156 @@ begin
   if n <> 0 then raise exception 'FAIL: Kind konnte eigene Optionen ändern'; end if; checks := checks + 1;
   select count(*) into n from public.child_managers;
   if n <> 0 then raise exception 'FAIL: Kind sieht Zuordnungen'; end if; checks := checks + 1;
+  execute 'reset role';
+
+  -- ================================================================ Sterne und Wunschliste (SPEC-belohnungen 3)
+  -- Kind 1: Sterne an, 50 Sterne; Kind 2: Sterne aus. Elternteil A2 verwaltet nur Kind 1.
+  update public.child_settings set stars_enabled = (child_id = c1) where child_id in (c1, c2);
+  insert into public.star_ledger (child_id, date, stars, kind) values (c1, current_date - 1, 50, 'unit');
+  insert into public.wishes (id, child_id, title, stars, created_by) values
+    (w_c1, c1, 'Kinoabend', 30, p_a), (w_c1_big, c1, 'Großer Wunsch', 100, p_a), (w_c2, c2, 'Eis', 10, p_a);
+  -- einmal pro Tag: zweite Tagesbuchung derselben Art scheitert
+  begin
+    insert into public.star_ledger (child_id, date, stars, kind) values (c1, current_date - 1, 10, 'unit');
+    raise exception 'FAIL: zweite unit-Buchung am selben Tag möglich';
+  exception when unique_violation then checks := checks + 1;
+  end;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', p_a2, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  insert into public.wishes (child_id, title, stars, created_by) values (c1, 'Ausflug', 40, p_a2);
+  checks := checks + 1;
+  begin
+    insert into public.wishes (child_id, title, stars, created_by) values (c2, 'Fremd', 5, p_a2);
+    raise exception 'FAIL: Wunsch für nicht verwaltetes Kind angelegt';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  update public.wishes set stars = 1 where id = w_c2;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: Wunsch eines nicht verwalteten Kindes geändert'; end if; checks := checks + 1;
+  select count(*) into n from public.wishes where child_id = c2;
+  if n <> 1 then raise exception 'FAIL: Elternteil sieht Wünsche des Geschwisterkinds nicht'; end if; checks := checks + 1;
+  begin
+    insert into public.wishes (child_id, title, stars, created_by) values (c1, 'Zu teuer', 10001, p_a2);
+    raise exception 'FAIL: Sternepreis über 10.000 erlaubt';
+  exception when check_violation then checks := checks + 1;
+  end;
+  begin
+    insert into public.star_ledger (child_id, date, stars, kind) values (c1, current_date, 999, 'correction');
+    raise exception 'FAIL: Eltern buchen Sterne direkt';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  begin
+    perform public.book_stars(c1, null, current_date, current_date, 10, 0, 0);
+    raise exception 'FAIL: book_stars für Nutzer aufrufbar';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  begin
+    delete from public.wishes where id = w_c1;
+    raise exception 'FAIL: Wunsch löschbar';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  execute 'reset role';
+
+  -- Kind 2 (Sterne aus) sieht keine Wünsche und Sterne, auch nicht die eigenen
+  perform set_config('request.jwt.claims', json_build_object('sub', c2, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.wishes;
+  if n <> 0 then raise exception 'FAIL: Kind ohne Sterne sieht Wünsche'; end if; checks := checks + 1;
+  begin
+    perform public.redeem_wish(w_c2);
+    raise exception 'FAIL: Kind ohne Sterne kann einlösen';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  execute 'reset role';
+
+  -- Kind 1: einlösen, doppelt einlösen, zu teuer, fremd, zurückziehen (idempotent)
+  perform set_config('request.jwt.claims', json_build_object('sub', c1, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.wishes;
+  if n <> 3 then raise exception 'FAIL: Kind 1 sieht % Wünsche statt 3', n; end if; checks := checks + 1;
+  begin
+    insert into public.wishes (child_id, title, stars, created_by) values (c1, 'Selbst', 1, c1);
+    raise exception 'FAIL: Kind legt Wunsch an';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  r1 := public.redeem_wish(w_c1);
+  select stars into n from public.star_balances;
+  if n <> 20 then raise exception 'FAIL: nach Einlösen % Sterne statt 20', n; end if; checks := checks + 1;
+  begin
+    perform public.redeem_wish(w_c1);
+    raise exception 'FAIL: derselbe Wunsch doppelt eingelöst';
+  exception when no_data_found then checks := checks + 1;
+  end;
+  begin
+    perform public.redeem_wish(w_c1_big);
+    raise exception 'FAIL: zu teurer Wunsch eingelöst';
+  exception when raise_exception then checks := checks + 1;
+  end;
+  begin
+    perform public.redeem_wish(w_c2);
+    raise exception 'FAIL: Wunsch des Geschwisterkinds eingelöst';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  txt := public.cancel_redemption(r1);
+  txt := public.cancel_redemption(r1);
+  select stars into n from public.star_balances;
+  if n <> 50 or txt <> 'cancelled' then raise exception 'FAIL: Zurückziehen nicht idempotent (% Sterne, %)', n, txt; end if; checks := checks + 1;
+  r1 := public.redeem_wish(w_c1);
+  execute 'reset role';
+
+  -- Elternteil A2 lehnt ab (Sterne zurück), dann bestätigt es eine neue Einlösung (Sterne bleiben weg)
+  perform set_config('request.jwt.claims', json_build_object('sub', p_a2, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  txt := public.decide_redemption(r1, false, 'Diese Woche leider nicht');
+  txt := public.decide_redemption(r1, true, null);  -- schon entschieden: bleibt abgelehnt
+  if txt <> 'declined' then raise exception 'FAIL: Entscheidung überschrieben (%)', txt; end if; checks := checks + 1;
+  execute 'reset role';
+  select sum(stars) into n from public.star_ledger where child_id = c1;
+  if n <> 50 then raise exception 'FAIL: nach Ablehnen % Sterne statt 50', n; end if; checks := checks + 1;
+  select count(*) into n from public.star_ledger where redemption_id = r1 and kind = 'redeem_cancel';
+  if n <> 1 then raise exception 'FAIL: % Gegenbuchungen statt 1', n; end if; checks := checks + 1;
+  select note into txt from public.wish_redemptions where id = r1;
+  if txt is distinct from 'Diese Woche leider nicht' then raise exception 'FAIL: Satz der Eltern fehlt'; end if; checks := checks + 1;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', c1, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  r1 := public.redeem_wish(w_c1);
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', p_a2, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  txt := public.decide_redemption(r1, true, null);
+  execute 'reset role';
+  select sum(stars) into n from public.star_ledger where child_id = c1;
+  if n <> 20 or txt <> 'approved' then raise exception 'FAIL: nach Bestätigen % Sterne statt 20 (%)', n, txt; end if; checks := checks + 1;
+
+  -- Nicht verwaltendes Elternteil kann nicht entscheiden; Geschwisterkind-Einlösung
+  update public.child_settings set stars_enabled = true where child_id = c2;
+  insert into public.star_ledger (child_id, date, stars, kind) values (c2, current_date - 1, 10, 'unit');
+  perform set_config('request.jwt.claims', json_build_object('sub', c2, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  r2 := public.redeem_wish(w_c2);
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', p_a2, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  begin
+    perform public.decide_redemption(r2, true, null);
+    raise exception 'FAIL: nicht verwaltendes Elternteil entscheidet';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  execute 'reset role';
+  -- fremde Familie sieht nichts
+  perform set_config('request.jwt.claims', json_build_object('sub', p_b, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.wishes;
+  if n <> 0 then raise exception 'FAIL: fremde Familie sieht Wünsche'; end if; checks := checks + 1;
+  select count(*) into n from public.star_ledger;
+  if n <> 0 then raise exception 'FAIL: fremde Familie sieht Sterne'; end if; checks := checks + 1;
+  begin
+    perform public.decide_redemption(r2, false, null);
+    raise exception 'FAIL: fremde Familie entscheidet';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
   execute 'reset role';
 
   -- Passwort-Prüfung nur für service_role (Edge Function)

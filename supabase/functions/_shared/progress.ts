@@ -140,7 +140,34 @@ export interface ProgressInput {
   done_today: boolean;
 }
 
-export async function childProgress(childId: string, settings: FamilySettings, st: ProgressInput & { money_enabled: boolean }) {
+/**
+ * Ziele unter der Wochenleiste (SPEC-belohnungen 2, 3):
+ * Taschengeld an → Weg zum Serienbonus (Euro). Sterne an → Wochenziel mit Sternen. Beides an → beide.
+ * Nichts an → Wochenziel ohne Betrag.
+ */
+export type Goal =
+  | { kind: "bonus"; filled: number; of: number; days_left: number; bonus_cents: number }
+  | { kind: "week"; filled: number; of: number; days_left: number; stars?: number };
+
+export function goalsFor(
+  settings: FamilySettings,
+  opts: { money_enabled: boolean; stars_enabled: boolean },
+  st: { money_streak: number; done_today: boolean },
+  week: { filled: number; of: number; days_left: number },
+): Goal[] {
+  const goals: Goal[] = [];
+  if (opts.money_enabled) {
+    const b = bonusProgress(st.money_streak, settings.streak_days, st.done_today);
+    if (b) goals.push({ kind: "bonus", ...b, bonus_cents: settings.streak_bonus_cents });
+  }
+  if (opts.stars_enabled) goals.push({ kind: "week", ...week, stars: settings.stars_week_goal });
+  else if (!opts.money_enabled) goals.push({ kind: "week", ...week });
+  return goals;
+}
+
+export async function childProgress(
+  childId: string, settings: FamilySettings, st: ProgressInput & { money_enabled: boolean; stars_enabled: boolean },
+) {
   const { today, streak } = st;
   const [ledger, holidayList, learnedDays, { data: sessions }] = await Promise.all([
     loadLedgerWindow(childId, today),
@@ -162,13 +189,7 @@ export async function childProgress(childId: string, settings: FamilySettings, s
   };
   return {
     week: weekStrip(today, booked, holidays),
-    // Taschengeld an: Weg zum Serienbonus (laut Buchungen). Aus: Wochenziel ohne Betrag.
-    goal: st.money_enabled
-      ? (() => {
-        const b = bonusProgress(st.money_streak, settings.streak_days, st.done_today);
-        return b ? { kind: "bonus" as const, ...b, bonus_cents: settings.streak_bonus_cents } : null;
-      })()
-      : { kind: "week" as const, ...weeklyGoal(today, booked, settings.streak_days) },
+    goals: goalsFor(settings, st, st, weeklyGoal(today, booked, settings.week_goal_days)),
     level: levelFor(stats.units),
     stickers: stickers(stats),
     stats,

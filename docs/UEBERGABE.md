@@ -39,7 +39,9 @@ Elternbereich → **Konten**:
 - **Übersicht** zeigt pro Kind außerdem die nächsten Klassenarbeiten (mit beste.schule).
 - **Einheiten:** jede Einheit mit „hing bei“, Erklärung, Aufgaben mit Antworten, Korrektur und Musterlösung, allen Fotos (antippen = groß) und der Zusammenfassung.
 - **Einstellungen → Optionen pro Kind:** Schalter „Taschengeld anzeigen und verbuchen“, für jedes Kind einzeln. **Nach dem Update ist er für alle Kinder aus.** Aus heißt: Das Kind sieht keinen Euro-Betrag, es wird nichts gebucht; Serie, Wochenziel, Stufen und Sticker laufen weiter. Beim Einschalten wird nichts rückwirkend gutgeschrieben. Im Elternbereich steht beim Kind dann „Taschengeld ist für dieses Kind ausgeschaltet“, Kontostand und Auszahlen sind ausgeblendet.
-- **Einstellungen → Für die ganze Familie:** Betrag pro Tag, Bonus, Wochenlimit, Pflichtfoto-Fächer, KI-Anfragen pro Tag. Ändern kann sie nur das Hauptkonto.
+- **Einstellungen → Optionen pro Kind → „Sterne und Wunschliste“:** Das Kind bekommt Sterne fürs Dranbleiben (pro Lerntag, extra fürs Üben auf eine Klassenarbeit und fürs Wochenziel) und sieht eine Wunschliste. Nach dem Update aus.
+- **Wünsche** (eigener Reiter): pro Kind Wünsche mit Preis in Sternen anlegen, ändern, ausblenden. Löst ein Kind einen Wunsch ein, erscheint er oben in der **Übersicht** unter „Wünsche zum Einlösen“: **Bestätigen** oder **Ablehnen** (optional mit einem Satz ans Kind; beim Ablehnen bekommt das Kind die Sterne zurück). Das sieht nur, wer das Kind verwaltet.
+- **Einstellungen → Für die ganze Familie:** Betrag pro Tag, Bonus, Wochenlimit, Pflichtfoto-Fächer, KI-Anfragen pro Tag. Dazu die Sternwerte und das Wochenziel (Lerntage pro Woche). Ändern kann sie nur das Hauptkonto.
 
 ## 5. Was im Hintergrund läuft
 

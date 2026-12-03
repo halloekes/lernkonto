@@ -15,6 +15,7 @@ interface ChildStatus {
   done_today: boolean;
   manages: boolean;
   options: { money_enabled: boolean; stars_enabled: boolean };
+  stars?: { balance: number; reserved: number };
 }
 
 interface BackupRun {
@@ -91,6 +92,8 @@ export default function Overview({ children }: { children: Child[] }) {
         </div>
       )}
 
+      <OpenRedemptions children={children} onChanged={load} />
+
       {children.length === 0 && (
         <div className="page">
           <h2>Noch keine Kinder angelegt</h2>
@@ -110,6 +113,7 @@ export default function Overview({ children }: { children: Child[] }) {
             : <p className="small muted" style={{ margin: "6px 0" }}>Taschengeld ist für dieses Kind ausgeschaltet.{c.manages && <> Einschalten unter <Link to="/eltern/einstellungen">Einstellungen</Link>.</>}</p>}
           <div className="stats">
             <span>Serie: <strong>{c.streak} {dayWord(c.streak)}</strong></span>
+            {c.stars && <span>Sterne: <strong>⭐ {c.stars.balance}</strong>{c.stars.reserved > 0 && <> ({c.stars.reserved} reserviert)</>}</span>}
             <span>Einheiten diese Woche: <strong>{weekCounts[c.id] ?? 0}</strong></span>
             {c.options.money_enabled && c.paid_out_cents !== undefined && <span>Ausgezahlt gesamt: <strong>{euro(c.paid_out_cents)}</strong></span>}
           </div>
@@ -163,5 +167,58 @@ export default function Overview({ children }: { children: Child[] }) {
         </dialog>
       )}
     </>
+  );
+}
+
+interface OpenRedemption { id: string; child_id: string; stars: number; requested_at: string; wishes: { title: string; emoji: string | null } | null }
+
+/** Offene Einlösungen der Kinder, die ich verwalte: bestätigen oder mit einem Satz ablehnen (SPEC-belohnungen 3). */
+function OpenRedemptions({ children, onChanged }: { children: Child[]; onChanged: () => void }) {
+  const [open, setOpen] = useState<OpenRedemption[]>([]);
+  const [note, setNote] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+  const mine = children.filter((c) => c.manages).map((c) => c.id);
+  const key = mine.join(",");
+
+  const load = useCallback(async () => {
+    if (!key) return setOpen([]);
+    const { data } = await supabase.from("wish_redemptions").select("id, child_id, stars, requested_at, wishes(title, emoji)")
+      .eq("status", "requested").in("child_id", key.split(",")).order("requested_at");
+    setOpen((data ?? []) as unknown as OpenRedemption[]);
+  }, [key]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function decide(r: OpenRedemption, approve: boolean) {
+    setError("");
+    setBusy(r.id);
+    const { error } = await supabase.rpc("decide_redemption", { p_redemption: r.id, p_approve: approve, p_note: note[r.id]?.trim() || null });
+    setBusy("");
+    if (error) setError("Das hat nicht geklappt.");
+    load();
+    onChanged();
+  }
+
+  if (!open.length) return null;
+  const name = (id: string) => children.find((c) => c.id === id)?.display_name ?? "";
+  return (
+    <section className="card" aria-label="Wünsche einlösen">
+      <h2 style={{ margin: "0 0 6px", fontSize: "1.05rem" }}>Wünsche zum Einlösen</h2>
+      {open.map((r) => (
+        <div key={r.id} style={{ padding: "8px 0", borderBottom: "1px solid var(--line)" }}>
+          <strong>{name(r.child_id)}</strong> möchte {r.wishes?.emoji && <span aria-hidden="true">{r.wishes.emoji} </span>}<strong>{r.wishes?.title ?? "einen Wunsch"}</strong> einlösen ({r.stars} ⭐)
+          <label htmlFor={`n${r.id}`} className="sr-only">Satz ans Kind (optional)</label>
+          <input id={`n${r.id}`} type="text" maxLength={140} placeholder="Ein Satz ans Kind (optional)" value={note[r.id] ?? ""}
+            onChange={(e) => setNote({ ...note, [r.id]: e.target.value })} style={{ marginTop: 6 }} />
+          <p className="row" style={{ margin: "6px 0 0" }}>
+            <button disabled={busy === r.id} onClick={() => decide(r, true)}>Bestätigen</button>
+            <button className="secondary" disabled={busy === r.id} onClick={() => decide(r, false)}>Ablehnen</button>
+          </p>
+        </div>
+      ))}
+      {error && <p className="error" role="alert">{error}</p>}
+    </section>
   );
 }
