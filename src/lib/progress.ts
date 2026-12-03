@@ -69,7 +69,7 @@ export function greeting(g: GreetingInput): { title: string; line: string } {
     line = pick([
       "Schön, dass du da bist! Heute startest du eine neue Serie. 🌱",
       "10 Minuten reichen – leg einfach los! 🚀",
-      "Neuer Tag, neue Serie. Los geht’s! ⭐",
+      "Neuer Tag, neue Serie. Los geht’s! 🌱",
     ], g.today);
   }
   return { title, line };

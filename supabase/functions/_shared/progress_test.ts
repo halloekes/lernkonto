@@ -62,6 +62,12 @@ Deno.test("Lerntage: abgeschlossene Einheiten zählen auch ohne Buchung, keine D
   assert(e.every((x) => x.kind === "day"));
 });
 
+Deno.test("Sticker und Stufen benutzen kein ⭐ (Sterne sind eine eigene, schaltbare Belohnung)", () => {
+  const all = stickers({ units: 0, subjects: 0, exam_units: 0, best_streak: 0, follow_ups: 0, weekend_units: 0 });
+  assert(!JSON.stringify(all).includes("⭐"));
+  assert(!JSON.stringify(levelFor(200)).includes("⭐"));
+});
+
 Deno.test("Ohne Taschengeld keine Beträge in der Antwort, mit Taschengeld unverändert", () => {
   const st = { today: "2026-12-03", streak: 2, balance_cents: 500, paid_out_cents: 100, money_streak: 1, credited_cents: 100, bonus_cents: 0, done_today: true };
   const off = withoutMoney(st, false) as Record<string, unknown>;

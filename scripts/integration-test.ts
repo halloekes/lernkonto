@@ -108,10 +108,11 @@ try {
   const nickChild = await child.client.from("profiles").update({ nickname: "Boss" }).eq("id", childId).select("id");
   check("Spitzname: Kind kann ihn nicht selbst setzen", (nickChild.data ?? []).length === 0, nickChild);
   const t0 = await call("today", {}, child.token);
-  const p0 = t0.data.progress as { week?: unknown[]; level?: { name?: string }; stickers?: { earned: boolean }[]; goal?: { kind?: string; of?: number } } | null;
+  const p0 = t0.data.progress as { week?: unknown[]; level?: { name?: string }; stickers?: { earned: boolean }[]; goals?: { kind?: string; of?: number; stars?: number }[] } | null;
   check("Heute: Spitzname und Spielelemente (Woche, Stufe, Sticker, Bonusweg)",
     t0.status === 200 && t0.data.nickname === "Kiki" && (p0?.week ?? []).length >= 5 && p0?.level?.name === "Samenkorn" &&
-      (p0?.stickers ?? []).length > 10 && (p0?.stickers ?? []).every((x) => !x.earned) && p0?.goal?.kind === "week" && p0?.goal?.of === 5 &&
+      (p0?.stickers ?? []).length > 10 && (p0?.stickers ?? []).every((x) => !x.earned) && p0?.goals?.[0]?.kind === "week" && p0?.goals?.[0]?.of === 5 && p0.goals.length === 1 &&
+      !JSON.stringify(t0.data).includes("⭐") &&
       !("balance_cents" in t0.data), t0.data);
 
   const started = await call("session", { action: "start", subject: "Mathe", struggle: "Brüche kürzen" }, child.token);
@@ -315,8 +316,8 @@ try {
       check("Geld aus: Einheit abgeschlossen, Serie läuft", u1.done.status === 200 && off.ok === true && off.streak === 1 && off.done_today === true, off);
       check("Geld aus: keine Beträge in der Antwort", !JSON.stringify(off).includes("cents") && off.money_enabled === false, off);
       check("Geld aus: nichts im Ledger gebucht", (await ledgerCount()) === 0);
-      const offProg = off.progress as { goal?: { kind?: string; filled?: number }; level?: { units?: number }; stickers?: { id: string; earned: boolean }[] } | null;
-      check("Geld aus: Wochenziel statt Bonus, Stufe und Sticker zählen", offProg?.goal?.kind === "week" && offProg.goal.filled === 1 &&
+      const offProg = off.progress as { goals?: { kind?: string; filled?: number; stars?: number }[]; level?: { units?: number }; stickers?: { id: string; earned: boolean }[] } | null;
+      check("Geld aus: Wochenziel statt Bonus, Stufe und Sticker zählen", offProg?.goals?.length === 1 && offProg.goals[0].kind === "week" && offProg.goals[0].filled === 1 && !offProg.goals[0].stars &&
         offProg.level?.units === 1 && !!offProg.stickers?.find((s) => s.id === "start")?.earned, offProg);
       const tOff = await call("today", {}, child.token);
       check("Geld aus: Startseite ohne Kontostand, Serie 1", !("balance_cents" in tOff.data) && tOff.data.streak === 1 && !JSON.stringify(tOff.data).includes("cents"), tOff.data);
@@ -334,7 +335,7 @@ try {
       const [fs] = await sql`select cents_per_day from public.family_settings where family_id = ${familyId}`;
       check("Geld an: Einheit bucht den Tagesbetrag", u2.done.status === 200 && onRes.credited_cents === fs.cents_per_day && onRes.balance_cents === fs.cents_per_day, onRes);
       check("Geld an: genau eine Tagesbuchung", (await ledgerCount()) === 1);
-      check("Geld an: Bonusweg mit Betrag", (onRes.progress as { goal?: { kind?: string } })?.goal?.kind === "bonus", onRes.progress);
+      check("Geld an: Bonusweg mit Betrag", (onRes.progress as { goals?: { kind?: string }[] })?.goals?.[0]?.kind === "bonus", onRes.progress);
       const again = await call("complete", { session_id: u2.id, summary: "Ich habe gelernt, wie man beim Plusrechnen weiterzählt." }, child.token);
       check("Geld an: erneuter Abschluss bucht nicht doppelt", again.data.already_completed === true && (await ledgerCount()) === 1, again.data);
       const pOn = await call("today", {}, parent.token);
