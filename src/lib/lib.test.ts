@@ -131,3 +131,10 @@ describe("Text bei Anzeichen von Belastung", () => {
     expect(SORGE_TEXT).not.toMatch(/\d{3}\s?\d{3}|Kummer/i);
   });
 });
+
+import { reactionLine } from "./reactions";
+describe("Reaktionen", () => {
+  it("formuliert den Satz fürs Kind mit Name, Fach und Symbol", () => {
+    expect(reactionLine({ parent_name: "Elternteil A", subject: "Mathematik", emoji: "💪" })).toBe("Elternteil A findet deine Mathematik-Einheit 💪");
+  });
+});

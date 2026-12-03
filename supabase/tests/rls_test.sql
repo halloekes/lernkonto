@@ -21,6 +21,8 @@ declare
   w_c1_big uuid := gen_random_uuid();
   w_c2 uuid := gen_random_uuid();
   r1 uuid;
+  s_open uuid := gen_random_uuid();
+  re_pa uuid := gen_random_uuid();
   r2 uuid;
   checks int := 0;
   ok boolean;
@@ -601,6 +603,92 @@ begin
   begin
     perform public.decide_redemption(r2, false, null);
     raise exception 'FAIL: fremde Familie entscheidet';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  execute 'reset role';
+
+  -- ================================================================ Reaktionen (SPEC-belohnungen 4)
+  update public.sessions set status = 'completed' where id in (s_c1, s_c2);
+  insert into public.sessions (id, child_id, date, subject, struggle) values (s_open, c1, current_date, 'Deutsch', 'Komma');
+  -- Elternteil A2 verwaltet Kind 2 nicht, darf aber reagieren
+  perform set_config('request.jwt.claims', json_build_object('sub', p_a2, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  insert into public.reactions (session_id, parent_id, emoji, message) values (s_c2, p_a2, '💪', '  Stark!  ');
+  checks := checks + 1;
+  select child_id::text || '|' || coalesce(message, '') into txt from public.reactions where session_id = s_c2;
+  if txt <> c2::text || '|Stark!' then raise exception 'FAIL: child_id/Text nicht aus der Einheit übernommen (%)', txt; end if; checks := checks + 1;
+  begin
+    insert into public.reactions (session_id, parent_id, emoji) values (s_c2, p_a2, '🎉');
+    raise exception 'FAIL: zweite Reaktion desselben Elternteils';
+  exception when unique_violation then checks := checks + 1;
+  end;
+  begin
+    insert into public.reactions (session_id, parent_id, emoji) values (s_c1, p_a, '🎉');
+    raise exception 'FAIL: Reaktion im Namen eines anderen Elternteils';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  begin
+    insert into public.reactions (session_id, parent_id, emoji) values (s_open, p_a2, '🎉');
+    raise exception 'FAIL: Reaktion auf nicht abgeschlossene Einheit';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  begin
+    insert into public.reactions (session_id, parent_id, emoji) values (s_c1, p_a2, '💩');
+    raise exception 'FAIL: freies Emoji erlaubt';
+  exception when check_violation then checks := checks + 1;
+  end;
+  begin
+    insert into public.reactions (session_id, parent_id, emoji, message) values (s_c1, p_a2, '🎉', repeat('x', 141));
+    raise exception 'FAIL: Text über 140 Zeichen';
+  exception when check_violation then checks := checks + 1;
+  end;
+  execute 'reset role';
+  insert into public.reactions (id, session_id, parent_id, emoji) values (re_pa, s_c1, p_a, '⭐');
+
+  perform set_config('request.jwt.claims', json_build_object('sub', p_a2, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  update public.reactions set emoji = '👏' where id = re_pa;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: fremde Reaktion geändert'; end if; checks := checks + 1;
+  select count(*) into n from public.reactions;
+  if n <> 2 then raise exception 'FAIL: Elternteil sieht % Reaktionen statt 2', n; end if; checks := checks + 1;
+  execute 'reset role';
+
+  -- Kind 2: sieht seine Reaktion mit Namen, markiert gesehen; Änderung macht sie wieder neu
+  perform set_config('request.jwt.claims', json_build_object('sub', c2, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select parent_name || ':' || emoji into txt from public.my_reactions() limit 1;
+  if txt <> 'Eltern A2:💪' then raise exception 'FAIL: my_reactions liefert %', txt; end if; checks := checks + 1;
+  select count(*) into n from public.reactions;
+  if n <> 1 then raise exception 'FAIL: Kind 2 sieht % Reaktionen statt 1', n; end if; checks := checks + 1;
+  begin
+    insert into public.reactions (session_id, parent_id, emoji) values (s_c2, c2, '🎉');
+    raise exception 'FAIL: Kind reagiert selbst';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  update public.reactions set emoji = '🎉' where session_id = s_c2;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: Kind ändert Reaktion'; end if; checks := checks + 1;
+  select public.mark_reactions_seen(array[re_pa, (select id from public.reactions where session_id = s_c2)]) into n;
+  if n <> 1 then raise exception 'FAIL: % statt 1 als gesehen markiert (fremde mitgezählt?)', n; end if; checks := checks + 1;
+  execute 'reset role';
+  select count(*) into n from public.reactions where id = re_pa and seen_at is not null;
+  if n <> 0 then raise exception 'FAIL: Reaktion eines anderen Kindes als gesehen markiert'; end if; checks := checks + 1;
+  perform set_config('request.jwt.claims', json_build_object('sub', p_a2, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  update public.reactions set message = 'Noch stärker!' where session_id = s_c2;
+  execute 'reset role';
+  select count(*) into n from public.reactions where session_id = s_c2 and seen_at is null;
+  if n <> 1 then raise exception 'FAIL: geänderte Reaktion nicht wieder neu'; end if; checks := checks + 1;
+
+  -- fremde Familie: nichts sehen, nicht reagieren
+  perform set_config('request.jwt.claims', json_build_object('sub', p_b, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.reactions;
+  if n <> 0 then raise exception 'FAIL: fremde Familie sieht Reaktionen'; end if; checks := checks + 1;
+  begin
+    insert into public.reactions (session_id, parent_id, emoji) values (s_c1, p_b, '🎉');
+    raise exception 'FAIL: fremde Familie reagiert';
   exception when insufficient_privilege then checks := checks + 1;
   end;
   execute 'reset role';

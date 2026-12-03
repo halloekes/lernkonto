@@ -4,6 +4,7 @@ import { Link, Route, Routes, useParams, useSearchParams } from "react-router-do
 import { supabase } from "../../lib/supabase";
 import { shortDate } from "../../lib/format";
 import type { Child } from "./Parent";
+import { ReactionPicker } from "../../components/Reactions";
 
 interface SessionRow {
   id: string;
@@ -30,11 +31,11 @@ const STATUS: Record<string, string> = {
   abandoned: "abgebrochen",
 };
 
-export default function Sessions({ children }: { children: Child[] }) {
+export default function Sessions({ children, myId }: { children: Child[]; myId: string }) {
   return (
     <Routes>
       <Route index element={<SessionList children={children} />} />
-      <Route path=":id" element={<SessionDetail children={children} />} />
+      <Route path=":id" element={<SessionDetail children={children} myId={myId} />} />
     </Routes>
   );
 }
@@ -107,7 +108,7 @@ interface Photo {
   url?: string;
 }
 
-function SessionDetail({ children }: { children: Child[] }) {
+function SessionDetail({ children, myId }: { children: Child[]; myId: string }) {
   const { id } = useParams();
   const [s, setS] = useState<SessionRow | null>(null);
   const [messages, setMessages] = useState<{ role: string; content: string }[]>([]);
@@ -183,6 +184,7 @@ function SessionDetail({ children }: { children: Child[] }) {
 
         <h3>Zusammenfassung</h3>
         <p>{s.reflection ?? <span className="muted">–</span>}</p>
+        {s.status === "completed" && <ReactionPicker sessionId={s.id} myId={myId} />}
       </div>
 
       {big && (

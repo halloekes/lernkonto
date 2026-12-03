@@ -31,8 +31,20 @@ export default async function handler(req: Request, body: Record<string, unknown
         console.error("today/schoolDay:", e instanceof Error ? e.message : String(e));
         return { connected: false, lesson_day: null, lessons: [], exams: [] };
       });
+    // Reaktionen der Eltern, die das Kind noch nicht gesehen hat (SPEC-belohnungen 4)
+    const { data: fresh } = await db().from("reactions")
+      .select("id, emoji, message, updated_at, sessions(subject), parent:profiles!reactions_parent_id_fkey(display_name)")
+      .eq("child_id", caller.userId).is("seen_at", null).order("updated_at", { ascending: false }).limit(5);
+    const reactions_new = (fresh ?? []).map((r) => ({
+      id: r.id as string,
+      emoji: r.emoji as string,
+      message: r.message as string | null,
+      subject: (r.sessions as unknown as { subject: string } | null)?.subject ?? "",
+      parent_name: (r.parent as unknown as { display_name: string } | null)?.display_name ?? "",
+    }));
     return json({
       ...withoutMoney(status, opts.money_enabled),
+      reactions_new,
       ...(opts.stars_enabled ? { stars: await starStatus(caller.userId) } : {}),
       display_name: caller.profile.display_name,
       nickname: caller.profile.nickname,

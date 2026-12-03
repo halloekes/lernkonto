@@ -363,3 +363,8 @@ input.file-input:disabled + .file-button { opacity: 0.55; cursor: default; }
 .wish:last-child { border-bottom: 0; }
 .wish button { margin-top: 4px; }
 .star-chip { font-size: 1.3rem; font-weight: 700; }
+
+/* Reaktionen der Eltern */
+.reaction-card { border-left: 6px solid var(--marker); }
+.emoji-pick { font-size: 1.5rem; padding: 6px 10px; background: var(--page); border: 2px solid var(--line); color: inherit; min-width: 52px; }
+.emoji-pick.on { border-color: var(--ink); background: var(--marker); color: var(--marker-ink); }

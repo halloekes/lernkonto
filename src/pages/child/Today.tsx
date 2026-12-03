@@ -8,6 +8,7 @@ import { supabase, type Profile } from "../../lib/supabase";
 import { SUBJECTS } from "./subjects";
 import { subjectsOfDay } from "../../lib/school";
 import { callName, greeting, type Stars, primeStickers, type Progress } from "../../lib/progress";
+import { NewReactions, type ChildReaction } from "../../components/Reactions";
 import { GoalPath, LevelBar, StickerShelf, WeekStrip } from "../../components/ProgressBits";
 
 interface Exam {
@@ -21,6 +22,7 @@ interface TodayStatus {
   today: string;
   money_enabled?: boolean;
   stars?: Stars;
+  reactions_new?: ChildReaction[];
   balance_cents?: number;
   streak: number;
   done_today: boolean;
@@ -97,6 +99,7 @@ export default function Today({ profile }: { profile: Profile }) {
       {hello && <p className="greeting-line">{hello.line}</p>}
 
       {error && <p className="error" role="alert">{error}</p>}
+      {status?.reactions_new && <NewReactions reactions={status.reactions_new} />}
 
       <section className="card" aria-label="Dein Konto">
         {status ? (

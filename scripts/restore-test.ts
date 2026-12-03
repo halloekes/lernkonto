@@ -13,7 +13,7 @@ const dump = JSON.parse(await Deno.readTextFile(`${dir}/db/dump.json`));
 // Reihenfolge nach Fremdschlüsseln
 const TABLES = [
   "families", "profiles", "child_managers", "child_settings", "family_settings", "school_holidays", "school_links", "lessons",
-  "school_events", "school_free_days", "sessions", "session_messages", "session_photos", "session_tasks",
+  "school_events", "school_free_days", "sessions", "session_messages", "session_photos", "session_tasks", "reactions",
   "ledger", "wishes", "wish_redemptions", "star_ledger", "ai_calls", "backup_runs",
 ];
 

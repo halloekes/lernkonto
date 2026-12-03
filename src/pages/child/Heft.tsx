@@ -6,6 +6,7 @@ import { Link, Route, Routes, useParams } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import { shortDate } from "../../lib/format";
 import { ReadAloud } from "../../components/ReadAloud";
+import { HeftReactions } from "../../components/Reactions";
 
 interface Entry {
   id: string;
@@ -166,6 +167,7 @@ function HeftEntry() {
         {solution.length > 0 && <><h3>Mein Rechenweg</h3><Thumbs urls={solution.map((p) => p.url)} onOpen={setBig} /></>}
 
         {s.reflection && <><h3>Meine Zusammenfassung</h3><p>{s.reflection}</p></>}
+        <HeftReactions sessionId={s.id} />
       </div>
 
       {big && (

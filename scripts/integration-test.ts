@@ -383,6 +383,23 @@ try {
       const direct = await child.client.from("star_ledger").select("id");
       check("Sterne aus: keine Sterne in der Antwort und nicht direkt lesbar", !("stars" in tOffS.data) && (direct.data ?? []).length === 0 && !JSON.stringify(tOffS.data).includes("⭐"), tOffS.data);
       await sql`update public.family_settings set week_goal_days = 5 where family_id = ${familyId}`;
+      // Reaktionen (SPEC-belohnungen 4): auch ein nicht verwaltendes Elternteil darf reagieren
+      const react = await parent2.client.from("reactions").insert({ session_id: u1.id, parent_id: p2Id, emoji: "👏", message: "Super gemacht!" }).select("id").single();
+      check("Reaktion: Elternteil ohne Verwaltung reagiert auf abgeschlossene Einheit", !react.error, react.error);
+      const tRe = await call("today", {}, child.token);
+      const fresh = (tRe.data.reactions_new ?? []) as { id: string; emoji: string; message: string; subject: string; parent_name: string }[];
+      check("Reaktion: Startseite des Kindes zeigt sie mit Name und Fach", fresh.length === 1 && fresh[0].parent_name === "Elternteil B" &&
+        fresh[0].subject === "Englisch" && fresh[0].emoji === "👏" && fresh[0].message === "Super gemacht!", fresh);
+      const seen = await child.client.rpc("mark_reactions_seen", { p_ids: fresh.map((r) => r.id) });
+      const tRe2 = await call("today", {}, child.token);
+      check("Reaktion: nach dem Ansehen nicht mehr neu", seen.data === 1 && ((tRe2.data.reactions_new ?? []) as unknown[]).length === 0, { seen, n: tRe2.data.reactions_new });
+      const heft = await child.client.rpc("my_reactions", { p_session: u1.id });
+      check("Reaktion: im Heft dauerhaft sichtbar", (heft.data ?? []).length === 1 && heft.data[0].parent_name === "Elternteil B", heft);
+      await parent2.client.from("reactions").update({ emoji: "🎉" }).eq("id", react.data?.id);
+      const tRe3 = await call("today", {}, child.token);
+      check("Reaktion: geänderte Reaktion ist wieder neu", ((tRe3.data.reactions_new ?? []) as { emoji: string }[])[0]?.emoji === "🎉", tRe3.data.reactions_new);
+      const [aiLeak] = await sql`select count(*)::int as n from public.session_messages where content like ${"%Super gemacht%"}`;
+      check("Reaktion: Text landet nicht im KI-Verlauf", aiLeak.n === 0);
       // wieder aus für die folgenden Tests
       await parent.client.from("child_settings").update({ money_enabled: false }).eq("child_id", childId);
     }

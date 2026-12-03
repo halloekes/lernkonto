@@ -255,6 +255,36 @@ try {
     check("Kind sieht Bestätigung und den Satz der Eltern", t.includes("bestätigt") && t.includes("Am Samstag gehen wir!"), t);
     await ctx.close();
   }
+
+  // 9) Reaktion: Hauptkonto reagiert auf eine Einheit, Kind sieht sie auf der Startseite und im Heft
+  {
+    const { ctx, page } = await session(mail.parent, desk);
+    await page.goto(BASE + "#/eltern/einheiten");
+    await page.locator("a[href*='#/eltern/einheiten/']").first().click();
+    await page.waitForSelector("text=Deine Reaktion");
+    await page.click("button.emoji-pick:has-text('💪')");
+    await page.fill("input[id^='rm-']", "Toll, wie du drangeblieben bist!");
+    await shot(page, "20-eltern-a-reaktion");
+    await page.click("button:has-text('Reaktion senden')");
+    await page.waitForSelector("text=Gespeichert");
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await session(mail.child, phone);
+    await page.waitForSelector("text=findet deine", { timeout: 15000 });
+    await shot(page, "21-kind-start-reaktion");
+    const t = await text(page);
+    check("Kind sieht die Reaktion auf der Startseite", t.includes("Elternteil A findet deine Englisch-Einheit 💪") && t.includes("Toll, wie du drangeblieben bist!"), t);
+    await page.reload();
+    await page.waitForLoadState("networkidle");
+    check("Reaktion nach dem Ansehen nicht mehr oben", !(await text(page)).includes("findet deine"));
+    await page.goto(BASE + "#/heft");
+    await page.locator("a[href*='#/heft/']").last().click();
+    await page.waitForSelector("text=Reaktionen");
+    await shot(page, "22-kind-heft-reaktion");
+    check("Reaktion im Heft", (await text(page)).includes("Elternteil A findet deine Englisch-Einheit 💪"));
+    await ctx.close();
+  }
 } catch (e) {
   failed++;
   if (current) await shot(current, "99-fehler").catch(() => {});
