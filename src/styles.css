@@ -375,7 +375,7 @@ input.file-input:disabled + .file-button { opacity: 0.55; cursor: default; }
 .blitz-q { font-size: 1.2rem; font-weight: 600; margin: 14px 0; }
 .blitz-options { display: grid; gap: 8px; }
 .blitz-option { text-align: left; background: var(--page); color: var(--ink); border: 2px solid var(--line); padding: 12px 14px; }
-.blitz-option.right { border-color: var(--ok); background: var(--ok); color: #fff; }
-.blitz-option.wrong { border-color: var(--correct); background: var(--correct); color: #fff; }
+.blitz-option.right { border-color: var(--ok); background: var(--ok); color: var(--page); }
+.blitz-option.wrong { border-color: var(--correct); background: var(--correct); color: var(--page); }
 .blitz-option:disabled { opacity: 1; }
 .blitz-offer { border-left: 6px solid var(--accent); }
