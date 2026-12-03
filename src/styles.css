@@ -397,7 +397,7 @@ input.file-input:disabled + .file-button { opacity: 0.55; cursor: default; }
 .row:has(> .dictate) { align-items: flex-start; }
 .dictate-field { position: relative; }
 .dictate-field textarea, .dictate-field input { padding-right: 58px; }
-.dictate-field textarea { resize: none; min-height: 96px; }
+.dictate-field textarea { resize: none; min-height: 124px; }
 .dictate .mic {
   position: absolute; right: 5px; bottom: 5px;
   width: 42px; height: 42px; padding: 0; border-radius: 50%;
