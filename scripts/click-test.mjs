@@ -403,7 +403,8 @@ try {
       await page.waitForSelector(".dictate.listening", { state: "detached" });
       const v = await page.inputValue("#struggle");
       check("Diktieren: Text angehängt, Zuhören beendet", v === "Bei Brüchen: ich verstehe nicht warum man kürzt" && !(await text(page)).includes("Ich höre zu"), v);
-      await page.type("#struggle", "?");
+      await page.waitForTimeout(150);
+      await page.keyboard.type("?");
       check("Diktieren: Text bleibt editierbar", (await page.inputValue("#struggle")).endsWith("kürzt?"));
       await ctx.close();
     }

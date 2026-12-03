@@ -73,7 +73,7 @@ export function Dictation({ value, onText, maxLength, label, children }: Props) 
         r.abort();
         keyboardHint();
       }
-    }, 10000);
+    }, 15000);
     r.onstart = () => {
       started = true;
     };
@@ -94,7 +94,20 @@ export function Dictation({ value, onText, maxLength, label, children }: Props) 
       setListening(false);
       if (active === me) active = null;
       if (rec.current === r) rec.current = null;
-      if (!failed) field()?.focus();
+      if (!failed) {
+        // Cursor ans Ende, damit Weitertippen hinten anschließt (nach dem Neuzeichnen mit dem neuen Text)
+        window.setTimeout(() => {
+          const f = field();
+          if (!f) return;
+          f.focus();
+          const n = f.value.length;
+          try {
+            f.setSelectionRange(n, n);
+          } catch {
+            // manche Feldtypen kennen keine Auswahl
+          }
+        }, 0);
+      }
     };
     const me = { stop: () => r.stop() };
     active = me;
