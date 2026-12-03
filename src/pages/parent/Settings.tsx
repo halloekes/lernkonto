@@ -38,10 +38,13 @@ function ChildOptions({ child, onChanged }: { child: Child; onChanged: () => voi
   async function toggle(next: boolean) {
     setError("");
     setBusy(true);
+    setMoney(next); // sofort umschalten, bei Fehler zurück
     const { data, error } = await supabase.from("child_settings").update({ money_enabled: next }).eq("child_id", child.id).select("child_id");
     setBusy(false);
-    if (error || !data?.length) return setError("Speichern hat nicht geklappt.");
-    setMoney(next);
+    if (error || !data?.length) {
+      setMoney(!next);
+      return setError("Speichern hat nicht geklappt.");
+    }
     onChanged();
   }
 

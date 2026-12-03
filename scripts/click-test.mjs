@@ -155,7 +155,8 @@ try {
     await page.goto(BASE + "#/eltern/einstellungen");
     const sw = page.locator("input[role='switch']").first();
     await sw.waitFor();
-    await sw.check();
+    await sw.click();
+    await page.waitForFunction(() => document.querySelector("input[role=switch]")?.checked === true);
     await page.waitForTimeout(800);
     await shot(page, "08-eltern-a-einstellungen-geld-an");
     check("Hauptkonto: Schalter an", await sw.isChecked());

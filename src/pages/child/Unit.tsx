@@ -269,7 +269,7 @@ export default function Unit({ profile }: { profile: Profile }) {
               <p className="tomorrow">
                 {result.already_booked_today
                   ? "Bis morgen! 👋"
-                  : `Komm morgen wieder – dann steht deine Serie bei ${(result.streak ?? 0) + 1} ${dayWord((result.streak ?? 0) + 1)}. 🔥`}
+                  : `Komm morgen wieder – dann hast du ${(result.streak ?? 0) + 1} ${dayWord((result.streak ?? 0) + 1)} am Stück. 🔥`}
               </p>
             </>
           ) : (
