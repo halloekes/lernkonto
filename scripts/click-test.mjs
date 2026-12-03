@@ -16,6 +16,7 @@ const SHOTS = "click-shots";
 mkdirSync(SHOTS, { recursive: true });
 
 let failed = 0;
+let current = null; // für ein Bildschirmfoto, wenn etwas schiefgeht
 const check = (name, ok, detail) => {
   console.log(`${ok ? "OK  " : "FAIL"} ${name}`);
   if (!ok) {
@@ -61,6 +62,7 @@ const desk = { viewport: { width: 1100, height: 900 }, locale: "de-DE", timezone
 async function session(email, opts) {
   const ctx = await browser.newContext(opts);
   const page = await ctx.newPage();
+  current = page;
   page.on("pageerror", (e) => check(`Keine JS-Fehler (${email})`, false, e.message));
   await page.goto(BASE + "#/");
   await page.fill("#email", email);
@@ -72,9 +74,25 @@ async function session(email, opts) {
 const shot = (page, name) => page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
 const text = (page) => page.innerText("body");
 
+/** Ein kleines echtes JPEG, im Browser selbst erzeugt (Foto vom Stoff ist Pflicht). */
+async function photo(page) {
+  const b64 = await page.evaluate(() => {
+    const c = document.createElement("canvas");
+    c.width = 640; c.height = 480;
+    const g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, 640, 480);
+    g.fillStyle = "#123"; g.font = "48px sans-serif"; g.fillText("2 + 3 = 5", 180, 260);
+    return c.toDataURL("image/jpeg", 0.9).split(",")[1];
+  });
+  return { name: "heft.jpg", mimeType: "image/jpeg", buffer: Buffer.from(b64, "base64") };
+}
+
 async function unit(page, label) {
+  current = page;
   await page.goto(BASE + "#/einheit/neu?fach=Englisch");
   await page.fill("#struggle", "Ich verstehe Plusrechnen nicht ganz");
+  await page.setInputFiles("#photos", await photo(page));
+  await page.waitForTimeout(500);
   await page.click("button:has-text('Erklär’s mir')");
   await page.click("button:has-text('Ich probier die Aufgaben')", { timeout: 30000 });
   const inputs = page.locator("input[placeholder='Deine Antwort']");
@@ -171,6 +189,7 @@ try {
   }
 } catch (e) {
   failed++;
+  if (current) await shot(current, "99-fehler").catch(() => {});
   console.log("FAIL Abbruch –", e instanceof Error ? e.message : String(e));
 } finally {
   await browser.close();
