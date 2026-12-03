@@ -8,11 +8,13 @@ import type { Child } from "./Parent";
 interface ChildStatus {
   id: string;
   display_name: string;
-  balance_cents: number;
-  paid_out_cents: number;
+  balance_cents?: number;
+  paid_out_cents?: number;
   exams?: { id: string; subject: string; date: string; title: string | null }[];
   streak: number;
   done_today: boolean;
+  manages: boolean;
+  options: { money_enabled: boolean; stars_enabled: boolean };
 }
 
 interface BackupRun {
@@ -103,11 +105,13 @@ export default function Overview({ children }: { children: Child[] }) {
             <span className="spacer" />
             <span className={c.done_today ? "success" : "muted"}>{c.done_today ? "heute geschafft ✓" : "heute noch offen"}</span>
           </div>
-          <div className="balance"><span className="marker">{euro(c.balance_cents)}</span></div>
+          {c.options.money_enabled && c.balance_cents !== undefined
+            ? <div className="balance"><span className="marker">{euro(c.balance_cents)}</span></div>
+            : <p className="small muted" style={{ margin: "6px 0" }}>Taschengeld ist für dieses Kind ausgeschaltet.{c.manages && <> Einschalten unter <Link to="/eltern/einstellungen">Einstellungen</Link>.</>}</p>}
           <div className="stats">
             <span>Serie: <strong>{c.streak} {dayWord(c.streak)}</strong></span>
             <span>Einheiten diese Woche: <strong>{weekCounts[c.id] ?? 0}</strong></span>
-            <span>Ausgezahlt gesamt: <strong>{euro(c.paid_out_cents)}</strong></span>
+            {c.options.money_enabled && c.paid_out_cents !== undefined && <span>Ausgezahlt gesamt: <strong>{euro(c.paid_out_cents)}</strong></span>}
           </div>
           {c.exams && c.exams.length > 0 && (
             <div className="small">
@@ -115,7 +119,7 @@ export default function Overview({ children }: { children: Child[] }) {
             </div>
           )}
           <p className="row">
-            <button className="secondary" disabled={c.balance_cents <= 0} onClick={() => setPayout(c)}>Auszahlen</button>
+            {c.options.money_enabled && c.manages && <button className="secondary" disabled={(c.balance_cents ?? 0) <= 0} onClick={() => setPayout(c)}>Auszahlen</button>}
             <Link className="button secondary" to={`/eltern/einheiten?kind=${c.id}`}>Einheiten ansehen</Link>
           </p>
         </section>
@@ -151,7 +155,7 @@ export default function Overview({ children }: { children: Child[] }) {
       {payout && (
         <dialog open aria-labelledby="payout-title">
           <h2 id="payout-title" style={{ marginTop: 0 }}>Auszahlen?</h2>
-          <p>{payout.display_name} bekommt <strong>{euro(payout.balance_cents)}</strong> ausgezahlt (bar oder per Überweisung). Der Kontostand steht danach auf 0,00 €.</p>
+          <p>{payout.display_name} bekommt <strong>{euro(payout.balance_cents ?? 0)}</strong> ausgezahlt (bar oder per Überweisung). Der Kontostand steht danach auf 0,00 €.</p>
           <p className="row">
             <button onClick={confirmPayout}>Ja, ausgezahlt</button>
             <button className="secondary" onClick={() => setPayout(null)}>Abbrechen</button>

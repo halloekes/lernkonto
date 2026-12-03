@@ -1,4 +1,4 @@
-// Anzeige der Spielelemente: Wochenleiste, Weg zum Bonus, Stufe, Sticker.
+// Anzeige der Spielelemente: Wochenleiste, Weg zum Bonus bzw. Wochenziel, Stufe, Sticker.
 import { euro } from "../lib/format";
 import type { Progress } from "../lib/progress";
 
@@ -20,18 +20,30 @@ export function WeekStrip({ week }: { week: Progress["week"] }) {
   );
 }
 
-export function BonusPath({ bonus, cents, doneToday }: { bonus: NonNullable<Progress["bonus"]>; cents: number; doneToday: boolean }) {
-  const full = bonus.filled === bonus.of;
-  const text = full && doneToday
-    ? `Serienbonus geholt: +${euro(cents)} 🎁`
-    : bonus.days_left === 1
-      ? `Noch 1 Lerntag bis zum Bonus (+${euro(cents)}) 🎁`
-      : `Noch ${bonus.days_left} Lerntage bis zum Bonus (+${euro(cents)})`;
+/** Punkte-Weg: mit Taschengeld zum Serienbonus, ohne Taschengeld zum Wochenziel (ohne Betrag). */
+export function GoalPath({ goal, doneToday }: { goal: NonNullable<Progress["goal"]>; doneToday: boolean }) {
+  const full = goal.filled === goal.of;
+  let text: string;
+  if (goal.kind === "week") {
+    text = full
+      ? "Wochenziel geschafft! 🏁"
+      : goal.days_left === 1
+        ? "Noch 1 Lerntag bis zum Wochenziel 🏁"
+        : `Noch ${goal.days_left} Lerntage bis zum Wochenziel`;
+  } else {
+    const cents = goal.bonus_cents;
+    text = full && doneToday
+      ? `Serienbonus geholt: +${euro(cents)} 🎁`
+      : goal.days_left === 1
+        ? `Noch 1 Lerntag bis zum Bonus (+${euro(cents)}) 🎁`
+        : `Noch ${goal.days_left} Lerntage bis zum Bonus (+${euro(cents)})`;
+  }
+  const prize = goal.kind === "week" ? "🏁" : "🎁";
   return (
     <div className="bonus">
       <div className="bonus-dots" aria-hidden="true">
-        {Array.from({ length: bonus.of }, (_, i) => (
-          <span key={i} className={i < bonus.filled ? "on" : ""}>{i === bonus.of - 1 ? "🎁" : ""}</span>
+        {Array.from({ length: goal.of }, (_, i) => (
+          <span key={i} className={i < goal.filled ? "on" : ""}>{i === goal.of - 1 ? prize : ""}</span>
         ))}
       </div>
       <p className="small muted" style={{ margin: "4px 0 0" }}>{text}</p>

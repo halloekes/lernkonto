@@ -5,8 +5,11 @@ export type DayState = "done" | "missed" | "free" | "open" | "future";
 
 export interface Progress {
   week: { date: string; label: string; state: DayState }[];
-  bonus: { filled: number; of: number; days_left: number } | null;
-  bonus_cents: number;
+  /** Taschengeld an: Weg zum Serienbonus. Aus: Wochenziel ohne Betrag. */
+  goal:
+    | { kind: "bonus"; filled: number; of: number; days_left: number; bonus_cents: number }
+    | { kind: "week"; filled: number; of: number; days_left: number }
+    | null;
   level: { level: number; name: string; emoji: string; units: number; next_at: number | null; next_name: string | null; progress: number };
   stickers: { id: string; emoji: string; title: string; text: string; earned: boolean; have: number; need: number }[];
 }
@@ -17,7 +20,7 @@ export interface GreetingInput {
   today: string; // YYYY-MM-DD, für eine pro Tag feste Auswahl
   streak: number;
   doneToday: boolean;
-  bonusDaysLeft: number | null;
+  goal: { kind: "bonus" | "week"; days_left: number } | null;
   examToday: boolean;
 }
 
@@ -42,8 +45,10 @@ export function greeting(g: GreetingInput): { title: string; line: string } {
     ], g.today);
   } else if (g.examToday) {
     line = "Heute ist eine Arbeit dran – du schaffst das! 🍀";
-  } else if (g.bonusDaysLeft === 1 && g.streak > 0) {
+  } else if (g.goal?.kind === "bonus" && g.goal.days_left === 1 && g.streak > 0) {
     line = "Heute wartet dein Serienbonus – nur noch eine Einheit! 🎁";
+  } else if (g.goal?.kind === "week" && g.goal.days_left === 1) {
+    line = "Heute erreichst du dein Wochenziel – nur noch eine Einheit! 🏁";
   } else if (g.streak >= 2) {
     line = pick([
       `Deine Serie steht bei ${g.streak} Tagen 🔥 Halt sie heute am Leben!`,

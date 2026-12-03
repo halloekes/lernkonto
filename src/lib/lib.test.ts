@@ -66,14 +66,18 @@ import { callName, greeting } from "./progress";
 import { subjectsOfDay } from "./school";
 
 describe("Begrüßung", () => {
-  const base = { name: "Kim", hour: 7, today: "2026-12-01", streak: 0, doneToday: false, bonusDaysLeft: 5, examToday: false };
+  const base = { name: "Kim", hour: 7, today: "2026-12-01", streak: 0, doneToday: false, goal: { kind: "bonus" as "bonus" | "week", days_left: 5 }, examToday: false };
   it("spricht mit Spitznamen und Tageszeit an", () => {
     expect(greeting(base).title).toBe("Guten Morgen, Kim! ☀️");
     expect(greeting({ ...base, hour: 20 }).title).toBe("Guten Abend, Kim! 🌙");
   });
   it("motiviert passend zur Lage", () => {
     expect(greeting({ ...base, doneToday: true }).line).toMatch(/geschafft|Erledigt|Haken/);
-    expect(greeting({ ...base, streak: 4, bonusDaysLeft: 1 }).line).toMatch(/Serienbonus/);
+    expect(greeting({ ...base, streak: 4, goal: { kind: "bonus", days_left: 1 } }).line).toMatch(/Serienbonus/);
+    // Taschengeld aus: Wochenziel statt Bonus, kein Geld
+    const week = greeting({ ...base, streak: 4, goal: { kind: "week", days_left: 1 } }).line;
+    expect(week).toMatch(/Wochenziel/);
+    expect(week).not.toMatch(/€|Bonus/);
     expect(greeting({ ...base, streak: 3 }).line).toMatch(/3/);
     expect(greeting({ ...base, examToday: true }).line).toMatch(/Arbeit/);
   });

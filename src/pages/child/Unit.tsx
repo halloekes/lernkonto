@@ -6,7 +6,7 @@ import { dayWord, euro } from "../../lib/format";
 import { prepareImage, uploadPhoto, type PreparedImage } from "../../lib/image";
 import { supabase, type Profile } from "../../lib/supabase";
 import { ReadAloud } from "../../components/ReadAloud";
-import { BonusPath, LevelBar, StickerShelf, WeekStrip } from "../../components/ProgressBits";
+import { GoalPath, LevelBar, StickerShelf, WeekStrip } from "../../components/ProgressBits";
 import { Confetti } from "../../components/Confetti";
 import { callName, newStickers, type Progress } from "../../lib/progress";
 import { SORGE_TEXT } from "../../lib/care";
@@ -47,6 +47,7 @@ interface CompleteResult {
   bonus_cents?: number;
   already_booked_today?: boolean;
   balance_cents?: number;
+  money_enabled?: boolean;
   streak?: number;
   nickname?: string | null;
   progress?: Progress | null;
@@ -234,7 +235,11 @@ export default function Unit({ profile }: { profile: Profile }) {
           {result ? (
             <>
               {result.kommentar && <p className="hand">{result.kommentar}</p>}
-              {result.already_booked_today ? (
+              {!result.money_enabled ? (
+                result.already_booked_today
+                  ? <p>Heute hattest du schon eine Einheit geschafft – stark, dass du noch mehr geübt hast. Das zählt für deine Stufe!</p>
+                  : <p className="earned"><span className="marker">Lerntag geschafft ✓</span></p>
+              ) : result.already_booked_today ? (
                 <p>Für heute hattest du dein Geld schon verdient – trotzdem stark, dass du noch geübt hast. Das zählt für deine Stufe!</p>
               ) : (
                 <p className="earned">
@@ -243,7 +248,7 @@ export default function Unit({ profile }: { profile: Profile }) {
                 </p>
               )}
               <p className="stats">
-                <span>Kontostand: <strong>{euro(result.balance_cents ?? 0)}</strong></span>
+                {result.money_enabled && result.balance_cents !== undefined && <span>Kontostand: <strong>{euro(result.balance_cents)}</strong></span>}
                 <span>Serie: <strong>🔥 {result.streak ?? 0} {dayWord(result.streak ?? 0)}</strong></span>
               </p>
               {result.progress && (
@@ -256,15 +261,15 @@ export default function Unit({ profile }: { profile: Profile }) {
                     </div>
                   )}
                   <LevelBar level={result.progress.level} />
-                  {result.progress.bonus && !result.already_booked_today && (
-                    <BonusPath bonus={result.progress.bonus} cents={result.progress.bonus_cents} doneToday />
+                  {result.progress.goal && !result.already_booked_today && (
+                    <GoalPath goal={result.progress.goal} doneToday />
                   )}
                 </>
               )}
               <p className="tomorrow">
                 {result.already_booked_today
                   ? "Bis morgen! 👋"
-                  : `Komm morgen wieder – dann steht deine Serie bei ${(result.streak ?? 0) + 1} ${dayWord((result.streak ?? 0) + 1)}. 🔥`}
+                  : `Komm morgen wieder – dann hast du ${(result.streak ?? 0) + 1} ${dayWord((result.streak ?? 0) + 1)} am Stück. 🔥`}
               </p>
             </>
           ) : (

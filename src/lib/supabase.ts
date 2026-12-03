@@ -14,4 +14,6 @@ export interface Profile {
   display_name: string;
   grade: number | null;
   login_email: string | null;
+  /** Hauptkonto der Familie: pflegt, wer welches Kind verwaltet, und die familienweiten Werte. */
+  is_owner?: boolean;
 }
