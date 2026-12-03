@@ -257,6 +257,8 @@ try {
   {
     const parentId = String((await parent.client.auth.getUser()).data.user?.id);
     const [me] = await sql`select is_owner from public.profiles where id = ${parentId}`;
+    const { data: dumpR } = await admin.rpc("backup_dump");
+    check("Sicherung enthält Zuordnung und Optionen pro Kind", (dumpR?.child_settings ?? []).some((r: { child_id: string }) => r.child_id === childId) && (dumpR?.child_managers ?? []).length > 0);
     check("Rechte: erstes Elternkonto ist Hauptkonto", me?.is_owner === true, me);
     const [opt0] = await sql`select money_enabled, stars_enabled from public.child_settings where child_id = ${childId}`;
     check("Optionen: neues Kind hat Geld und Sterne aus", opt0?.money_enabled === false && opt0?.stars_enabled === false, opt0);
