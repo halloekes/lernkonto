@@ -389,3 +389,4 @@ input.file-input:disabled + .file-button { opacity: 0.55; cursor: default; }
 .theme-card:disabled { opacity: 0.6; cursor: not-allowed; }
 .theme-card.on { box-shadow: var(--shadow); }
 .theme-sample { display: block; width: 100%; padding: 6px 8px; border-left: 4px solid; border-radius: 6px; font-size: 1.1rem; }
+.theme-card strong { hyphens: auto; overflow-wrap: anywhere; max-width: 100%; }
