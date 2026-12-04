@@ -31,7 +31,8 @@ jobs:
         run: deno test --allow-env --allow-read
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # fest statt „latest“: das Auflösen von „latest“ scheiterte wiederholt am GitHub-Ratenlimit
+          version: 3.5.0
       - name: Lokale Supabase starten (Migrationen werden eingespielt)
         run: supabase start -x studio,imgproxy,mailpit,realtime,logflare,vector,supavisor,postgres-meta
       - name: RLS-, Grant- und Storage-Tests
@@ -122,7 +123,8 @@ jobs:
       - uses: supabase/setup-cli@v1
         if: steps.check.outputs.skip != 'true'
         with:
-          version: latest
+          # fest statt „latest“: das Auflösen von „latest“ scheiterte wiederholt am GitHub-Ratenlimit
+          version: 3.5.0
       - name: Migrationen anwenden
         if: steps.check.outputs.skip != 'true'
         run: |
