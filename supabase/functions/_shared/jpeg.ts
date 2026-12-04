@@ -1,7 +1,8 @@
 // Minimale JPEG-Prüfung: Signatur, Maße aus dem SOF-Segment, keine Metadaten.
 // Als Metadaten gelten EXIF (APP1 "Exif", enthält ggf. GPS), XMP (APP1 "http://ns.adobe.com/xap/1.0/"
-// bzw. erweitertes XMP) und IPTC/Photoshop (APP13). Die Neukodierung im Browser über <canvas>
-// schreibt keines davon; findet der Server trotzdem welche, wird der Upload abgelehnt.
+// bzw. erweitertes XMP) und IPTC/Photoshop (APP13). Die App entfernt sie vor dem Upload; WebKit schreibt beim
+// Neukodieren über <canvas> selbst ein Exif-Segment. Kommt trotzdem etwas an, bereinigt der Server die Datei
+// (stripJpegMetadata, gleiche Logik wie src/lib/jpegStrip.ts) und lehnt nur ab, was sich nicht bereinigen lässt.
 
 export type JpegMetadata = "Exif" | "XMP" | "IPTC";
 
@@ -44,6 +45,45 @@ export function inspectJpeg(b: Uint8Array): JpegInfo | null {
   }
   if (!width || !height) return null;
   return { width, height, metadata: [...metadata] };
+}
+
+// Metadaten-Segmente entfernen (alle APP1 und APP13), ohne neu zu kodieren. APP0/JFIF und APP2/ICC bleiben.
+/** Bereinigte Bytes, oder null, wenn die Datei kein lesbares JPEG ist. */
+export function stripJpegMetadata(b: Uint8Array): Uint8Array<ArrayBuffer> | null {
+  if (b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8) return null;
+  const keep: [number, number][] = [[0, 2]];
+  let i = 2;
+  for (;;) {
+    if (i + 2 > b.length) return null; // Ende ohne Start of Scan
+    if (b[i] !== 0xff) return null;
+    const marker = b[i + 1];
+    if (marker === 0xff) { // Füllbyte
+      i += 1;
+      continue;
+    }
+    if (marker === 0xda || marker === 0xd9) { // Start of Scan / EOI: Rest unverändert
+      keep.push([i, b.length]);
+      break;
+    }
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) { // Marker ohne Länge
+      keep.push([i, i + 2]);
+      i += 2;
+      continue;
+    }
+    if (i + 4 > b.length) return null;
+    const len = (b[i + 2] << 8) | b[i + 3];
+    if (len < 2 || i + 2 + len > b.length) return null;
+    if (marker !== 0xe1 && marker !== 0xed) keep.push([i, i + 2 + len]);
+    i += 2 + len;
+  }
+  const size = keep.reduce((n, [s, e]) => n + e - s, 0);
+  const out = new Uint8Array(size);
+  let o = 0;
+  for (const [s, e] of keep) {
+    out.set(b.subarray(s, e), o);
+    o += e - s;
+  }
+  return out;
 }
 
 export async function sha256Hex(b: Uint8Array<ArrayBuffer>): Promise<string> {

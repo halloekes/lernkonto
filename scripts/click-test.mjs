@@ -3,7 +3,7 @@
 // speichert Bildschirmfotos in click-shots/ (werden als Artefakt hochgeladen).
 // Voraussetzungen: lokale Supabase, KI-Ersatzserver (scripts/mock-anthropic.ts), Frontend per
 // `vite preview` auf Port 4173. Umgebung: API_URL, ANON_KEY (oder PUBLISHABLE_KEY), DB_URL.
-import { chromium } from "playwright";
+import { chromium, webkit } from "playwright";
 import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
@@ -12,7 +12,9 @@ const API_URL = process.env.API_URL;
 const ANON = process.env.ANON_KEY ?? process.env.PUBLISHABLE_KEY;
 const DB_URL = process.env.DB_URL;
 const BASE = "http://127.0.0.1:4173/lernkonto/";
-const SHOTS = "click-shots";
+// BROWSER=webkit für den WebKit-Lauf (Engine aller iPhone-Browser); Standard Chromium.
+const ENGINE = process.env.BROWSER === "webkit" ? "webkit" : "chromium";
+const SHOTS = `click-shots/${ENGINE}`;
 mkdirSync(SHOTS, { recursive: true });
 
 let failed = 0;
@@ -55,12 +57,33 @@ check("Setup: Testkind angelegt", kid.status === 200, JSON.stringify(kid));
 const p2 = await api("family_admin", { action: "create_parent", display_name: "Elternteil B", email: mail.parent2, password: pw }, pTok);
 check("Setup: zweites Elternkonto (verwaltet nichts)", p2.status === 200, JSON.stringify(p2));
 
-const browser = await chromium.launch();
+const browser = await (ENGINE === "webkit" ? webkit : chromium).launch();
+console.log(`Browser: ${ENGINE}`);
+
+// Wie Safari auf dem iPhone: canvas.toBlob("image/jpeg") schreibt ein eigenes Exif-Segment (APP1) direkt nach SOI.
+// WebKit unter Linux tut das nicht von selbst, deshalb wird es hier nachgestellt. Die App muss es vor dem Upload
+// entfernen; das CI prüft danach im Funktions-Log, dass der Server nichts mehr bereinigen musste.
+const IOS_EXIF = () => {
+  window.__exifInjected = 0;
+  const orig = HTMLCanvasElement.prototype.toBlob;
+  HTMLCanvasElement.prototype.toBlob = function (cb, type, quality) {
+    return orig.call(this, (blob) => {
+      if (!blob || type !== "image/jpeg") return cb(blob);
+      blob.arrayBuffer().then((buf) => {
+        const b = new Uint8Array(buf);
+        const exif = new Uint8Array([0xff, 0xe1, 0x00, 0x12, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0x00, 0x2a, 0, 0, 0, 8, 0, 0]);
+        window.__exifInjected++;
+        cb(new Blob([b.subarray(0, 2), exif, b.subarray(2)], { type: "image/jpeg" }));
+      });
+    }, type, quality);
+  };
+};
 const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: "de-DE", timezoneId: "Europe/Berlin" };
 const desk = { viewport: { width: 1100, height: 900 }, locale: "de-DE", timezoneId: "Europe/Berlin" };
 
 async function session(email, opts, init) {
   const ctx = await browser.newContext(opts);
+  await ctx.addInitScript(IOS_EXIF);
   if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
   current = page;
@@ -94,6 +117,7 @@ async function unit(page, label) {
   await page.fill("#struggle", "Ich verstehe Plusrechnen nicht ganz");
   await page.setInputFiles("#photos", await photo(page));
   await page.waitForTimeout(500);
+  await page.waitForFunction(() => window.__exifInjected > 0);
   await page.click("button:has-text('Erklär’s mir')");
   await page.click("button:has-text('Ich probier die Aufgaben')", { timeout: 30000 });
   const inputs = page.locator("input[placeholder='Deine Antwort']");

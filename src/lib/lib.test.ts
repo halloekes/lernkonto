@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { dayWord, euro, parseEuro, shortDate } from "./format";
 import { createSseParser } from "./sse";
 import { targetSize } from "./imageSize";
+import { stripJpegMetadata } from "./jpegStrip";
 import { combine, isAndroid, problemFor, recognitionCtor, remembersDenial, transcriptOf } from "./dictation";
 
 describe("euro", () => {
@@ -190,5 +191,24 @@ describe("Diktieren", () => {
     expect(recognitionCtor({})).toBeNull();
     expect(isAndroid("Mozilla/5.0 (Linux; Android 14) Chrome/130")).toBe(true);
     expect(isAndroid("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)")).toBe(false);
+  });
+});
+
+describe("JPEG-Metadaten entfernen (vor dem Upload)", () => {
+  const seg = (m: number, p: number[]) => [0xff, m, (p.length + 2) >> 8, (p.length + 2) & 0xff, ...p];
+  const asc = (t: string) => Array.from(new TextEncoder().encode(t));
+  const head = [0xff, 0xd8, ...seg(0xe0, [...asc("JFIF"), 0, 1, 1, 0, 0, 1, 0, 1, 0, 0])];
+  const body = [...seg(0xc0, [8, 0, 16, 0, 16, 1, 1, 0x11, 0]), 0xff, 0xda, 0, 2, 9, 0xff, 0, 8, 0xff, 0xd9];
+  const exif = seg(0xe1, [...asc("Exif"), 0, 0, 0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 1, 0x88, 0x25, 0, 4, 0, 0, 0, 1, 0, 0, 0, 26]);
+  const icc = seg(0xe2, [...asc("ICC_PROFILE"), 0, 1, 1]);
+  const iptc = seg(0xed, [...asc("Photoshop 3.0"), 0]);
+  it("entfernt Exif (APP1) und IPTC (APP13), behält JFIF und ICC", () => {
+    const out = stripJpegMetadata(new Uint8Array([...head, ...exif, ...icc, ...iptc, ...body]));
+    expect(out && Array.from(out)).toEqual([...head, ...icc, ...body]);
+  });
+  it("lässt saubere Dateien unverändert und erkennt kaputte", () => {
+    const ok = new Uint8Array([...head, ...body]);
+    expect(Array.from(stripJpegMetadata(ok)!)).toEqual(Array.from(ok));
+    expect(stripJpegMetadata(new Uint8Array([...head, ...exif.slice(0, 10)]))).toBeNull();
   });
 });

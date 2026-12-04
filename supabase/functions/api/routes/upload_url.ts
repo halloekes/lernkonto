@@ -2,7 +2,7 @@
 // Pfad: {family_id}/{child_id}/{yyyy}/{mm}/{session_id}/{kind}-{n}.jpg  (Lösungswege: solution-r{runde}-{n}.jpg)
 import { db, loadOwnSession, requireChild } from "../../_shared/db.ts";
 import { HttpError, json, str, uuid } from "../../_shared/http.ts";
-import { inspectJpeg, sha256Hex } from "../../_shared/jpeg.ts";
+import { inspectJpeg, sha256Hex, stripJpegMetadata } from "../../_shared/jpeg.ts";
 
 // Keine sichtbare Grenze für Kinder (Wunsch 1.12.2026). Technische Obergrenze, damit eine KI-Anfrage
 // mit allen Fotos (2000 px, je ~0,3–0,6 MB, base64) plus Gedächtnis-Fotos unter dem Anfrage-Limit bleibt.
@@ -57,8 +57,8 @@ export default async function handler(req: Request, body: Record<string, unknown
     }
     const { data: blob, error } = await db().storage.from("photos").download(path);
     if (error || !blob) throw new HttpError(404, "Das Foto ist nicht angekommen. Versuch es noch einmal.", error?.message);
-    const bytes = new Uint8Array(await blob.arrayBuffer());
-    const info = inspectJpeg(bytes);
+    let bytes = new Uint8Array(await blob.arrayBuffer());
+    let info = inspectJpeg(bytes);
     // Ungültige Uploads (zu groß, kein JPEG, mit EXIF/GPS) werden nicht gespeichert, sondern sofort entfernt.
     // Das ist kein Löschen von Nutzerdaten: die Datei wurde nie angenommen.
     const reject = async (status: number, msg: string) => {
@@ -67,7 +67,26 @@ export default async function handler(req: Request, body: Record<string, unknown
     };
     if (bytes.length > MAX_BYTES) await reject(413, "Das Foto ist zu groß.");
     if (!info) return await reject(415, "Das Foto konnte nicht gelesen werden.");
-    if (info.metadata.length) await reject(422, "Das Foto enthält noch Zusatzdaten (z. B. Standort). Bitte lade die App neu und versuch es noch einmal.");
+    if (info.metadata.length) {
+      // Nur die Art loggen, nie Bildinhalte oder Werte. Bereinigen statt ablehnen; abgelehnt wird nur,
+      // was sich nicht bereinigen lässt. Die Datei war noch nicht angenommen, überschrieben wird also nichts Gespeichertes.
+      const found = info.metadata.join(",");
+      const cleaned = stripJpegMetadata(bytes);
+      const cleanedInfo = cleaned ? inspectJpeg(cleaned) : null;
+      if (!cleaned || !cleanedInfo || cleanedInfo.metadata.length) {
+        console.warn(`upload_url: Metadaten ${found} gefunden, nicht bereinigbar – abgelehnt`);
+        await reject(422, "Das Foto enthält noch Zusatzdaten (z. B. Standort). Bitte lade die App neu und versuch es noch einmal.");
+      } else {
+        const { error: upErr } = await db().storage.from("photos").upload(path, cleaned, { contentType: "image/jpeg", upsert: true });
+        if (upErr) {
+          console.warn(`upload_url: Metadaten ${found} gefunden, bereinigte Datei nicht speicherbar – abgelehnt`);
+          await reject(500, "Das Foto konnte nicht gespeichert werden. Versuch es noch einmal.");
+        }
+        console.warn(`upload_url: Metadaten ${found} gefunden – serverseitig entfernt`);
+        bytes = cleaned;
+        info = cleanedInfo;
+      }
+    }
     const sha256 = await sha256Hex(bytes);
 
     const row = {

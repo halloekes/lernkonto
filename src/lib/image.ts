@@ -1,8 +1,11 @@
 // Fotos im Browser verkleinern (max. 2000 px lange Kante), als JPEG ~0,85 neu kodieren.
-// Das Neukodieren über <canvas> entfernt sämtliche EXIF-Daten (inkl. GPS). Das Original verlässt das Handy nie.
+// Das Neukodieren über <canvas> verwirft die EXIF-Daten des Originals (inkl. GPS). Das Original verlässt das Handy nie.
+// WebKit (alle Browser auf iPhone/iPad) schreibt beim Kodieren aber ein eigenes Exif-Segment (ohne GPS) –
+// deshalb danach alle APP1-/APP13-Segmente entfernen (stripJpegMetadata), bevor hochgeladen wird.
 import { api } from "./api";
 import { supabase } from "./supabase";
 import { JPEG_QUALITY, targetSize } from "./imageSize";
+import { stripJpegMetadata } from "./jpegStrip";
 
 export interface PreparedImage {
   blob: Blob;
@@ -23,10 +26,17 @@ export async function prepareImage(file: File): Promise<PreparedImage> {
   ctx.fillRect(0, 0, width, height);
   ctx.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
-  const blob = await new Promise<Blob>((resolve, reject) =>
+  const encoded = await new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("JPEG fehlgeschlagen"))), "image/jpeg", JPEG_QUALITY)
   );
+  const blob = await withoutMetadata(encoded);
   return { blob, width, height, previewUrl: URL.createObjectURL(blob) };
+}
+
+/** Metadaten-Segmente entfernen; lässt sich die Datei nicht lesen, bleibt sie, wie sie ist (der Server prüft ohnehin). */
+async function withoutMetadata(jpeg: Blob): Promise<Blob> {
+  const cleaned = stripJpegMetadata(new Uint8Array(await jpeg.arrayBuffer()));
+  return cleaned ? new Blob([cleaned], { type: "image/jpeg" }) : jpeg;
 }
 
 /** Lädt ein vorbereitetes Foto über eine signierte Upload-URL hoch und bestätigt es beim Server. */

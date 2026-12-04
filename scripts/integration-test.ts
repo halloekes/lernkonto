@@ -2,7 +2,8 @@
 // Prüft die Punkte aus dem Sicherheitsreview vom 2026-12-01:
 //  - Kinder (und Eltern) können nicht direkt per Storage-API in den Bucket `photos` schreiben.
 //  - Upload über die signierte URL aus `upload_url` funktioniert weiter; das Kind kann sein Foto lesen.
-//  - Fotos mit EXIF/XMP/IPTC werden beim Bestätigen abgelehnt und aus dem Speicher entfernt.
+//  - Fotos mit EXIF/XMP/IPTC werden beim Bestätigen serverseitig bereinigt; was sich nicht bereinigen lässt,
+//    wird abgelehnt und aus dem Speicher entfernt.
 //  - backup_dump enthält keine Passwort-Hashes.
 //
 // Aufruf (nach `eval "$(supabase status -o env)"`):
@@ -70,6 +71,15 @@ function jpeg(extra: number[][] = []): Blob {
   parts.push(...segment(0xdb, [0, 0]));
   parts.push(...segment(0xc0, [0x08, 0x00, 0x10, 0x00, 0x10, 0x01, 0x01, 0x11, 0x00])); // 16×16
   parts.push(0xff, 0xda, 0x00, 0x02, 0x00, 0xff, 0xd9);
+  return new Blob([new Uint8Array(parts)], { type: "image/jpeg" });
+}
+const EXIF_GPS = segment(0xe1, [...enc("Exif"), 0, 0, 0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 1, 0x88, 0x25, 0, 4, 0, 0, 0, 1, 0, 0, 0, 26, 0, 0, 0, 0,
+  0, 1, 0, 1, 0, 2, 0, 0, 0, 2, 0x4e, 0, 0, 0, 0, 0, 0, 0]); // IFD0 → GPS-IFD mit GPSLatitudeRef „N“
+/** Kopf mit Maßen und einem Exif-Segment, dessen Länge über das Dateiende hinausgeht: nicht bereinigbar. */
+function brokenExifJpeg(): Blob {
+  const parts: number[] = [0xff, 0xd8];
+  parts.push(...segment(0xc0, [0x08, 0x00, 0x10, 0x00, 0x10, 0x01, 0x01, 0x11, 0x00]));
+  parts.push(0xff, 0xe1, 0x01, 0x00, ...enc("Exif"), 0, 0);
   return new Blob([new Uint8Array(parts)], { type: "image/jpeg" });
 }
 const XMP = segment(0xe1, [
@@ -144,17 +154,30 @@ try {
   const overwrite = await child.client.storage.from("photos").uploadToSignedUrl(path, String(sign.data.token), jpeg(), { contentType: "image/jpeg" });
   check("Signierte URL kann ein Foto nicht überschreiben", !!overwrite.error);
 
-  // --- 3. Foto mit XMP wird abgelehnt und entfernt ---
+  // --- 3. Foto mit Exif (GPS) und XMP wird serverseitig bereinigt und angenommen (wie von iPhone-Browsern) ---
   const sign2 = await call("upload_url", { action: "sign", session_id: session.id, kind: "material" }, child.token);
   const path2 = String(sign2.data.path);
-  const up2 = await child.client.storage.from("photos").uploadToSignedUrl(path2, String(sign2.data.token), jpeg([XMP]), { contentType: "image/jpeg" });
-  check("Upload mit XMP kommt an (wird erst beim Bestätigen geprüft)", !up2.error, up2.error?.message);
+  const up2 = await child.client.storage.from("photos").uploadToSignedUrl(path2, String(sign2.data.token), jpeg([EXIF_GPS, XMP]), { contentType: "image/jpeg" });
+  check("Upload mit Exif/XMP kommt an (wird erst beim Bestätigen geprüft)", !up2.error, up2.error?.message);
   const conf2 = await call("upload_url", { action: "confirm", session_id: session.id, kind: "material", path: path2 }, child.token);
-  check("Foto mit XMP wird abgelehnt (422)", conf2.status === 422, conf2);
+  check("Foto mit Exif (GPS) und XMP wird bereinigt angenommen", conf2.status === 200 && typeof conf2.data.photo_id === "string", conf2);
+  const { data: stored } = await admin.storage.from("photos").download(path2);
+  const storedBytes = new Uint8Array(await stored!.arrayBuffer());
+  const storedText = new TextDecoder("latin1").decode(storedBytes);
+  check("Gespeicherte Datei ohne Exif/XMP, JFIF bleibt, Bytes passen",
+    !storedText.includes("Exif") && !storedText.includes("adobe") && storedText.includes("JFIF") && storedBytes.length === (await jpeg().arrayBuffer()).byteLength &&
+      conf2.data.bytes === storedBytes.length, storedBytes.length);
+
+  // --- 3b. Nicht bereinigbares Foto mit Exif wird abgelehnt und entfernt ---
+  const sign3 = await call("upload_url", { action: "sign", session_id: session.id, kind: "material" }, child.token);
+  const path3 = String(sign3.data.path);
+  await child.client.storage.from("photos").uploadToSignedUrl(path3, String(sign3.data.token), brokenExifJpeg(), { contentType: "image/jpeg" });
+  const conf3 = await call("upload_url", { action: "confirm", session_id: session.id, kind: "material", path: path3 }, child.token);
+  check("Nicht bereinigbares Foto mit Exif wird abgelehnt (422)", conf3.status === 422, conf3);
   const { data: after } = await admin.storage.from("photos").list(folder);
-  check("Abgelehntes Foto ist aus dem Speicher entfernt", !(after ?? []).some((o) => path2.endsWith(o.name)), after);
+  check("Abgelehntes Foto ist aus dem Speicher entfernt", !(after ?? []).some((o) => path3.endsWith(o.name)), after);
   const { count } = await admin.from("session_photos").select("id", { count: "exact", head: true }).eq("session_id", session.id);
-  check("Genau ein Foto gespeichert", count === 1, count);
+  check("Genau zwei Fotos gespeichert", count === 2, count);
 
   // --- 4. Backup ohne Passwort-Hashes ---
   const { data: dump, error: dumpErr } = await admin.rpc("backup_dump");

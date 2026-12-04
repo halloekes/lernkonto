@@ -72,16 +72,23 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - name: Klicktest mit Testkind (Browser, Geld aus und an)
+      - name: Klicktest mit Testkind (Chromium und WebKit, Geld aus und an)
         run: |
           set -a; eval "$(supabase status -o env)"; set +a
           npm ci
           npm install --no-save playwright@1.49.1
-          npx playwright install --with-deps chromium
+          npx playwright install --with-deps chromium webkit
           VITE_SUPABASE_URL="$API_URL" VITE_SUPABASE_PUBLISHABLE_KEY="${ANON_KEY:-$PUBLISHABLE_KEY}" npm run build
           npx vite preview --host 127.0.0.1 --port 4173 --strictPort > preview.log 2>&1 &
           for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:4173/lernkonto/ && break; sleep 1; done
+          # Der Integrationstest löst die serverseitige Bereinigung absichtlich aus; danach darf keine mehr dazukommen.
+          before=$(grep -c "upload_url: Metadaten" functions.log || true)
+          if [ "$before" = "0" ]; then echo "Log-Zeile aus dem Integrationstest fehlt – die Prüfung wäre wirkungslos"; exit 1; fi
           node scripts/click-test.mjs
+          BROWSER=webkit node scripts/click-test.mjs
+          after=$(grep -c "upload_url: Metadaten" functions.log || true)
+          echo "Serverseitige Metadaten-Funde: vorher $before, nachher $after"
+          if [ "$after" != "$before" ]; then echo "Die App hat Metadaten hochgeladen (der Server musste bereinigen)"; grep "upload_url: Metadaten" functions.log; exit 1; fi
       - name: Bildschirmfotos vom Klicktest
         if: always()
         uses: actions/upload-artifact@v4
