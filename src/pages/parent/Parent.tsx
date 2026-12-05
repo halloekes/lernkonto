@@ -25,7 +25,7 @@ export interface Child {
   login_email: string | null;
   /** Darf ich dieses Kind verwalten (Optionen, Klasse, Passwort, Auszahlen)? Sehen dürfen alle Eltern alles. */
   manages: boolean;
-  options: { money_enabled: boolean; stars_enabled: boolean };
+  options: { stars_enabled: boolean };
 }
 
 export default function Parent({ profile }: { profile: Profile }) {
@@ -40,7 +40,7 @@ export default function Parent({ profile }: { profile: Profile }) {
       const [{ data: kids }, { data: managed }, { data: opts }] = await Promise.all([
         supabase.from("profiles").select("id, display_name, nickname, grade, login_email").eq("role", "child").order("created_at"),
         supabase.from("child_managers").select("child_id").eq("parent_id", profile.id).eq("active", true),
-        supabase.from("child_settings").select("child_id, money_enabled, stars_enabled"),
+        supabase.from("child_settings").select("child_id, stars_enabled"),
       ]);
       const mine = new Set((managed ?? []).map((m) => m.child_id as string));
       setChildren((kids ?? []).map((k) => {
@@ -48,7 +48,7 @@ export default function Parent({ profile }: { profile: Profile }) {
         return {
           ...k,
           manages: mine.has(k.id),
-          options: { money_enabled: o?.money_enabled === true, stars_enabled: o?.stars_enabled === true },
+          options: { stars_enabled: o?.stars_enabled === true },
         } as Child;
       }));
     })();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayWord, euro, parseEuro, shortDate } from "./format";
+import { dayWord, shortDate } from "./format";
 import { createSseParser } from "./sse";
 import { targetSize } from "./imageSize";
 import { monthName, percent, usd } from "./aiUsage";
@@ -7,23 +7,6 @@ import { parsePriceRows, priceRows } from "./aiPrices";
 import { stripJpegMetadata } from "./jpegStrip";
 import { AURA_FORM_LEVELS, auraFormText } from "./wording";
 import { combine, isAndroid, problemFor, recognitionCtor, remembersDenial, transcriptOf } from "./dictation";
-
-describe("euro", () => {
-  it("formatiert Cent als Euro", () => {
-    expect(euro(0)).toBe("0,00 €");
-    expect(euro(105)).toBe("1,05 €");
-    expect(euro(123456)).toBe("1.234,56 €");
-    expect(euro(-700)).toBe("−7,00 €");
-  });
-  it("liest Eingaben", () => {
-    expect(parseEuro("1,50")).toBe(150);
-    expect(parseEuro("2")).toBe(200);
-    expect(parseEuro("0.05")).toBe(5);
-    expect(parseEuro("7 €")).toBe(700);
-    expect(parseEuro("abc")).toBeNull();
-    expect(parseEuro("1,555")).toBeNull();
-  });
-});
 
 describe("Datum", () => {
   it("kurzes Datum mit Wochentag", () => {
@@ -71,15 +54,14 @@ import { callName, greeting } from "./progress";
 import { subjectsOfDay } from "./school";
 
 describe("Begrüßung", () => {
-  const base = { name: "Kim", hour: 7, today: "2026-12-01", streak: 0, doneToday: false, goal: { kind: "bonus" as "bonus" | "week", days_left: 5 }, examToday: false };
+  const base = { name: "Kim", hour: 7, today: "2026-12-01", streak: 0, doneToday: false, goal: { kind: "week" as const, days_left: 5 }, examToday: false };
   it("spricht mit Spitznamen und Tageszeit an", () => {
     expect(greeting(base).title).toBe("Guten Morgen, Kim! ☀️");
     expect(greeting({ ...base, hour: 20 }).title).toBe("Guten Abend, Kim! 🌙");
   });
   it("motiviert passend zur Lage", () => {
     expect(greeting({ ...base, doneToday: true }).line).toMatch(/geschafft|Erledigt|Haken/);
-    expect(greeting({ ...base, streak: 4, goal: { kind: "bonus", days_left: 1 } }).line).toMatch(/Serienbonus/);
-    // Taschengeld aus: Wochenziel statt Bonus, kein Geld
+    // Wochenziel, nie Geld oder Bonus
     const week = greeting({ ...base, streak: 4, goal: { kind: "week", days_left: 1 } }).line;
     expect(week).toMatch(/Wochenziel/);
     expect(week).not.toMatch(/€|Bonus/);

@@ -119,7 +119,7 @@ try {
   check("Spitzname: Kind kann ihn nicht selbst setzen", (nickChild.data ?? []).length === 0, nickChild);
   const t0 = await call("today", {}, child.token);
   const p0 = t0.data.progress as { week?: unknown[]; level?: { name?: string }; stickers?: { earned: boolean }[]; goals?: { kind?: string; of?: number; stars?: number }[] } | null;
-  check("Heute: Spitzname und Spielelemente (Woche, Stufe, Sticker, Bonusweg)",
+  check("Heute: Spitzname und Spielelemente (Woche, Stufe, Sticker, Wochenziel)",
     t0.status === 200 && t0.data.nickname === "Kiki" && (p0?.week ?? []).length >= 5 && p0?.level?.name === "Samenkorn" &&
       (p0?.stickers ?? []).length > 10 && (p0?.stickers ?? []).every((x) => !x.earned) && p0?.goals?.[0]?.kind === "week" && p0?.goals?.[0]?.of === 5 && p0.goals.length === 1 &&
       !JSON.stringify(t0.data).includes("⭐") &&
@@ -296,7 +296,7 @@ try {
     const seen = await call("today", {}, parent2.token);
     const seenKids = (seen.data.children ?? []) as { id: string; manages: boolean }[];
     check("Rechte: neues Elternkonto sieht das Kind, verwaltet es aber nicht", seen.status === 200 && seenKids.some((k) => k.id === childId && k.manages === false), seen.data);
-    const p2Opt = await parent2.client.from("child_settings").update({ money_enabled: true }).eq("child_id", childId).select("child_id");
+    const p2Opt = await parent2.client.from("child_settings").update({ stars_enabled: true }).eq("child_id", childId).select("child_id");
     check("Rechte: ohne Verwaltung keine Optionen ändern (API)", (p2Opt.data ?? []).length === 0, p2Opt);
     const p2Pw = await call("family_admin", { action: "set_password", child_id: childId, password: pw + "x" }, parent2.token);
     check("Rechte: ohne Verwaltung kein Kinderpasswort setzen", p2Pw.status === 403, p2Pw);
@@ -307,14 +307,14 @@ try {
     const p2Assign = await call("family_admin", { action: "set_manager", child_id: childId, parent_id: p2Id, manages: true }, parent2.token);
     check("Rechte: nur das Hauptkonto ordnet zu", p2Assign.status === 403, p2Assign);
     const assign = await call("family_admin", { action: "set_manager", child_id: childId, parent_id: p2Id, manages: true }, parent.token);
-    const p2Opt2 = await parent2.client.from("child_settings").update({ money_enabled: false }).eq("child_id", childId).select("child_id");
+    const p2Opt2 = await parent2.client.from("child_settings").update({ stars_enabled: false }).eq("child_id", childId).select("child_id");
     check("Rechte: nach Zuordnung durch das Hauptkonto darf es verwalten", assign.status === 200 && (p2Opt2.data ?? []).length === 1, { assign, p2Opt2 });
     const unassign = await call("family_admin", { action: "set_manager", child_id: childId, parent_id: p2Id, manages: false }, parent.token);
     const [link] = await sql`select active from public.child_managers where child_id = ${childId} and parent_id = ${p2Id}`;
     check("Rechte: Zuordnung entziehen setzt active=false (nichts gelöscht)", unassign.status === 200 && link?.active === false, link);
     const selfOff = await call("family_admin", { action: "set_manager", child_id: childId, parent_id: parentId, manages: false }, parent.token);
     check("Rechte: Hauptkonto kann sich nicht selbst entziehen", selfOff.status === 400, selfOff);
-    const famP2 = await parent2.client.from("family_settings").update({ cents_per_day: 1 }).eq("family_id", familyId).select("family_id");
+    const famP2 = await parent2.client.from("family_settings").update({ stars_per_unit: 1 }).eq("family_id", familyId).select("family_id");
     check("Rechte: Familienwerte nur das Hauptkonto", (famP2.data ?? []).length === 0, famP2);
 
     if (Deno.env.get("WITH_ANTHROPIC_MOCK")) {
@@ -331,39 +331,30 @@ try {
       };
       const ledgerCount = async () => Number((await sql`select count(*)::int as n from public.ledger where child_id = ${childId}`)[0].n);
 
-      // Geld aus (Standard)
+      // Kein Geld mehr (5.12.2026): keine Beträge, keine Buchungen im ledger; Aura Farming zunächst aus
       const u1 = await unit("Englisch");
       check("KI-Ersatz: Einheit läuft durch (Start, Erklärung, Aufgaben, Bewertung)", u1.ok, u1.debug);
       check("Abschluss: „weiß nicht“ wird nicht angenommen", u1.bad.status === 200 && u1.bad.data.ok === false, u1.bad);
       const off = u1.done.data;
-      check("Geld aus: Einheit abgeschlossen, Serie läuft", u1.done.status === 200 && off.ok === true && off.streak === 1 && off.done_today === true, off);
-      check("Geld aus: keine Beträge in der Antwort", !JSON.stringify(off).includes("cents") && off.money_enabled === false, off);
-      check("Geld aus: nichts im Ledger gebucht", (await ledgerCount()) === 0);
+      check("Abschluss: Einheit abgeschlossen, Serie läuft", u1.done.status === 200 && off.ok === true && off.streak === 1 && off.done_today === true, off);
+      check("Abschluss: keine Beträge in der Antwort", !JSON.stringify(off).includes("cents") && !("money_enabled" in off), off);
+      check("Abschluss: nichts im ledger gebucht", (await ledgerCount()) === 0);
       const offProg = off.progress as { goals?: { kind?: string; filled?: number; stars?: number }[]; level?: { units?: number }; stickers?: { id: string; earned: boolean }[] } | null;
-      check("Geld aus: Wochenziel statt Bonus, Stufe und Sticker zählen", offProg?.goals?.length === 1 && offProg.goals[0].kind === "week" && offProg.goals[0].filled === 1 && !offProg.goals[0].stars &&
+      check("Aura aus: Wochenziel ohne Betrag, Stufe und Sticker zählen", offProg?.goals?.length === 1 && offProg.goals[0].kind === "week" && offProg.goals[0].filled === 1 && !offProg.goals[0].stars &&
         offProg.level?.units === 1 && !!offProg.stickers?.find((s) => s.id === "start")?.earned, offProg);
       const tOff = await call("today", {}, child.token);
-      check("Geld aus: Startseite ohne Kontostand, Serie 1", !("aura_form" in tOff.data) && !("balance_cents" in tOff.data) && tOff.data.streak === 1 && !JSON.stringify(tOff.data).includes("cents"), tOff.data);
+      check("Aura aus: Startseite ohne Aura, Aura-Form und Beträge, Serie 1", !("aura_form" in tOff.data) && !("stars" in tOff.data) && tOff.data.streak === 1 && !JSON.stringify(tOff.data).includes("cents"), tOff.data);
       const pOff = await call("today", {}, parent.token);
       const pKid = ((pOff.data.children ?? []) as Record<string, unknown>[]).find((k) => k.id === childId);
-      check("Geld aus: Elternansicht ohne Kontostand, Option sichtbar", !!pKid && !("balance_cents" in pKid) && (pKid.options as { money_enabled: boolean }).money_enabled === false, pKid);
-
-      // Geld an: nur nach vorn, nichts rückwirkend
-      const on = await parent.client.from("child_settings").update({ money_enabled: true }).eq("child_id", childId).select("child_id");
-      check("Optionen: verwaltendes Elternteil schaltet Geld an", (on.data ?? []).length === 1, on);
-      const tOn0 = await call("today", {}, child.token);
-      check("Geld an: rückwirkend nichts gutgeschrieben", tOn0.data.balance_cents === 0 && (await ledgerCount()) === 0, tOn0.data);
+      const pKidStars = pKid?.stars as { balance: number; reserved: number; week: number } | undefined;
+      check("Eltern: Aura-Stand, Wochen-Aura und Aura-Form auch bei ausgeschaltetem Aura Farming (ehrlich 0)",
+        !!pKid && pKidStars?.balance === 0 && pKidStars.reserved === 0 && pKidStars.week === 0 && typeof pKid.aura_form === "number" &&
+        (pKid.options as { stars_enabled: boolean }).stars_enabled === false && !JSON.stringify(pKid).includes("cents"), pKid);
       const u2 = await unit("Englisch");
       const onRes = u2.done.data;
-      const [fs] = await sql`select cents_per_day from public.family_settings where family_id = ${familyId}`;
-      check("Geld an: Einheit bucht den Tagesbetrag", u2.done.status === 200 && onRes.credited_cents === fs.cents_per_day && onRes.balance_cents === fs.cents_per_day, onRes);
-      check("Geld an: genau eine Tagesbuchung", (await ledgerCount()) === 1);
-      check("Geld an: Bonusweg mit Betrag", (onRes.progress as { goals?: { kind?: string }[] })?.goals?.[0]?.kind === "bonus", onRes.progress);
+      check("Zweite Einheit am Tag: kein neuer Lerntag, nichts im ledger", u2.done.status === 200 && onRes.already_booked_today === true && (await ledgerCount()) === 0, onRes);
       const again = await call("complete", { session_id: u2.id, summary: "Ich habe gelernt, wie man beim Plusrechnen weiterzählt." }, child.token);
-      check("Geld an: erneuter Abschluss bucht nicht doppelt", again.data.already_completed === true && (await ledgerCount()) === 1, again.data);
-      const pOn = await call("today", {}, parent.token);
-      const pKidOn = ((pOn.data.children ?? []) as Record<string, unknown>[]).find((k) => k.id === childId);
-      check("Geld an: Elternansicht mit Kontostand", pKidOn?.balance_cents === fs.cents_per_day, pKidOn);
+      check("Erneuter Abschluss: schon abgeschlossen, nichts gebucht", again.data.already_completed === true && (await ledgerCount()) === 0, again.data);
       // Sterne (SPEC-belohnungen 3): aus → nichts; an → Einheit, Prüfungsbonus, Wochenziel je einmal
       const starRows = async () => (await sql`select kind, stars from public.star_ledger where child_id = ${childId} order by created_at`) as unknown as { kind: string; stars: number }[];
       check("Sterne aus: bisher keine Sternbuchung und kein Sterne-Feld", (await starRows()).length === 0 && !("stars" in onRes), onRes);
@@ -388,7 +379,7 @@ try {
         u4again.data.aura_form === form && (tS.data.stars as { balance: number })?.balance === 35, { form, complete: u4again.data.aura_form });
       const pS = await call("today", {}, parent.token);
       const pSKid = ((pS.data.children ?? []) as Record<string, unknown>[]).find((k) => k.id === childId);
-      check("Aura-Form: Elternübersicht zeigt sie pro Kind", pSKid?.aura_form === form, pSKid);
+      check("Aura-Form: Elternübersicht zeigt sie pro Kind, dazu +35 Aura diese Woche", pSKid?.aura_form === form && (pSKid?.stars as { week: number })?.week === 35, pSKid);
 
       // Wunschliste: anlegen (Eltern), einlösen (Kind), ablehnen (Eltern), Sterne zurück
       const wish = await parent.client.from("wishes").insert({ child_id: childId, title: "Kinoabend", emoji: "🎬", stars: 30, created_by: parentId }).select("id").single();
@@ -485,8 +476,6 @@ try {
       const pTeam = await call("today", {}, parent.token);
       check("Teamziel: Elternansicht „erreicht“", (pTeam.data.team as { reached: boolean })?.reached === true, pTeam.data.team);
       await parent.client.from("family_settings").update({ team_goal_enabled: false }).eq("family_id", familyId);
-      // wieder aus für die folgenden Tests
-      await parent.client.from("child_settings").update({ money_enabled: false }).eq("child_id", childId);
 
       // KI-Verbrauch: nur Hauptkonto, nur Summen (Ersatz-KI liefert wenige Tokens, daher Höchstpreise für die Warnung); die Ersatz-Modelle im CI haben keinen Preis → Hinweis statt Zahl
       type Usage = { total_micro: number; budget_micro: number; warn: boolean; calls_today: number; units_completed: number; avg_per_unit_micro: number | null;

@@ -1,5 +1,5 @@
 // Klicktest im echten Browser (Playwright) gegen die lokale Supabase im CI, nie gegen Produktion.
-// Legt eine Testfamilie mit „Testkind“ an, klickt Einheiten mit Taschengeld aus und an durch und
+// Legt eine Testfamilie mit „Testkind“ an, klickt Einheiten mit Aura Farming aus und an durch (kein Taschengeld mehr) und
 // speichert Bildschirmfotos in click-shots/ (werden als Artefakt hochgeladen).
 // Voraussetzungen: lokale Supabase, KI-Ersatzserver (scripts/mock-anthropic.ts), Frontend per
 // `vite preview` auf Port 4173. Umgebung: API_URL, ANON_KEY (oder PUBLISHABLE_KEY), DB_URL.
@@ -151,37 +151,39 @@ async function unit(page, label) {
 }
 
 try {
-  // 1) Kind, Taschengeld aus (Standard)
+  // 1) Kind, Aura Farming aus (Standard)
   {
     const { ctx, page } = await session(mail.child, phone);
     await page.waitForSelector("text=Deine Woche", { state: "attached", timeout: 15000 }).catch(() => {});
-    await shot(page, "01-kind-start-geld-aus");
+    await shot(page, "01-kind-start-aura-aus");
     const start = await text(page);
     check("Alles aus: Startseite ohne Euro und ohne Aura", !start.includes("€") && !start.includes("✨") && !start.includes("Aura") && !start.includes("⭐") && !start.includes("Wünsche"), start);
     check("App-Name auf der Startseite", start.includes("Sigma Brain"), start);
-    check("Geld aus: Wochenziel statt Bonus", start.includes("Wochenziel") && !start.includes("Bonus"), start);
-    const done = await unit(page, "02-kind-einheit-geld-aus");
+    check("Wochenziel ohne Betrag, kein Bonus", start.includes("Wochenziel") && !start.includes("Bonus"), start);
+    const done = await unit(page, "02-kind-einheit-aura-aus");
     check("Alles aus: Abschluss ohne Euro und ohne Aura", !done.includes("€") && !done.includes("✨") && !done.includes("Aura") && !done.includes("⭐") && !done.includes("Kontostand"), done);
-    check("Geld aus: Abschluss mit Lerntag, Stufe und Sticker", done.includes("Lerntag geschafft") && done.includes("Stufe") && done.includes("Neuer Sticker"), done);
+    check("Abschluss mit Lerntag, Stufe und Sticker", done.includes("Lerntag geschafft") && done.includes("Stufe") && done.includes("Neuer Sticker"), done);
     await page.goto(BASE + "#/");
     await page.waitForLoadState("networkidle");
-    await shot(page, "03-kind-start-nach-einheit-geld-aus");
+    await shot(page, "03-kind-start-nach-einheit");
     const after = await text(page);
-    check("Geld aus: Startseite danach ohne Euro, Serie 1", !after.includes("€") && after.includes("1 Tag"), after);
+    check("Startseite danach ohne Euro, Serie 1", !after.includes("€") && after.includes("1 Tag"), after);
     await page.goto(BASE + "#/heft");
     await page.waitForLoadState("networkidle");
-    await shot(page, "04-kind-heft-geld-aus");
-    check("Geld aus: Mein Heft ohne Euro", !(await text(page)).includes("€"));
+    await shot(page, "04-kind-heft");
+    check("Mein Heft ohne Euro", !(await text(page)).includes("€"));
     await ctx.close();
   }
 
-  // 2) Elternteil B (verwaltet nichts): sieht das Kind, kann nichts schalten
+  // 2) Elternteil B (verwaltet nichts): sieht das Kind samt Aura-Stand, kann nichts schalten, kein Geld
   {
     const { ctx, page } = await session(mail.parent2, desk);
     await page.waitForSelector("text=Testkind");
+    await page.waitForSelector("text=Aura-Form");
     await shot(page, "05-eltern-b-uebersicht");
     const t = await text(page);
-    check("Elternteil B: sieht Testkind, Hinweis Taschengeld aus, kein Auszahlen", t.includes("Testkind") && t.includes("Taschengeld ist für dieses Kind ausgeschaltet") && !t.includes("Auszahlen"), t);
+    check("Elternteil B: sieht Testkind mit ✨ 0 Aura und Aura-Form, kein Euro, kein Auszahlen, kein Hinweis zum Einschalten",
+      t.includes("Testkind") && t.includes("✨ 0 Aura") && t.includes("Aura-Form") && !t.includes("€") && !t.includes("Auszahlen") && !t.includes("Taschengeld") && !t.includes("Aura Farming ist aus"), t);
     await page.goto(BASE + "#/eltern/einstellungen");
     await page.waitForSelector("text=Optionen pro Kind");
     await shot(page, "06-eltern-b-einstellungen");
@@ -189,48 +191,32 @@ try {
     await ctx.close();
   }
 
-  // 3) Hauptkonto: Übersicht, Taschengeld einschalten, Konten
+  // 3) Hauptkonto: Übersicht mit Aura (Aura Farming aus → ehrlicher Hinweis), Einstellungen ohne Geld, Konten
   {
     const { ctx, page } = await session(mail.parent, desk);
     await page.waitForSelector("text=Testkind");
-    await shot(page, "07-eltern-a-uebersicht-geld-aus");
+    await page.waitForSelector("text=Aura-Form");
+    await shot(page, "07-eltern-a-uebersicht-aura-aus");
+    const o = await text(page);
+    check("Übersicht: Aura statt Euro – ✨ 0 Aura, +0 Aura diese Woche, Aura-Form, Serie",
+      o.includes("✨ 0 Aura") && o.includes("+0 Aura diese Woche") && o.includes("Aura-Form") && o.includes("Serie: 1 Tag") && !o.includes("€") && !o.includes("Auszahlen") && !o.includes("Ausgezahlt"), o);
+    check("Übersicht: Hinweis „Aura Farming ist aus – Testkind sieht das nicht“ mit Link", o.includes("Aura Farming ist aus – Testkind sieht das nicht") &&
+      (await page.locator(".aura-off a[href*='eltern/einstellungen']").count()) === 1, o);
     await page.goto(BASE + "#/eltern/einstellungen");
     const sw = page.locator("input[role='switch']").first();
     await sw.waitFor();
     await page.waitForSelector("text=Aura pro Lerntag"); // Familienwerte laden getrennt
+    await shot(page, "08-eltern-a-einstellungen");
+    const st = await text(page);
     check("Einstellungen: Schalter „Aura Farming (Aura und Wunschliste)“, Felder mit Aura",
-      (await text(page)).includes("Aura Farming (Aura und Wunschliste)") && (await text(page)).includes("Aura pro Lerntag") && !(await text(page)).includes("Stern"), await text(page));
-    await sw.click();
-    await page.waitForFunction(() => document.querySelector("input[role=switch]")?.checked === true);
-    await page.waitForTimeout(800);
-    await shot(page, "08-eltern-a-einstellungen-geld-an");
-    check("Hauptkonto: Schalter an", await sw.isChecked());
+      st.includes("Aura Farming (Aura und Wunschliste)") && st.includes("Aura pro Lerntag") && !st.includes("Stern"), st);
+    check("Einstellungen: kein Taschengeld mehr (Schalter, Tagesbetrag, Serienbonus, Wochenhöchstbetrag)",
+      !st.includes("Taschengeld") && !st.includes("Serienbonus") && !st.includes("Höchstens pro Woche") && !st.includes("€") &&
+      (await page.locator("input[data-option='money_enabled']").count()) === 0, st);
     await page.goto(BASE + "#/eltern/konten");
     await page.waitForSelector("text=Elternkonten");
     await shot(page, "09-eltern-a-konten");
     check("Hauptkonto: Zuordnung „verwaltet“ sichtbar", (await text(page)).includes("Testkind: verwaltet"));
-    await ctx.close();
-  }
-
-  // 4) Kind, Taschengeld an: nichts rückwirkend, neue Einheit bucht
-  {
-    const { ctx, page } = await session(mail.child, phone);
-    await page.waitForSelector("text=0,00 €", { timeout: 15000 }).catch(() => {});
-    await shot(page, "10-kind-start-geld-an");
-    const start = await text(page);
-    check("Geld an: Kontostand 0,00 € (nichts rückwirkend)", start.includes("0,00 €"), start);
-    const done = await unit(page, "11-kind-einheit-geld-an");
-    check("Geld an: Abschluss mit +1,00 € und Kontostand", done.includes("+1,00 €") && done.includes("Kontostand"), done);
-    await ctx.close();
-  }
-
-  // 5) Hauptkonto: Kontostand und Auszahlen sichtbar
-  {
-    const { ctx, page } = await session(mail.parent, desk);
-    await page.waitForSelector("text=Auszahlen");
-    await shot(page, "12-eltern-a-uebersicht-geld-an");
-    const t = await text(page);
-    check("Geld an: Elternansicht mit 1,00 € und Auszahlen", t.includes("1,00 €") && t.includes("Auszahlen"), t);
     await ctx.close();
   }
 
@@ -245,6 +231,7 @@ try {
     await page.waitForTimeout(800);
     await page.goto(BASE + "#/eltern/wuensche");
     await page.click("button:has-text('Wunsch hinzufügen')");
+    check("Wunsch-Formular: Platzhalter „z. B. 5 € Taschengeld“", (await page.locator("input[id^='t-new-']").getAttribute("placeholder")) === "z. B. 5 € Taschengeld");
     await page.fill("input[id^='t-new-']", "Kinoabend");
     await page.fill("input[id^='e-new-']", "🎬");
     await page.fill("input[id^='s-new-']", "10");
@@ -289,10 +276,16 @@ try {
   {
     const { ctx, page } = await session(mail.parent, desk);
     await page.waitForSelector("text=Wünsche zum Einlösen");
-    check("Übersicht: Aura-Form neben der Serie", (await text(page)).includes("Aura-Form: 18 % (Aura im Keller)"), await text(page));
+    const ov = await text(page);
+    check("Übersicht: Aura-Form-Balken mit 18 %, +10 Aura diese Woche, 10 Aura reserviert, kein Hinweis (Aura Farming an)",
+      ov.includes("Aura-Form") && ov.includes("18 % · Aura im Keller") && ov.includes("+10 Aura diese Woche") && ov.includes("10 Aura reserviert für offene Wünsche") && !ov.includes("Aura Farming ist aus"), ov);
     await page.fill("input[placeholder='Ein Satz ans Kind (optional)']", "Am Samstag gehen wir!");
     await shot(page, "18-eltern-a-einloesung");
     await page.click("button:has-text('Bestätigen')");
+    await page.waitForSelector("text=Erfüllt (bei Geld: ausgezahlt)?");
+    await shot(page, "18b-eltern-a-erfuellt-dialog");
+    check("Bestätigen fragt „Erfüllt (bei Geld: ausgezahlt)?“", (await text(page)).includes("Erfüllt (bei Geld: ausgezahlt)?"));
+    await page.click("button:has-text('Ja, erfüllt')");
     await page.waitForSelector("text=Wünsche zum Einlösen", { state: "detached" });
     await ctx.close();
   }

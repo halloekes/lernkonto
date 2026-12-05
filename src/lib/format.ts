@@ -1,21 +1,3 @@
-// Geldbeträge sind immer Integer in Cent.
-
-export function euro(cents: number): string {
-  const sign = cents < 0 ? "−" : "";
-  const abs = Math.abs(Math.trunc(cents));
-  const e = Math.floor(abs / 100);
-  const c = String(abs % 100).padStart(2, "0");
-  return `${sign}${e.toLocaleString("de-DE")},${c} €`;
-}
-
-/** "1,50" oder "1.50" oder "2" → Cent; null bei ungültiger Eingabe. */
-export function parseEuro(input: string): number | null {
-  const s = input.trim().replace(/\s|€/g, "").replace(",", ".");
-  if (!/^\d+(\.\d{1,2})?$/.test(s)) return null;
-  const [e, c = ""] = s.split(".");
-  return Number(e) * 100 + Number(c.padEnd(2, "0"));
-}
-
 const WEEKDAYS = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 
 /** "2026-12-03" → "Do, 3.12." */

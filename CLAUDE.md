@@ -1,10 +1,10 @@
 # Lernkonto – Projektregeln
 
-Familien-App: Kinder arbeiten täglich 10–15 Minuten Schulstoff nach (Foto hochladen, KI erklärt, KI stellt Übungsaufgaben) und verdienen dafür Taschengeld. Eltern sehen Fortschritt und zahlen aus. Die vollständige Spezifikation steht in `SPEC.md`. Lies sie vor jeder größeren Änderung.
+Familien-App: Kinder arbeiten täglich 10–15 Minuten Schulstoff nach (Foto hochladen, KI erklärt, KI stellt Übungsaufgaben) und sammeln dafür Aura („Aura Farming“), die sie auf ihrer Wunschliste einlösen. Taschengeld ist seit dem 5.12.2026 ein normaler Wunsch auf der Wunschliste, kein eigenes Konto mehr. Eltern sehen Fortschritt und bestätigen Einlösungen. Die vollständige Spezifikation steht in `SPEC.md`. Lies sie vor jeder größeren Änderung.
 
 ## Nicht verhandelbar
 
-- **Geld gibt es fürs Dranbleiben, nicht für richtige Antworten.** Die Verdienstlogik läuft ausschließlich serverseitig (Edge Function), nie im Client.
+- **Aura gibt es fürs Dranbleiben, nicht für richtige Antworten** (einzige, bewusst kleine Ausnahme: Blitzrunde). Die Belohnungslogik läuft ausschließlich serverseitig (Edge Function bzw. SQL-Funktionen), nie im Client. Die alten Geld-Tabellen und -Spalten (`ledger`, `balances`, Geld-Felder in `family_settings`, `money_enabled`) bleiben unverändert erhalten, werden aber nicht mehr gelesen oder beschrieben (siehe `docs/DECISIONS.md` 83).
 - **Musterlösungen verlassen den Server erst nach dem letzten Versuch.** Der Client bekommt Aufgabe und Tipp, nie die Lösung vorab.
 - **Keine Noten in der Kinder-Ansicht.** Noten aus beste.schule werden gar nicht abgerufen (v1).
 - **Geheimnisse nur serverseitig:** Anthropic-API-Key, beste.schule-Tokens, VP24-Zugangsdaten. Tokens verschlüsselt (Supabase Vault). Nie im Browser, nie in Logs, nie im Repo.
@@ -24,8 +24,13 @@ Familien-App: Kinder arbeiten täglich 10–15 Minuten Schulstoff nach (Foto hoc
 
 - UI-Sprache Deutsch, Du-Form, typografische Anführungszeichen („…“) und Apostroph (’) in sichtbaren Texten.
 - TypeScript strict. Frontend: Vite + React + vite-plugin-pwa. Backend: Supabase (Postgres, Auth, Edge Functions in Deno, pg_cron).
-- Geldbeträge immer als Integer in Cent.
+- Geldbeträge (Altdaten) immer als Integer in Cent; Aura als ganze Zahlen.
 - Datumslogik in Zeitzone Europe/Berlin; Kalendertage als `date`, nicht als Timestamp.
 - Modellnamen kommen aus Umgebungsvariablen, nie hart im Code.
-- Tests: Vitest fürs Frontend, Deno-Tests für Edge Functions, pgTAP oder SQL-Tests für RLS. Die Verdienstlogik hat vollständige Unit-Tests (Serien über Wochenenden und Ferien, Wochenlimit, Idempotenz).
+- Tests: Vitest fürs Frontend, Deno-Tests für Edge Functions, pgTAP oder SQL-Tests für RLS. Serie, Aura-Form und Aura-Gutschriften haben vollständige Unit-Tests (Serien über Wochenenden und Ferien, Wochenziel, Idempotenz).
 - Kleine, nachvollziehbare Commits. Migrationen nur über `supabase/migrations`.
+
+## Deployen
+
+- Auf einem eigenen Branch arbeiten, Tests lokal und den GitHub-Testlauf (`supabase-deploy.yml` per `workflow_dispatch` auf dem Branch) laufen lassen.
+- **Sind alle Tests grün, direkt nach `main` mergen und deployen, ohne auf ein Okay zu warten.** Ausnahme nur, wenn die jeweilige Anfrage ausdrücklich etwas anderes sagt (z. B. „nicht deployen“). Danach den Deploy (Supabase und GitHub Pages) abwarten und kurz live prüfen.

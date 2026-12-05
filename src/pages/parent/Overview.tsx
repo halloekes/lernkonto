@@ -1,25 +1,24 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../lib/api";
-import { BACKUP_WARN_BYTES, dayWord, euro, formatBytes, shortDate } from "../../lib/format";
+import { BACKUP_WARN_BYTES, dayWord, formatBytes, shortDate } from "../../lib/format";
 import { supabase } from "../../lib/supabase";
 import type { Child } from "./Parent";
 import { TeamCard, type Team } from "../../components/TeamCard";
-import { aura, auraBadge } from "../../lib/wording";
+import { AURA, AURA_SYSTEM, aura, auraBadge } from "../../lib/wording";
 import { AuraForm } from "../../components/AuraForm";
 import { CONSOLE_USAGE_URL, monthName, percent, usd, type AiUsage } from "../../lib/aiUsage";
 
 interface ChildStatus {
   id: string;
   display_name: string;
-  balance_cents?: number;
-  paid_out_cents?: number;
   exams?: { id: string; subject: string; date: string; title: string | null }[];
   streak: number;
   done_today: boolean;
   manages: boolean;
-  options: { money_enabled: boolean; stars_enabled: boolean };
-  stars?: { balance: number; reserved: number };
+  options: { stars_enabled: boolean };
+  /** Kommt für Eltern immer, auch wenn Aura Farming fürs Kind aus ist (dann ehrlich: nur, was gebucht ist). */
+  stars?: { balance: number; reserved: number; week?: number };
   aura_form?: number;
 }
 
@@ -47,7 +46,6 @@ export default function Overview({ children }: { children: Child[] }) {
   const [backup, setBackup] = useState<BackupRun | null | undefined>(undefined);
   const [lastOkBackup, setLastOkBackup] = useState<BackupRun | null>(null);
   const [error, setError] = useState("");
-  const [payout, setPayout] = useState<ChildStatus | null>(null);
   const [team, setTeam] = useState<Team | null>(null);
   const [aiUsage, setAiUsage] = useState<AiUsage | null>(null);
   const [aiError, setAiError] = useState("");
@@ -82,15 +80,6 @@ export default function Overview({ children }: { children: Child[] }) {
   useEffect(() => {
     load();
   }, [load, children.length]);
-
-  async function confirmPayout() {
-    if (!payout) return;
-    const { data, error } = await supabase.rpc("pay_out", { p_child: payout.id });
-    setPayout(null);
-    if (error) setError("Auszahlung hat nicht geklappt.");
-    else if (data === 0) setError("Es gibt nichts auszuzahlen.");
-    load();
-  }
 
   const name = (id: string) => children.find((c) => c.id === id)?.display_name ?? "";
 
@@ -134,23 +123,32 @@ export default function Overview({ children }: { children: Child[] }) {
             <span className="spacer" />
             <span className={c.done_today ? "success" : "muted"}>{c.done_today ? "heute geschafft ✓" : "heute noch offen"}</span>
           </div>
-          {c.options.money_enabled && c.balance_cents !== undefined
-            ? <div className="balance"><span className="marker">{euro(c.balance_cents)}</span></div>
-            : <p className="small muted" style={{ margin: "6px 0" }}>Taschengeld ist für dieses Kind ausgeschaltet.{c.manages && <> Einschalten unter <Link to="/eltern/einstellungen">Einstellungen</Link>.</>}</p>}
+          {c.stars && (
+            <div className="row parent-aura" aria-label={`Aura von ${c.display_name}`}>
+              <span className="balance star-chip"><span className="marker">{auraBadge(c.stars.balance)}</span></span>
+              <span className="small">
+                <strong>+{aura(c.stars.week ?? 0)}</strong> diese Woche
+                {c.stars.reserved > 0 && <> · {aura(c.stars.reserved)} reserviert für offene Wünsche</>}
+              </span>
+            </div>
+          )}
+          {typeof c.aura_form === "number" && <AuraForm percent={c.aura_form} />}
           <div className="stats">
             <span>Serie: <strong>{c.streak} {dayWord(c.streak)}</strong></span>
-            {c.stars && typeof c.aura_form === "number" && <AuraForm percent={c.aura_form} compact />}
-            {c.stars && <span>Aura: <strong>{auraBadge(c.stars.balance)}</strong>{c.stars.reserved > 0 && <> ({aura(c.stars.reserved)} reserviert)</>}</span>}
             <span>Einheiten diese Woche: <strong>{weekCounts[c.id] ?? 0}</strong></span>
-            {c.options.money_enabled && c.paid_out_cents !== undefined && <span>Ausgezahlt gesamt: <strong>{euro(c.paid_out_cents)}</strong></span>}
           </div>
+          {!c.options.stars_enabled && c.manages && (
+            <p className="small muted aura-off" style={{ margin: "6px 0" }}>
+              {AURA_SYSTEM} ist aus – {c.display_name} sieht das nicht. Solange es aus ist, kommt keine neue {AURA} dazu.{" "}
+              <Link to="/eltern/einstellungen">Einstellungen</Link>
+            </p>
+          )}
           {c.exams && c.exams.length > 0 && (
             <div className="small">
               Nächste Arbeiten: {c.exams.map((e) => `${e.subject} (${shortDate(e.date)})`).join(" · ")}
             </div>
           )}
           <p className="row">
-            {c.options.money_enabled && c.manages && <button className="secondary" disabled={(c.balance_cents ?? 0) <= 0} onClick={() => setPayout(c)}>Auszahlen</button>}
             <Link className="button secondary" to={`/eltern/einheiten?kind=${c.id}`}>Einheiten ansehen</Link>
           </p>
         </section>
@@ -185,16 +183,6 @@ export default function Overview({ children }: { children: Child[] }) {
         )}
       </section>
 
-      {payout && (
-        <dialog open aria-labelledby="payout-title">
-          <h2 id="payout-title" style={{ marginTop: 0 }}>Auszahlen?</h2>
-          <p>{payout.display_name} bekommt <strong>{euro(payout.balance_cents ?? 0)}</strong> ausgezahlt (bar oder per Überweisung). Der Kontostand steht danach auf 0,00 €.</p>
-          <p className="row">
-            <button onClick={confirmPayout}>Ja, ausgezahlt</button>
-            <button className="secondary" onClick={() => setPayout(null)}>Abbrechen</button>
-          </p>
-        </dialog>
-      )}
     </>
   );
 }
@@ -205,6 +193,7 @@ interface OpenRedemption { id: string; child_id: string; stars: number; requeste
 function OpenRedemptions({ children, onChanged }: { children: Child[]; onChanged: () => void }) {
   const [open, setOpen] = useState<OpenRedemption[]>([]);
   const [note, setNote] = useState<Record<string, string>>({});
+  const [confirming, setConfirming] = useState<OpenRedemption | null>(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const mine = children.filter((c) => c.manages).map((c) => c.id);
@@ -221,6 +210,7 @@ function OpenRedemptions({ children, onChanged }: { children: Child[]; onChanged
   }, [load]);
 
   async function decide(r: OpenRedemption, approve: boolean) {
+    setConfirming(null);
     setError("");
     setBusy(r.id);
     const { error } = await supabase.rpc("decide_redemption", { p_redemption: r.id, p_approve: approve, p_note: note[r.id]?.trim() || null });
@@ -242,12 +232,26 @@ function OpenRedemptions({ children, onChanged }: { children: Child[]; onChanged
           <input id={`n${r.id}`} type="text" maxLength={140} placeholder="Ein Satz ans Kind (optional)" value={note[r.id] ?? ""}
             onChange={(e) => setNote({ ...note, [r.id]: e.target.value })} style={{ marginTop: 6 }} />
           <p className="row" style={{ margin: "6px 0 0" }}>
-            <button disabled={busy === r.id} onClick={() => decide(r, true)}>Bestätigen</button>
+            <button disabled={busy === r.id} onClick={() => setConfirming(r)}>Bestätigen</button>
             <button className="secondary" disabled={busy === r.id} onClick={() => decide(r, false)}>Ablehnen</button>
           </p>
         </div>
       ))}
       {error && <p className="error" role="alert">{error}</p>}
+      {confirming && (
+        <dialog open aria-labelledby="fulfil-title">
+          <h2 id="fulfil-title" style={{ marginTop: 0 }}>Erfüllt (bei Geld: ausgezahlt)?</h2>
+          <p>
+            {name(confirming.child_id)} löst {confirming.wishes?.emoji && <span aria-hidden="true">{confirming.wishes.emoji} </span>}
+            <strong>{confirming.wishes?.title ?? "einen Wunsch"}</strong> für {aura(confirming.stars)} ein. Bestätige erst, wenn du den Wunsch
+            erfüllt hast – bei Taschengeld also, wenn das Geld ausgezahlt ist.
+          </p>
+          <p className="row">
+            <button onClick={() => decide(confirming, true)}>Ja, erfüllt</button>
+            <button className="secondary" onClick={() => setConfirming(null)}>Abbrechen</button>
+          </p>
+        </dialog>
+      )}
     </section>
   );
 }

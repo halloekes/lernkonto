@@ -29,10 +29,6 @@ export interface Profile {
 
 export interface FamilySettings {
   family_id: string;
-  cents_per_day: number;
-  streak_days: number;
-  streak_bonus_cents: number;
-  weekly_cap_cents: number;
   exam_lead_days: number;
   photo_required_subjects: string[];
   daily_ai_call_limit: number;
@@ -52,16 +48,17 @@ export interface FamilySettings {
   monthly_ai_budget_usd: number | string;
 }
 
-/** Optionen pro Kind (SPEC-belohnungen 2). Fehlt die Zeile, ist alles aus. */
+/** Optionen pro Kind (SPEC-belohnungen 2). Fehlt die Zeile, ist alles aus.
+ *  Die Spalte money_enabled (und die Geld-Spalten in family_settings) bleiben in der Datenbank, werden seit
+ *  dem 5.12.2026 aber nicht mehr gelesen: Taschengeld läuft als Wunsch über die Wunschliste. */
 export interface ChildSettings {
-  money_enabled: boolean;
   stars_enabled: boolean;
 }
 
 export async function loadChildSettings(childId: string): Promise<ChildSettings> {
-  const { data, error } = await db().from("child_settings").select("money_enabled, stars_enabled").eq("child_id", childId).maybeSingle();
+  const { data, error } = await db().from("child_settings").select("stars_enabled").eq("child_id", childId).maybeSingle();
   if (error) throw new HttpError(500, "Die Optionen des Kindes fehlen.", error.message);
-  return { money_enabled: data?.money_enabled === true, stars_enabled: data?.stars_enabled === true };
+  return { stars_enabled: data?.stars_enabled === true };
 }
 
 /** Darf dieses Elternteil das Kind verwalten (Optionen, Passwort, Auszahlen …)? SPEC-belohnungen 1. */

@@ -1,9 +1,9 @@
 // Zusammenfassung prüfen und Einheit abschließen (SPEC 5.2 Schritt 5, 5.3).
-// Geld gibt es fürs Dranbleiben: Bedingung ist nur ein ernsthafter eigener Versuch, nicht richtige Antworten.
+// Aura gibt es fürs Dranbleiben: Bedingung ist nur ein ernsthafter eigener Versuch, nicht richtige Antworten.
 import { db, loadChildSettings, loadOwnSession, loadSettings, requireChild, requireStatus, setFlagged } from "../../_shared/db.ts";
 import { HttpError, json, str, uuid } from "../../_shared/http.ts";
 import { callJson, checkDailyLimit, kindText, systemPrompt } from "../../_shared/ai.ts";
-import { accountStatus, earningFor, loadLearnedDays, withoutAuraForm, withoutMoney } from "../../_shared/account.ts";
+import { accountStatus, loadLearnedDays, withoutAuraForm } from "../../_shared/account.ts";
 import { berlinToday } from "../../_shared/dates.ts";
 import { childProgress } from "../../_shared/progress.ts";
 import { bookUnitStars, learnedThisWeek, starStatus } from "../../_shared/stars.ts";
@@ -26,12 +26,11 @@ export default async function handler(req: Request, body: Record<string, unknown
   const session = await loadOwnSession(caller, uuid(body, "session_id"));
   const settings = await loadSettings(caller.profile.family_id);
   const opts = await loadChildSettings(caller.userId);
-  const money = opts.money_enabled;
 
   if (session.status === "completed") {
     return json({
       ok: true, kommentar: "Diese Einheit ist schon abgeschlossen.", already_completed: true,
-      ...withoutAuraForm(withoutMoney(await accountStatus(caller.userId, settings, money), money), opts.stars_enabled),
+      ...withoutAuraForm(await accountStatus(caller.userId, settings), opts.stars_enabled),
       ...(opts.stars_enabled ? { stars: await starStatus(caller.userId) } : {}),
     });
   }
@@ -77,30 +76,12 @@ export default async function handler(req: Request, body: Record<string, unknown
   const today = berlinToday();
   const learnedBefore = await loadLearnedDays(caller.userId, today);
 
-  // Taschengeld an: abschließen und Tagesbetrag/Bonus buchen. Aus: nur abschließen, nichts ins Ledger.
-  let money_part: Record<string, unknown> = {};
-  let newDay: boolean;
-  if (money) {
-    const earning = await earningFor(caller.userId, settings, today);
-    const { data: booked, error } = await db().rpc("complete_session_and_book", {
-      p_session: session.id,
-      p_reflection: summary,
-      p_date: today,
-      p_day_cents: earning.alreadyBookedToday ? 0 : earning.dayCents,
-      p_bonus_cents: earning.alreadyBookedToday ? 0 : earning.bonusCents,
-    });
-    if (error) throw new HttpError(500, "Die Gutschrift konnte nicht gebucht werden.", error.message);
-    const dayBooked = Boolean((booked as { day_booked?: boolean })?.day_booked);
-    const bonusBooked = Boolean((booked as { bonus_booked?: boolean })?.bonus_booked);
-    money_part = { credited_cents: dayBooked ? earning.dayCents : 0, bonus_cents: bonusBooked ? earning.bonusCents : 0 };
-    newDay = dayBooked;
-  } else {
-    const { data: done, error: upErr } = await db().from("sessions")
-      .update({ status: "completed", reflection: summary })
-      .eq("id", session.id).eq("status", "tasks_done").select("id");
-    if (upErr) throw new HttpError(500, "Die Einheit konnte nicht abgeschlossen werden.", upErr.message);
-    newDay = !!done?.length && !learnedBefore.includes(today);
-  }
+  // Abschließen. Geld wird seit dem 5.12.2026 nicht mehr gebucht (Tabelle ledger bleibt unverändert).
+  const { data: done, error: upErr } = await db().from("sessions")
+    .update({ status: "completed", reflection: summary })
+    .eq("id", session.id).eq("status", "tasks_done").select("id");
+  if (upErr) throw new HttpError(500, "Die Einheit konnte nicht abgeschlossen werden.", upErr.message);
+  const newDay = !!done?.length && !learnedBefore.includes(today);
 
   // Sterne an: Einheit, Prüfungsbonus, Wochenziel (je einmal pro Tag bzw. Woche, die Datenbank sichert das ab)
   let stars_part: Record<string, unknown> = {};
@@ -110,7 +91,7 @@ export default async function handler(req: Request, body: Record<string, unknown
     stars_part = { stars: { ...(await starStatus(caller.userId)), credited } };
   }
 
-  const status = await accountStatus(caller.userId, settings, money);
+  const status = await accountStatus(caller.userId, settings);
   return json({
     progress: await childProgress(caller.userId, settings, { ...status, stars_enabled: opts.stars_enabled }).catch(() => null),
     ok: true,
@@ -125,7 +106,7 @@ export default async function handler(req: Request, body: Record<string, unknown
       const { count, ...shown } = team;
       return { team: { ...shown, reached_now: newDay && reachedNow(count - 1, count, team.of) } };
     })()),
-    ...withoutAuraForm(withoutMoney({ ...status, ...money_part }, money), opts.stars_enabled),
+    ...withoutAuraForm(status, opts.stars_enabled),
     ...stars_part,
   });
 }

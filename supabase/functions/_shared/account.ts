@@ -1,18 +1,22 @@
-// Kontostand, Serie und Verdienst-Berechnung für ein Kind (liest mit service_role).
+// Serie, Lerntage und Aura-Form für ein Kind (liest mit service_role).
+// Seit dem 5.12.2026 wird hier kein Geld mehr berechnet oder gebucht. Die Tabelle `ledger` bleibt
+// unverändert erhalten („Nichts geht verloren“); ihre alten Tagesbuchungen zählen weiter als Lerntage.
 import { db, type FamilySettings } from "./db.ts";
 import { HttpError } from "./http.ts";
 import { addDays, berlinToday } from "./dates.ts";
-import { computeEarning, currentStreak, type LedgerEntry } from "./earnings.ts";
+import { currentStreak, type LedgerEntry } from "./streak.ts";
 import { auraForm } from "./aura_form.ts";
 
+/** Historische Tagesbuchungen (nur lesen, nur für die Serie). */
 export async function loadLedgerWindow(childId: string, today: string): Promise<LedgerEntry[]> {
   const { data, error } = await db()
     .from("ledger")
     .select("date, kind, cents")
     .eq("child_id", childId)
+    .eq("kind", "day")
     .gte("date", addDays(today, -410))
     .lte("date", today);
-  if (error) throw new HttpError(500, "Das Konto konnte nicht geladen werden.", error.message);
+  if (error) throw new HttpError(500, "Die Lerntage konnten nicht geladen werden.", error.message);
   return (data ?? []) as LedgerEntry[];
 }
 
@@ -30,13 +34,7 @@ export async function loadHolidays(state: string, today: string, childId?: strin
   return [...new Set([...(data ?? []), ...(child.data ?? [])].map((r) => r.date as string))];
 }
 
-export async function balanceOf(childId: string): Promise<{ balance: number; paidOut: number }> {
-  const { data, error } = await db().from("balances").select("balance_cents, paid_out_cents").eq("child_id", childId).maybeSingle();
-  if (error) throw new HttpError(500, "Der Kontostand konnte nicht geladen werden.", error.message);
-  return { balance: data?.balance_cents ?? 0, paidOut: data?.paid_out_cents ?? 0 };
-}
-
-/** Tage mit mindestens einer abgeschlossenen Einheit (unabhängig vom Taschengeld). */
+/** Tage mit mindestens einer abgeschlossenen Einheit. */
 export async function loadLearnedDays(childId: string, today: string): Promise<string[]> {
   const { data, error } = await db()
     .from("sessions")
@@ -49,53 +47,34 @@ export async function loadLearnedDays(childId: string, today: string): Promise<s
   return [...new Set((data ?? []).map((r) => r.date as string))];
 }
 
-/** Lerntage als Tagesbuchungen für die Serien-Logik: abgeschlossene Einheiten plus frühere Tagesbuchungen. */
+/** Lerntage für die Serien-Logik: abgeschlossene Einheiten plus historische Tagesbuchungen. */
 export function learnedEntries(learnedDays: string[], ledger: LedgerEntry[]): LedgerEntry[] {
   const days = new Set([...learnedDays, ...ledger.filter((e) => e.kind === "day").map((e) => e.date)]);
   return [...days].map((date) => ({ date, kind: "day" as const, cents: 0 }));
 }
 
-export async function accountStatus(childId: string, settings: FamilySettings, moneyEnabled: boolean) {
+export async function accountStatus(childId: string, settings: FamilySettings) {
   const today = berlinToday();
-  const [ledger, holidays, bal, learnedDays] = await Promise.all([
+  const [ledger, holidays, learnedDays] = await Promise.all([
     loadLedgerWindow(childId, today),
     loadHolidays(settings.school_state, today, childId),
-    balanceOf(childId),
     loadLearnedDays(childId, today),
   ]);
   const learned = learnedEntries(learnedDays, ledger);
   return {
     today,
-    money_enabled: moneyEnabled,
-    balance_cents: bal.balance,
-    paid_out_cents: bal.paidOut,
-    // Serie = Lerntage am Stück (zählt auch ohne Taschengeld)
+    // Serie = Lerntage am Stück
     streak: currentStreak(today, learned, holidays),
-    // Serie laut Buchungen: Grundlage für den Serienbonus, wenn Taschengeld an ist
-    money_streak: currentStreak(today, ledger, holidays),
     done_today: learned.some((e) => e.date === today),
-    // Aura-Form 0–100 % (reine Anzeige, nur mit Aura Farming sichtbar, siehe withoutAuraForm)
+    // Aura-Form 0–100 % (reine Anzeige; dem Kind nur mit Aura Farming, siehe withoutAuraForm)
     aura_form: auraForm(today, learned.map((e) => e.date), holidays),
   };
 }
 
-/** Für Antworten an Kind und Eltern: ohne Taschengeld keine Beträge. */
-export function withoutMoney<T extends Record<string, unknown>>(status: T, moneyEnabled: boolean): T {
-  if (moneyEnabled) return status;
-  const copy: Record<string, unknown> = { ...status };
-  for (const k of ["balance_cents", "paid_out_cents", "money_streak", "credited_cents", "bonus_cents"]) delete copy[k];
-  return copy as T;
-}
-
-/** Ohne Aura Farming keine Aura-Form. */
+/** Für Antworten an das Kind: ohne Aura Farming keine Aura-Form. */
 export function withoutAuraForm<T extends Record<string, unknown>>(status: T, starsEnabled: boolean): T {
   if (starsEnabled) return status;
   const copy: Record<string, unknown> = { ...status };
   delete copy.aura_form;
   return copy as T;
-}
-
-export async function earningFor(childId: string, settings: FamilySettings, today = berlinToday()) {
-  const [ledger, holidays] = await Promise.all([loadLedgerWindow(childId, today), loadHolidays(settings.school_state, today, childId)]);
-  return computeEarning({ today, settings, ledger, holidays });
 }

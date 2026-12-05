@@ -130,9 +130,9 @@ function WishFields(p: {
   return (
     <>
       <label htmlFor={`t-${p.id}`}>Wunsch</label>
-      <input id={`t-${p.id}`} type="text" maxLength={60} value={p.title} onChange={(e) => p.setTitle(e.target.value)} placeholder="z. B. Kinoabend" required />
+      <input id={`t-${p.id}`} type="text" maxLength={60} value={p.title} onChange={(e) => p.setTitle(e.target.value)} placeholder="z. B. 5 € Taschengeld" required />
       <label htmlFor={`e-${p.id}`}>Emoji <span className="hint-label">(optional)</span></label>
-      <input id={`e-${p.id}`} type="text" maxLength={8} value={p.emoji} onChange={(e) => p.setEmoji(e.target.value)} placeholder="🎬" />
+      <input id={`e-${p.id}`} type="text" maxLength={8} value={p.emoji} onChange={(e) => p.setEmoji(e.target.value)} placeholder="💶" />
       <label htmlFor={`s-${p.id}`}>Preis in {AURA}</label>
       <input id={`s-${p.id}`} type="number" min={1} max={10000} value={p.stars} onChange={(e) => p.setStars(e.target.value)} required />
     </>

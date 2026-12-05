@@ -436,3 +436,6 @@ input.file-input:disabled + .file-button { opacity: 0.55; cursor: default; }
 .aura-form { margin: 12px 0 4px; }
 .aura-form .meter { height: 12px; border-radius: 6px; }
 .aura-form .meter span { background: var(--accent); border-radius: 6px; }
+
+/* Elternübersicht: Aura statt Kontostand */
+.parent-aura { gap: 12px; align-items: baseline; flex-wrap: wrap; margin: 8px 0 0; }

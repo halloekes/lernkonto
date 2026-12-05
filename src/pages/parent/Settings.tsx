@@ -1,6 +1,5 @@
 // Einstellungen: Optionen pro Kind (nur für Kinder, die man verwaltet) und familienweite Werte (nur Hauptkonto).
 import { useEffect, useState, type FormEvent } from "react";
-import { euro, parseEuro } from "../../lib/format";
 import { supabase, type Profile } from "../../lib/supabase";
 import type { Child } from "./Parent";
 import { AURA, AURA_SYSTEM } from "../../lib/wording";
@@ -9,10 +8,6 @@ import { parsePriceRows, priceRows, type PriceRow, type PriceTable } from "../..
 
 interface S {
   family_id: string;
-  cents_per_day: number;
-  streak_days: number;
-  streak_bonus_cents: number;
-  weekly_cap_cents: number;
   exam_lead_days: number;
   photo_required_subjects: string[];
   daily_ai_call_limit: number;
@@ -43,9 +38,10 @@ export default function Settings({ profile, children, onChanged }: { profile: Pr
   );
 }
 
-type Option = "money_enabled" | "stars_enabled";
+// Taschengeld gibt es seit dem 5.12.2026 nur noch als Wunsch auf der Wunschliste; der frühere Schalter
+// (child_settings.money_enabled) bleibt in der Datenbank, wird aber nicht mehr angezeigt.
+type Option = "stars_enabled";
 const OPTION_LABEL: Record<Option, string> = {
-  money_enabled: "Taschengeld anzeigen und verbuchen",
   stars_enabled: `${AURA_SYSTEM} (${AURA} und Wunschliste)`,
 };
 
@@ -98,10 +94,6 @@ function FamilySettings({ profile }: { profile: Profile }) {
       const d = data as S;
       setS(d);
       setForm({
-        cents_per_day: euro(d.cents_per_day).replace(" €", ""),
-        streak_bonus_cents: euro(d.streak_bonus_cents).replace(" €", ""),
-        weekly_cap_cents: euro(d.weekly_cap_cents).replace(" €", ""),
-        streak_days: String(d.streak_days),
         exam_lead_days: String(d.exam_lead_days),
         daily_ai_call_limit: String(d.daily_ai_call_limit),
         photo_required_subjects: d.photo_required_subjects.join(", "),
@@ -118,23 +110,18 @@ function FamilySettings({ profile }: { profile: Profile }) {
     setMsg("");
     setError("");
     if (!s) return;
-    const money = ["cents_per_day", "streak_bonus_cents", "weekly_cap_cents"].map((k) => parseEuro(form[k].replace(/\./g, "")));
-    const ints = ["streak_days", "exam_lead_days", "daily_ai_call_limit"].map((k) => Number(form[k]));
+    const ints = ["exam_lead_days", "daily_ai_call_limit"].map((k) => Number(form[k]));
     const stars = STAR_FIELDS.map((k) => Number(form[k]));
-    if (money.some((v) => v === null) || ints.some((v) => !Number.isInteger(v) || v < 1) || stars.some((v) => !Number.isInteger(v) || v < 0)) {
-      return setError("Bitte prüf die Eingaben: Beträge wie 1,00 und ganze Zahlen.");
+    if (ints.some((v) => !Number.isInteger(v) || v < 1) || stars.some((v) => !Number.isInteger(v) || v < 0)) {
+      return setError("Bitte prüf die Eingaben: nur ganze Zahlen.");
     }
     if (stars[4] < 1 || stars[4] > 7) return setError("Das Wochenziel liegt zwischen 1 und 7 Lerntagen.");
     const teamUnits = Number(form.team_goal_units);
     if (!Number.isInteger(teamUnits) || teamUnits < 1 || teamUnits > 50) return setError("Das Teamziel liegt zwischen 1 und 50 Einheiten pro Woche.");
     if ((form.team_goal_reward ?? "").trim().length > 80) return setError("Die Teamziel-Belohnung hat höchstens 80 Zeichen.");
     const patch = {
-      cents_per_day: money[0],
-      streak_bonus_cents: money[1],
-      weekly_cap_cents: money[2],
-      streak_days: ints[0],
-      exam_lead_days: ints[1],
-      daily_ai_call_limit: ints[2],
+      exam_lead_days: ints[0],
+      daily_ai_call_limit: ints[1],
       photo_required_subjects: form.photo_required_subjects.split(",").map((x) => x.trim()).filter(Boolean),
       ...Object.fromEntries(STAR_FIELDS.map((k, i) => [k, stars[i]])),
       team_goal_enabled: teamOn,
@@ -159,10 +146,7 @@ function FamilySettings({ profile }: { profile: Profile }) {
     <form className="page" onSubmit={save}>
       <h2>Für die ganze Familie</h2>
       {!owner && <p className="muted small">Diese Werte kann nur das Hauptkonto der Familie ändern.</p>}
-      {field("cents_per_day", "Taschengeld pro Lerntag (€)")}
-      {field("streak_days", "Serie: Bonus alle … Schultage")}
-      {field("streak_bonus_cents", "Serienbonus (€)")}
-      {field("weekly_cap_cents", "Höchstens pro Woche (€)", "(Mo–So, Tagesbetrag + Bonus)")}
+      <h3>{AURA_SYSTEM}</h3>
       {field("week_goal_days", "Wochenziel: Lerntage pro Woche (Mo–So)")}
       {field("stars_per_unit", `${AURA} pro Lerntag`)}
       {field("stars_exam_bonus", `Zusätzliche ${AURA} fürs Üben auf eine Klassenarbeit`)}

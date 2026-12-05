@@ -1,7 +1,7 @@
 // Sterne (SPEC-belohnungen 3): fürs Dranbleiben, nie für Richtigkeit. Buchen nur über book_stars (SQL,
 // transaktional, einmal pro Tag bzw. Woche). Reine Rechenfunktionen hier, damit sie testbar sind.
 import { db, type FamilySettings } from "./db.ts";
-import { addDays, weekStart } from "./dates.ts";
+import { addDays, berlinToday, weekStart } from "./dates.ts";
 import { HttpError } from "./http.ts";
 import { AURA } from "./wording.ts";
 
@@ -23,21 +23,34 @@ export function starsForUnit(settings: FamilySettings, isExam: boolean, weekCoun
   };
 }
 
+const EARNED_KINDS = new Set(["unit", "exam_bonus", "week_goal", "blitz"]);
+
+/** Gutschriften dieser Woche (Mo–So): Einheiten, Prüfungsbonus, Wochenziel, Blitzrunde. Einlösungen,
+ *  Rückgaben und Korrekturen zählen nicht – „+X Aura diese Woche“ zeigt nur Verdientes. */
+export function auraThisWeek(today: string, rows: { date: string; kind: string; stars: number }[]): number {
+  const monday = weekStart(today);
+  const sunday = addDays(monday, 6);
+  return rows.filter((r) => EARNED_KINDS.has(r.kind) && r.date >= monday && r.date <= sunday).reduce((s, r) => s + r.stars, 0);
+}
+
 export interface StarStatus {
   balance: number;
   reserved: number;
+  /** Gutschriften dieser Woche */
+  week: number;
 }
 
 /** Stand = Summe aller Buchungen; reserviert = Sterne offener Einlösungen (sind schon abgezogen). */
-export async function starStatus(childId: string): Promise<StarStatus> {
+export async function starStatus(childId: string, today = berlinToday()): Promise<StarStatus> {
   const [{ data: rows, error }, { data: open, error: e2 }] = await Promise.all([
-    db().from("star_ledger").select("stars").eq("child_id", childId),
+    db().from("star_ledger").select("stars, kind, date").eq("child_id", childId),
     db().from("wish_redemptions").select("stars").eq("child_id", childId).eq("status", "requested"),
   ]);
   if (error || e2) throw new HttpError(500, `Die ${AURA} konnte nicht geladen werden.`, (error ?? e2)?.message);
   return {
     balance: (rows ?? []).reduce((s, r) => s + (r.stars as number), 0),
     reserved: (open ?? []).reduce((s, r) => s + (r.stars as number), 0),
+    week: auraThisWeek(today, (rows ?? []) as { date: string; kind: string; stars: number }[]),
   };
 }
 

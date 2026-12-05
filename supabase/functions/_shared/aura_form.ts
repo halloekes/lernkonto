@@ -10,7 +10,7 @@
 // gelernter Zähltage / 55. Nach einer Pause sinkt die Form also schrittweise, jeder Lerntag hebt sie
 // spürbar. Über Ferien bleibt sie stehen. Ohne Daten: 0 %.
 import { addDays } from "./dates.ts";
-import { isSchoolDay } from "./earnings.ts";
+import { isSchoolDay } from "./streak.ts";
 
 export const FORM_DAYS = 10;
 const MAX_LOOKBACK_DAYS = 400;

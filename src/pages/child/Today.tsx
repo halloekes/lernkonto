@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../lib/api";
-import { berlinHour, dayWord, euro, shortDate } from "../../lib/format";
+import { berlinHour, dayWord, shortDate } from "../../lib/format";
 import { supabase, type Profile } from "../../lib/supabase";
 import { SUBJECTS } from "./subjects";
 import { subjectsOfDay } from "../../lib/school";
@@ -24,14 +24,12 @@ interface Exam {
 
 interface TodayStatus {
   today: string;
-  money_enabled?: boolean;
   stars?: Stars;
   aura_form?: number;
   reactions_new?: ChildReaction[];
   blitz?: { available: boolean; done_today: boolean; best: number | null } | null;
   team?: { units: number; of: number; reward: string | null; reached: boolean } | null;
   look?: { theme: string; avatar: string | null };
-  balance_cents?: number;
   streak: number;
   done_today: boolean;
   after_15: boolean;
@@ -115,9 +113,6 @@ export default function Today({ profile }: { profile: Profile }) {
           <>
             <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
               <div className="row" style={{ gap: 14, alignItems: "baseline", flexWrap: "wrap" }}>
-                {status.money_enabled && status.balance_cents !== undefined && (
-                  <div className="balance"><span className="marker">{euro(status.balance_cents)}</span></div>
-                )}
                 {status.stars && (
                   <Link to="/wuensche" className="balance star-chip" aria-label={`${AURA_SYSTEM}: ${aura(status.stars.balance)}, zu deinen Wünschen`} style={{ textDecoration: "none", color: "inherit" }}>
                     <span className="aura-title">{AURA_SYSTEM}</span>
@@ -166,7 +161,7 @@ export default function Today({ profile }: { profile: Profile }) {
       <section className="page">
         <h2>Was nimmst du dir vor?</h2>
         {status?.done_today && (
-          <p className="muted small">Für heute hast du dein Geld schon verdient. Üben kannst du trotzdem so viel du willst – das bringt dich auf deiner Stufe weiter.</p>
+          <p className="muted small">Deinen Lerntag hast du heute schon geschafft. Üben kannst du trotzdem so viel du willst – das bringt dich auf deiner Stufe weiter.</p>
         )}
         {useSchool && school?.lesson_day && (
           <p className="muted small">{isToday ? "Deine Fächer heute" : `Deine Fächer vom ${shortDate(school.lesson_day)}`}:</p>

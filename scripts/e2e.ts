@@ -1,5 +1,5 @@
 // Ende-zu-Ende-Abnahmetest Phase 1 gegen das echte Projekt (nur vor echten Daten bzw. mit Testfamilie).
-// Prüft: komplette Einheit inkl. KI, Gutschrift, zweite Einheit bucht nichts, Musterlösung über keine API
+// Prüft: komplette Einheit inkl. KI, kein Geld in Antworten und ledger, zweite Einheit ist kein neuer Lerntag, Musterlösung über keine API
 // lesbar, keine Fotos der Geschwisterkind lesbar, niemand kann Fotos löschen, EXIF-Fotos werden abgelehnt.
 //
 // Env: E2E_SETUP_CODE (Einmal-Code für die Testfamilie), E2E_PASSWORD, E2E_IMG_STOFF, E2E_IMG_WEG
@@ -191,10 +191,10 @@ const done = await api(kid, "complete", {
   summary: "Man muss die Brüche erst auf den gleichen Nenner bringen, dann addiert man nur die Zähler und kürzt am Ende.",
 });
 check(done.status === 200 && done.data.ok === true, "Zusammenfassung akzeptiert");
-check(done.data.credited_cents === 100 && done.data.balance_cents === 100, "Gutschrift 1,00 € erscheint");
+check(!JSON.stringify(done.data).includes("cents"), "Kein Geld in der Antwort (Taschengeld nur noch als Wunsch)");
 check(done.data.streak === 1 && done.data.done_today === true, "Serie 1, heute geschafft");
 const again = await api(kid, "complete", { session_id: sid, summary: "nochmal" });
-check(again.data.already_completed === true && again.data.balance_cents === 100, "Doppelter Abschluss bucht nicht doppelt");
+check(again.data.already_completed === true, "Doppelter Abschluss: schon abgeschlossen");
 console.log(`  Einheit 1 (API-Zeit): ${Math.round((Date.now() - t1) / 1000)} s`);
 
 // ---------------------------------------------------------------- Einheit 2 am selben Tag (Englisch, ohne Pflichtfoto)
@@ -215,10 +215,9 @@ const done2 = await api(kid, "complete", {
   summary: "Unregelmäßige Verben haben im simple past eine eigene Form, zum Beispiel go wird zu went und see zu saw.",
 });
 check(done2.data.ok === true, "Einheit 2 abgeschlossen");
-check(done2.data.credited_cents === 0 && done2.data.already_booked_today === true, "Zweite Einheit am selben Tag bucht nichts");
-check(done2.data.balance_cents === 100, "Kontostand bleibt 1,00 €");
+check(done2.data.already_booked_today === true, "Zweite Einheit am selben Tag: kein neuer Lerntag");
 const ledger = await parent.from("ledger").select("kind, cents").eq("kind", "day");
-check(ledger.data!.length === 1, "Genau eine Tagesbuchung im Ledger");
+check(ledger.data!.length === 0, "Keine Buchung im ledger (Geld wird nicht mehr gebucht)");
 
 // ---------------------------------------------------------------- Fotos: Geschwisterkind und Löschen
 const photos = await parent.from("session_photos").select("storage_path").eq("session_id", sid);
@@ -244,12 +243,8 @@ const overwrite = await kid.storage.from("photos").upload(path, new Blob([weg], 
 const after = await parent.storage.from("photos").download(path);
 check(overwrite.error !== null && after.data!.size === stoff.length, "Fotos können nicht überschrieben werden");
 
-// ---------------------------------------------------------------- Eltern: Auszahlen
+// ---------------------------------------------------------------- Auszahlen gibt es in der App nicht mehr; die Datenbankfunktion bleibt geschützt
 const childId = (await kid.auth.getUser()).data.user!.id;
-const pay = await parent.rpc("pay_out", { p_child: childId });
-check(pay.data === 100, "Auszahlung bucht 1,00 €");
-const bal = await parent.from("balances").select("balance_cents, paid_out_cents").eq("child_id", childId).single();
-check(bal.data!.balance_cents === 0 && bal.data!.paid_out_cents === 100, "Kontostand 0, ausgezahlt 1,00 €");
 const kidPay = await kid.rpc("pay_out", { p_child: childId });
 check(kidPay.error !== null, "Kind kann nicht auszahlen");
 

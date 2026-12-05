@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, streamExplain } from "../../lib/api";
-import { dayWord, euro } from "../../lib/format";
+import { dayWord } from "../../lib/format";
 import { prepareImage, uploadPhoto, type PreparedImage } from "../../lib/image";
 import { supabase, type Profile } from "../../lib/supabase";
 import { ReadAloud } from "../../components/ReadAloud";
@@ -46,11 +46,7 @@ interface Task {
 interface CompleteResult {
   ok: boolean;
   kommentar: string;
-  credited_cents?: number;
-  bonus_cents?: number;
   already_booked_today?: boolean;
-  balance_cents?: number;
-  money_enabled?: boolean;
   stars?: Stars;
   blitz_available?: boolean;
   team?: { units: number; of: number; reward: string | null; reached: boolean; reached_now: boolean };
@@ -250,20 +246,10 @@ export default function Unit({ profile }: { profile: Profile }) {
                   {result.stars.credited.week_goal && <> und Wochenziel geschafft <span className="marker">{auraPlus(result.stars.credited.week_goal)}</span> 🏁</>}
                 </p>
               )}
-              {!result.money_enabled ? (
-                result.stars ? null : result.already_booked_today
+              {result.stars ? null : result.already_booked_today
                   ? <p>Heute hattest du schon eine Einheit geschafft – stark, dass du noch mehr geübt hast. Das zählt für deine Stufe!</p>
-                  : <p className="earned"><span className="marker">Lerntag geschafft ✓</span></p>
-              ) : result.already_booked_today ? (
-                <p>Für heute hattest du dein Geld schon verdient – trotzdem stark, dass du noch geübt hast. Das zählt für deine Stufe!</p>
-              ) : (
-                <p className="earned">
-                  <span className="marker">+{euro(result.credited_cents ?? 0)}</span>
-                  {(result.bonus_cents ?? 0) > 0 && <> und Serienbonus <span className="marker">+{euro(result.bonus_cents ?? 0)}</span> 🎁</>}
-                </p>
-              )}
+                  : <p className="earned"><span className="marker">Lerntag geschafft ✓</span></p>}
               <p className="stats">
-                {result.money_enabled && result.balance_cents !== undefined && <span>Kontostand: <strong>{euro(result.balance_cents)}</strong></span>}
                 {result.stars && <span>Aura-Stand: <strong>{auraBadge(result.stars.balance)}</strong></span>}
                 <span>Serie: <strong>🔥 {result.streak ?? 0} {dayWord(result.streak ?? 0)}</strong></span>
               </p>

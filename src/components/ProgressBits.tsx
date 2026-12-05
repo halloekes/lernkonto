@@ -1,5 +1,4 @@
-// Anzeige der Spielelemente: Wochenleiste, Weg zum Bonus bzw. Wochenziel, Stufe, Sticker.
-import { euro } from "../lib/format";
+// Anzeige der Spielelemente: Wochenleiste, Wochenziel, Stufe, Sticker.
 import type { Goal, Progress } from "../lib/progress";
 import { auraPlus } from "../lib/wording";
 
@@ -21,31 +20,20 @@ export function WeekStrip({ week }: { week: Progress["week"] }) {
   );
 }
 
-/** Punkte-Weg: mit Taschengeld zum Serienbonus, ohne Taschengeld zum Wochenziel (ohne Betrag). */
-export function GoalPath({ goal, doneToday }: { goal: Goal; doneToday: boolean }) {
+/** Punkte-Weg zum Wochenziel, mit Aura Farming samt Aura-Betrag. */
+export function GoalPath({ goal }: { goal: Goal; doneToday?: boolean }) {
   const full = goal.filled === goal.of;
-  let text: string;
-  if (goal.kind === "week") {
-    const prize = goal.stars ? ` (${auraPlus(goal.stars)})` : "";
-    text = full
-      ? `Wochenziel geschafft!${goal.stars ? ` ${auraPlus(goal.stars)}` : ""} 🏁`
-      : goal.days_left === 1
-        ? `Noch 1 Lerntag bis zum Wochenziel${prize} 🏁`
-        : `Noch ${goal.days_left} Lerntage bis zum Wochenziel${prize}`;
-  } else {
-    const cents = goal.bonus_cents;
-    text = full && doneToday
-      ? `Serienbonus geholt: +${euro(cents)} 🎁`
-      : goal.days_left === 1
-        ? `Noch 1 Lerntag bis zum Bonus (+${euro(cents)}) 🎁`
-        : `Noch ${goal.days_left} Lerntage bis zum Bonus (+${euro(cents)})`;
-  }
-  const prize = goal.kind === "week" ? "🏁" : "🎁";
+  const prize = goal.stars ? ` (${auraPlus(goal.stars)})` : "";
+  const text = full
+    ? `Wochenziel geschafft!${goal.stars ? ` ${auraPlus(goal.stars)}` : ""} 🏁`
+    : goal.days_left === 1
+      ? `Noch 1 Lerntag bis zum Wochenziel${prize} 🏁`
+      : `Noch ${goal.days_left} Lerntage bis zum Wochenziel${prize}`;
   return (
     <div className="bonus">
       <div className="bonus-dots" aria-hidden="true">
         {Array.from({ length: goal.of }, (_, i) => (
-          <span key={i} className={i < goal.filled ? "on" : ""}>{i === goal.of - 1 ? prize : ""}</span>
+          <span key={i} className={i < goal.filled ? "on" : ""}>{i === goal.of - 1 ? "🏁" : ""}</span>
         ))}
       </div>
       <p className="small muted" style={{ margin: "4px 0 0" }}>{text}</p>

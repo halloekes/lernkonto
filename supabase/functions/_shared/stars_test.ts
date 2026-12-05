@@ -1,11 +1,10 @@
 // Sterne: fürs Dranbleiben, nie für Richtigkeit (SPEC-belohnungen 3).
 import { assertEquals } from "jsr:@std/assert@1";
-import { learnedThisWeek, starsForUnit } from "./stars.ts";
-import { goalsFor } from "./progress.ts";
+import { auraThisWeek, learnedThisWeek, starsForUnit } from "./stars.ts";
 import type { FamilySettings } from "./db.ts";
 
 const settings: FamilySettings = {
-  family_id: "f", cents_per_day: 100, streak_days: 5, streak_bonus_cents: 200, weekly_cap_cents: 700, exam_lead_days: 10,
+  family_id: "f", exam_lead_days: 10,
   photo_required_subjects: [], daily_ai_call_limit: 40, school_state: "SN",
   stars_per_unit: 10, stars_exam_bonus: 5, stars_week_goal: 20, stars_blitz_per_correct: 2, week_goal_days: 5,
   team_goal_enabled: false, team_goal_units: 8, team_goal_reward: null,
@@ -26,15 +25,18 @@ Deno.test("Sterne je Einheit: Grundwert, Prüfungsbonus nur bei Prüfungsvorbere
   assertEquals(starsForUnit({ ...settings, week_goal_days: 3 }, false, 3).week, 20);
 });
 
-Deno.test("Ziele: Geld → Bonusweg; Sterne → Wochenziel mit Sternen; beides → beide; nichts → Wochenziel ohne Betrag", () => {
-  const st = { money_streak: 2, done_today: false };
-  const week = { filled: 2, of: 5, days_left: 3 };
-  assertEquals(goalsFor(settings, { money_enabled: false, stars_enabled: false }, st, week), [{ kind: "week", ...week }]);
-  assertEquals(goalsFor(settings, { money_enabled: false, stars_enabled: true }, st, week), [{ kind: "week", ...week, stars: 20 }]);
-  const money = goalsFor(settings, { money_enabled: true, stars_enabled: false }, st, week);
-  assertEquals(money.map((g) => g.kind), ["bonus"]);
-  const both = goalsFor(settings, { money_enabled: true, stars_enabled: true }, st, week);
-  assertEquals(both.map((g) => g.kind), ["bonus", "week"]);
-  // ohne Geld nirgends ein Betrag in Cent
-  for (const g of goalsFor(settings, { money_enabled: false, stars_enabled: true }, st, week)) assertEquals("bonus_cents" in g, false);
+Deno.test("Aura diese Woche: nur Gutschriften Mo–So, Einlösungen und Korrekturen zählen nicht", () => {
+  // Do, 3.12.2026: Woche 30.11.–6.12.
+  const rows = [
+    { date: "2026-11-27", kind: "unit", stars: 10 }, // Vorwoche
+    { date: "2026-11-30", kind: "unit", stars: 10 },
+    { date: "2026-11-30", kind: "week_goal", stars: 20 }, // Wochenziel steht auf dem Montag
+    { date: "2026-12-02", kind: "exam_bonus", stars: 5 },
+    { date: "2026-12-03", kind: "blitz", stars: 4 },
+    { date: "2026-12-03", kind: "redeem", stars: -30 },
+    { date: "2026-12-03", kind: "redeem_cancel", stars: 30 },
+    { date: "2026-12-03", kind: "correction", stars: 7 },
+  ];
+  assertEquals(auraThisWeek("2026-12-03", rows), 39);
+  assertEquals(auraThisWeek("2026-12-03", []), 0);
 });

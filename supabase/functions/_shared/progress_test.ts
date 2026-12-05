@@ -1,8 +1,9 @@
 // Spielelemente: belohnen Dranbleiben, nie Richtigkeit.
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { bestStreak, bonusProgress, levelFor, stickers, weekStrip, weeklyGoal } from "./progress.ts";
-import { learnedEntries, withoutMoney } from "./account.ts";
-import type { LedgerEntry } from "./earnings.ts";
+import { bestStreak, goalsFor, levelFor, stickers, weekStrip, weeklyGoal } from "./progress.ts";
+import { learnedEntries, withoutAuraForm } from "./account.ts";
+import type { FamilySettings } from "./db.ts";
+import type { LedgerEntry } from "./streak.ts";
 
 const day = (date: string): LedgerEntry => ({ date, kind: "day", cents: 100 });
 
@@ -14,12 +15,11 @@ Deno.test("Wochenleiste: Mo–Fr, verpasst/geschafft/offen/kommend, Feiertag fre
   assertEquals(w2.map((d) => `${d.label}:${d.state}`), ["Mo:missed", "Di:done", "Mi:missed", "Do:missed", "Fr:missed", "So:done"]);
 });
 
-Deno.test("Weg zum Bonus (alle 5 Tage)", () => {
-  assertEquals(bonusProgress(0, 5, false), { filled: 0, of: 5, days_left: 5 });
-  assertEquals(bonusProgress(4, 5, false), { filled: 4, of: 5, days_left: 1 }); // heute lernen = Bonus
-  assertEquals(bonusProgress(5, 5, true), { filled: 5, of: 5, days_left: 5 }); // Bonus heute geholt
-  assertEquals(bonusProgress(7, 5, true), { filled: 2, of: 5, days_left: 3 });
-  assertEquals(bonusProgress(3, 0, false), null);
+Deno.test("Ziel: immer das Wochenziel, mit Aura nur bei Aura Farming, kein Euro-Bonus mehr", () => {
+  const settings = { stars_week_goal: 20 } as FamilySettings;
+  const week = { filled: 2, of: 4, days_left: 2 };
+  assertEquals(goalsFor(settings, { stars_enabled: true }, week), [{ kind: "week", ...week, stars: 20 }]);
+  assertEquals(goalsFor(settings, { stars_enabled: false }, week), [{ kind: "week", ...week }]);
 });
 
 Deno.test("Stufen nach Anzahl Einheiten", () => {
@@ -68,11 +68,10 @@ Deno.test("Sticker und Stufen benutzen kein ⭐ (Sterne sind eine eigene, schalt
   assert(!JSON.stringify(levelFor(200)).includes("⭐"));
 });
 
-Deno.test("Ohne Taschengeld keine Beträge in der Antwort, mit Taschengeld unverändert", () => {
-  const st = { today: "2026-12-03", streak: 2, balance_cents: 500, paid_out_cents: 100, money_streak: 1, credited_cents: 100, bonus_cents: 0, done_today: true };
-  const off = withoutMoney(st, false) as Record<string, unknown>;
-  for (const k of ["balance_cents", "paid_out_cents", "money_streak", "credited_cents", "bonus_cents"]) assert(!(k in off), k);
+Deno.test("Ohne Aura Farming keine Aura-Form in der Antwort ans Kind", () => {
+  const st = { today: "2026-12-03", streak: 2, done_today: true, aura_form: 35 };
+  const off = withoutAuraForm(st, false) as Record<string, unknown>;
+  assert(!("aura_form" in off));
   assertEquals(off.streak, 2);
-  assert(!JSON.stringify(off).includes("cents"));
-  assertEquals(withoutMoney(st, true), st);
+  assertEquals(withoutAuraForm(st, true), st);
 });
