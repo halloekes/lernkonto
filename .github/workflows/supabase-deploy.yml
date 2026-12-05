@@ -14,8 +14,10 @@ on:
     paths: ["supabase/migrations/**", "supabase/functions/**", "supabase/tests/**", "scripts/integration-test.ts", "scripts/mock-beste-schule*.ts", "scripts/mock-anthropic.ts", "scripts/click-test.mjs", ".github/workflows/supabase-deploy.yml"]
   workflow_dispatch:
 
+# main (deployt) läuft immer nacheinander; Testläufe auf anderen Branches deployen nie und bekommen
+# je Branch eine eigene Warteschlange, damit sie sich nicht gegenseitig verdrängen.
 concurrency:
-  group: supabase-deploy
+  group: ${{ github.ref == 'refs/heads/main' && 'supabase-deploy' || format('supabase-test-{0}', github.ref) }}
   cancel-in-progress: false
 
 jobs:
