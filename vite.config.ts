@@ -11,7 +11,7 @@ export default defineConfig({
     { name: "app-name", transformIndexHtml: (html: string) => html.split("%APP_NAME%").join(APP_NAME) },
     VitePWA({
       registerType: "autoUpdate",
-      includeAssets: ["icon.svg", "apple-touch-icon.png"],
+      includeAssets: ["icon-192.png", "apple-touch-icon-180.png", "sigma-brain-logo.png"],
       manifest: {
         name: APP_NAME,
         short_name: APP_NAME,
@@ -20,8 +20,9 @@ export default defineConfig({
         start_url: "/lernkonto/",
         scope: "/lernkonto/",
         display: "standalone",
-        background_color: "#fbfaf5",
-        theme_color: "#fbfaf5",
+        // passend zum Symbol (Hintergrund des gelieferten Symbolsatzes)
+        background_color: "#F6F3EA",
+        theme_color: "#F6F3EA",
         icons: [
           { src: "icon-192.png", sizes: "192x192", type: "image/png" },
           { src: "icon-512.png", sizes: "512x512", type: "image/png" },

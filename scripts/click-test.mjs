@@ -93,13 +93,16 @@ async function session(email, opts, init) {
   if (!sawLogin) {
     sawLogin = true;
     await page.waitForSelector("#email");
-    check("App-Name: Titel und Anmeldung zeigen „Sigma Brain“", (await page.title()) === "Sigma Brain" && (await page.innerText("h1")).includes("Sigma Brain"), await page.title());
+    check("App-Name: Titel und Anmeldung zeigen „Sigma Brain“", (await page.title()) === "Sigma Brain" && (await page.innerText("h1")).includes("Sigma Brain") && (await page.locator(".app-logo img").count()) === 1, await page.title());
     const manifest = await page.evaluate(async () => {
       const href = document.querySelector("link[rel=manifest]")?.getAttribute("href");
       return href ? await (await fetch(href)).json() : null;
     });
     check("App-Name: Manifest mit name/short_name „Sigma Brain“ und Symbolen",
-      manifest?.name === "Sigma Brain" && manifest?.short_name === "Sigma Brain" && manifest.icons.some((i) => i.purpose === "maskable" && i.src.includes("maskable")), JSON.stringify(manifest));
+      manifest?.name === "Sigma Brain" && manifest?.short_name === "Sigma Brain" && manifest.background_color === "#F6F3EA" && manifest.theme_color === "#F6F3EA" &&
+        ["icon-192.png", "icon-512.png"].every((n) => manifest.icons.some((i) => i.src.endsWith(n) && i.purpose !== "maskable")) &&
+        manifest.icons.some((i) => i.purpose === "maskable" && i.src.endsWith("icon-maskable-512.png")) &&
+        (await page.evaluate(() => document.querySelector("link[rel=apple-touch-icon]")?.getAttribute("href") ?? "")).endsWith("apple-touch-icon-180.png"), JSON.stringify(manifest));
   }
   await page.fill("#email", email);
   await page.fill("#pw", pw);
@@ -194,6 +197,7 @@ try {
     await page.goto(BASE + "#/eltern/einstellungen");
     const sw = page.locator("input[role='switch']").first();
     await sw.waitFor();
+    await page.waitForSelector("text=Aura pro Lerntag"); // Familienwerte laden getrennt
     check("Einstellungen: Schalter „Aura Farming (Aura und Wunschliste)“, Felder mit Aura",
       (await text(page)).includes("Aura Farming (Aura und Wunschliste)") && (await text(page)).includes("Aura pro Lerntag") && !(await text(page)).includes("Stern"), await text(page));
     await sw.click();
@@ -244,10 +248,11 @@ try {
     await page.fill("input[id^='t-new-']", "Kinoabend");
     await page.fill("input[id^='e-new-']", "🎬");
     await page.fill("input[id^='s-new-']", "10");
+    check("Wunsch-Formular: Preis in Aura", (await text(page)).includes("Preis in Aura"));
     await page.click("button:has-text('Hinzufügen')");
     await page.waitForSelector("text=Kinoabend");
     await shot(page, "13-eltern-a-wuensche");
-    check("Hauptkonto: Wunsch angelegt", (await text(page)).includes("Kinoabend · 10 Aura") && (await text(page)).includes("Preis in Aura"));
+    check("Hauptkonto: Wunsch angelegt", (await text(page)).includes("Kinoabend · 10 Aura"), await text(page));
     await ctx.close();
   }
 

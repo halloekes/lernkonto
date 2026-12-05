@@ -11,7 +11,7 @@ import { callName, greeting, type Stars, primeStickers, type Progress } from "..
 import { NewReactions, type ChildReaction } from "../../components/Reactions";
 import { TeamCard } from "../../components/TeamCard";
 import { GoalPath, LevelBar, StickerShelf, WeekStrip } from "../../components/ProgressBits";
-import { Brand } from "../../components/Brand";
+import { Logo } from "../../components/Brand";
 import { AURA_SYSTEM, aura, auraBadge, AURA_ICON } from "../../lib/wording";
 
 interface Exam {
@@ -98,7 +98,7 @@ export default function Today({ profile }: { profile: Profile }) {
 
   return (
     <main className="wrap">
-      <Brand />
+      <Logo size={88} />
       <div className="topbar">
         <h1>{status?.look?.avatar && <span aria-hidden="true">{status.look.avatar} </span>}{hello ? hello.title : `Hallo ${name}!`}</h1>
         <button className="link" onClick={() => supabase.auth.signOut()}>Abmelden</button>

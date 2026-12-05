@@ -420,6 +420,7 @@ input.file-input:disabled + .file-button { opacity: 0.55; cursor: default; }
 /* App-Name mit Symbol (Brand) und Aura-Karte */
 .brand { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 0.9rem; color: var(--muted); margin: 0 0 2px; }
 .brand img { border-radius: 6px; }
-.app-title { display: flex; align-items: center; gap: 10px; }
-.app-title img { border-radius: 9px; }
+.app-logo { display: flex; justify-content: center; margin: 0 0 4px; }
+.app-logo img { border-radius: 18%; height: auto; max-width: 100%; }
+.login-logo { margin: 8px 0 12px; }
 .aura-title { display: block; font-size: 0.8rem; font-weight: 700; color: var(--muted); letter-spacing: 0.02em; }
