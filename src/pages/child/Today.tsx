@@ -213,7 +213,7 @@ export default function Today({ profile }: { profile: Profile }) {
       {status?.team && <TeamCard team={status.team} />}
       {status?.blitz?.available && !status.blitz.done_today && (
         <section className="card blitz-offer">
-          <p style={{ margin: 0 }}><strong>⚡ Blitzrunde?</strong> 60 Sekunden, 5 Fragen aus deinen alten Aufgaben.{status.blitz.best !== null && <> Dein Rekord: {status.blitz.best} von 5.</>}</p>
+          <p style={{ margin: 0 }}><strong>⚡ Blitzrunde?</strong> 5 schnelle Fragen aus deinen alten Aufgaben.{status.blitz.best !== null && <> Dein Rekord: {status.blitz.best} von 5.</>}</p>
           <p style={{ margin: "8px 0 0" }}><Link className="button secondary" to="/blitz">Blitzrunde starten</Link></p>
         </section>
       )}
