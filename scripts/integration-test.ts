@@ -482,7 +482,7 @@ try {
       // wieder aus für die folgenden Tests
       await parent.client.from("child_settings").update({ money_enabled: false }).eq("child_id", childId);
 
-      // KI-Verbrauch: nur Hauptkonto, nur Summen; die Ersatz-Modelle im CI haben keinen Preis → Hinweis statt Zahl
+      // KI-Verbrauch: nur Hauptkonto, nur Summen (Ersatz-KI liefert wenige Tokens, daher Höchstpreise für die Warnung); die Ersatz-Modelle im CI haben keinen Preis → Hinweis statt Zahl
       type Usage = { total_micro: number; budget_micro: number; warn: boolean; calls_today: number; units_completed: number; avg_per_unit_micro: number | null;
         per_child: { id: string; name: string; micro: number; calls: number }[]; unknown_models: { model: string; calls: number }[]; missing_prices: string[] };
       const use1 = await call("ai_usage", {}, parent.token);
@@ -496,7 +496,7 @@ try {
       const table = fsRow?.ai_price_table as { checked_on: string; models: Record<string, unknown> };
       const priced = await parent.client.from("family_settings").update({
         monthly_ai_budget_usd: 0.01,
-        ai_price_table: { ...table, models: { ...table.models, "mock-main": { input: 2, output: 10 }, "mock-quick": { input: 0.1, output: 0.5 } } },
+        ai_price_table: { ...table, models: { ...table.models, "mock-main": { input: 1000, output: 1000 }, "mock-quick": { input: 1000, output: 1000 } } },
       }).eq("family_id", familyId).select("family_id");
       check("KI-Verbrauch: Hauptkonto trägt Preise und Budget ein", !priced.error && (priced.data ?? []).length === 1, priced.error?.message);
       const use2 = await call("ai_usage", {}, parent.token);

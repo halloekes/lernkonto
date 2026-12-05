@@ -466,7 +466,7 @@ try {
     await page.waitForSelector("text=KI-Kosten");
     check("KI-Kosten: Standardpreise vorbelegt", (await page.locator(".price-row input").first().inputValue()) === "claude-sonnet-5-5");
     await page.fill("#monthly_ai_budget_usd", "0,01");
-    for (const [model, inp, out] of [["mock-main", "2", "10"], ["mock-quick", "0,1", "0,5"]]) {
+    for (const [model, inp, out] of [["mock-main", "1000", "1000"], ["mock-quick", "1000", "1000"]]) {
       await page.click("button:has-text('Modell hinzufügen')");
       const row = page.locator(".price-row").last().locator("input");
       await row.nth(0).fill(model);
