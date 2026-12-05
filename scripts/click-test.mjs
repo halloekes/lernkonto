@@ -318,7 +318,8 @@ try {
     await page.waitForSelector("text=Blitzrunde starten", { timeout: 15000 });
     await shot(page, "23-kind-start-blitz-angebot");
     await page.click("text=Blitzrunde starten");
-    check("Blitz: Angebot ohne Zeitangabe", (await text(page)).includes("5 schnelle Fragen") && !(await text(page)).includes("Sekunden"));
+    const offer = (await page.locator(".blitz-offer").first().innerText()).replace(/\s+/g, " ");
+    check("Blitz: Angebot ohne Zeitangabe", offer.includes("5 schnelle Fragen") && !offer.includes("Sekunden"), offer);
     await page.click("button:has-text('Los!')", { timeout: 30000 });
     for (let i = 0; i < 5; i++) {
       await page.locator(".blitz-option").first().waitFor();
