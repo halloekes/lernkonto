@@ -317,10 +317,13 @@ try {
     const { ctx, page } = await session(mail.child, phone);
     await page.waitForSelector("text=Blitzrunde starten", { timeout: 15000 });
     await shot(page, "23-kind-start-blitz-angebot");
-    await page.click("text=Blitzrunde starten");
     const offer = (await page.locator(".blitz-offer").first().innerText()).replace(/\s+/g, " ");
     check("Blitz: Angebot ohne Zeitangabe", offer.includes("5 schnelle Fragen") && !offer.includes("Sekunden"), offer);
-    await page.click("button:has-text('Los!')", { timeout: 30000 });
+    await page.click("text=Blitzrunde starten");
+    await page.locator("button:has-text('Los!')").waitFor({ timeout: 30000 });
+    const intro = (await text(page)).replace(/\s+/g, " ");
+    check("Blitz: Startseite der Runde ohne Zeitangabe", intro.includes("5 schnelle Fragen") && !intro.includes("Sekunden"), intro);
+    await page.click("button:has-text('Los!')");
     for (let i = 0; i < 5; i++) {
       await page.locator(".blitz-option").first().waitFor();
       if (i === 0) {
