@@ -365,7 +365,7 @@ try {
       const s3 = u3.done.data.stars as { balance: number; reserved: number; credited: Record<string, number> } | undefined;
       check("Sterne an: Einheit bringt 10 ⭐ und das Wochenziel 20 ⭐", s3?.credited?.unit === 10 && s3?.credited?.week_goal === 20 && s3?.balance === 30, u3.done.data);
       const g3 = (u3.done.data.progress as { goals?: { kind: string; stars?: number }[] })?.goals ?? [];
-      check("Sterne an: Wochenziel mit Sternen neben dem Bonusweg", g3.some((g) => g.kind === "week" && g.stars === 20) && g3.some((g) => g.kind === "bonus"), g3);
+      check("Sterne an: genau ein Ziel – das Wochenziel mit Aura, kein Bonusweg", g3.length === 1 && g3[0].kind === "week" && g3[0].stars === 20, g3);
       const u4 = await unit("Englisch", "exam_prep");
       const s4 = u4.done.data.stars as { balance: number; credited: Record<string, number> } | undefined;
       check("Sterne an: Prüfungsvorbereitung bringt nur den Prüfungsbonus (Einheit und Wochenziel schon gebucht)",
