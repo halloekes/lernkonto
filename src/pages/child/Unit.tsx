@@ -291,7 +291,7 @@ export default function Unit({ profile }: { profile: Profile }) {
           {result?.team && <TeamCard team={result.team} justReached={result.team.reached_now} />}
           {result?.blitz_available && (
             <p className="blitz-offer card" style={{ margin: "12px 0" }}>
-              <strong>⚡ Blitzrunde?</strong> 60 Sekunden, 5 Fragen aus deinen alten Aufgaben.<br />
+              <strong>⚡ Blitzrunde?</strong> 5 schnelle Fragen aus deinen alten Aufgaben.<br />
               <button className="secondary" style={{ marginTop: 8 }} onClick={() => navigate("/blitz")}>Blitzrunde starten</button>
             </p>
           )}

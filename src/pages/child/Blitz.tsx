@@ -1,5 +1,6 @@
-// Blitzrunde (SPEC-belohnungen 5): 60 Sekunden, 5 Fragen aus den eigenen alten Aufgaben.
-// Sofortiges Feedback grün/rot, am Ende Ergebnis und persönlicher Rekord. Kein Vergleich mit anderen.
+// Blitzrunde (SPEC-belohnungen 5): 5 schnelle Fragen aus den eigenen alten Aufgaben, ohne Zeitdruck.
+// Die Runde endet, wenn alle Fragen beantwortet sind. Sofortiges Feedback grün/rot, am Ende Ergebnis und
+// persönlicher Rekord – gezählt werden nur richtige Antworten, keine Zeit. Kein Vergleich mit anderen.
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../lib/api";
@@ -7,14 +8,13 @@ import type { Stars } from "../../lib/progress";
 import { Confetti } from "../../components/Confetti";
 
 interface Q { question: string; options: string[]; correct: number }
-interface Start { run_id: string; seconds: number; questions: Q[] }
+interface Start { run_id: string; questions: Q[] }
 interface Finish { correct: number; total: number; best_before: number | null; new_record: boolean; stars?: Stars & { credited?: { blitz?: number } } }
 
 export default function Blitz() {
   const [start, setStart] = useState<Start | null>(null);
   const [error, setError] = useState("");
   const [running, setRunning] = useState(false);
-  const [left, setLeft] = useState(60);
   const [idx, setIdx] = useState(0);
   const [answers, setAnswers] = useState<(number | null)[]>([]);
   const [picked, setPicked] = useState<number | null>(null);
@@ -24,7 +24,6 @@ export default function Blitz() {
   useEffect(() => {
     api<Start>("blitz_start", {}).then((s) => {
       setStart(s);
-      setLeft(s.seconds);
       setAnswers(s.questions.map(() => null));
     }).catch((e) => setError((e as Error).message));
   }, []);
@@ -39,17 +38,6 @@ export default function Blitz() {
       setError((e as Error).message);
     }
   }
-
-  // Zeit läuft nur, solange gespielt wird
-  useEffect(() => {
-    if (!running) return;
-    if (left <= 0) {
-      finish(answers);
-      return;
-    }
-    const t = setTimeout(() => setLeft((n) => n - 1), 1000);
-    return () => clearTimeout(t);
-  }, [running, left]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function choose(i: number) {
     if (!start || picked !== null || !running) return;
@@ -77,19 +65,16 @@ export default function Blitz() {
 
       {start && !running && !result && (
         <section className="card">
-          <p><strong>60 Sekunden, {start.questions.length} Fragen.</strong></p>
-          <p className="muted">Fragen aus deinen alten Aufgaben – vor allem aus denen, bei denen du dich beim ersten Mal vertan hast. So festigst du sie.</p>
+          <p><strong>{start.questions.length} schnelle Fragen aus deinen alten Aufgaben.</strong> Lass dir ruhig Zeit.</p>
+          <p className="muted">Vor allem aus den Aufgaben, bei denen du dich beim ersten Mal vertan hast. So festigst du sie.</p>
           <button className="block" onClick={() => setRunning(true)}>Los!</button>
         </section>
       )}
 
       {start && running && q && (
         <section className="card blitz">
-          <div className="row" style={{ justifyContent: "space-between" }}>
-            <span className="small muted">Frage {idx + 1} von {start.questions.length}</span>
-            <span className={left <= 10 ? "blitz-time low" : "blitz-time"} aria-live="polite">{left} s</span>
-          </div>
-          <div className="meter" aria-hidden="true"><span style={{ width: `${(left / start.seconds) * 100}%` }} /></div>
+          <p className="small muted" style={{ margin: 0 }} aria-live="polite">Frage {idx + 1} von {start.questions.length}</p>
+          <div className="meter" aria-hidden="true"><span style={{ width: `${(idx / start.questions.length) * 100}%` }} /></div>
           <p className="blitz-q">{q.question}</p>
           <div className="blitz-options">
             {q.options.map((o, i) => {

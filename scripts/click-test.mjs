@@ -318,10 +318,17 @@ try {
     await page.waitForSelector("text=Blitzrunde starten", { timeout: 15000 });
     await shot(page, "23-kind-start-blitz-angebot");
     await page.click("text=Blitzrunde starten");
+    check("Blitz: Angebot ohne Zeitangabe", (await text(page)).includes("5 schnelle Fragen") && !(await text(page)).includes("Sekunden"));
     await page.click("button:has-text('Los!')", { timeout: 30000 });
     for (let i = 0; i < 5; i++) {
       await page.locator(".blitz-option").first().waitFor();
-      if (i === 0) await shot(page, "24-kind-blitz-frage");
+      if (i === 0) {
+        await shot(page, "24-kind-blitz-frage");
+        const q = await text(page);
+        check("Blitz: kein Countdown während der Runde", q.includes("Frage 1 von 5") && !/\b\d+ s\b/.test(q) && !q.includes("Sekunden"), q);
+        await page.waitForTimeout(1500); // ohne Timer endet die Runde nicht von selbst
+        check("Blitz: Runde wartet auf die Antwort", (await page.locator(".blitz-option").count()) === 4 && !(await text(page)).includes("von 5 richtig"));
+      }
       await page.locator(".blitz-option").first().click();
       if (i === 0) {
         await page.waitForTimeout(200);
@@ -333,7 +340,7 @@ try {
     await page.waitForTimeout(400);
     await shot(page, "26-kind-blitz-ergebnis");
     const t = await text(page);
-    check("Blitz: Ergebnis mit erstem Rekord", t.includes("von 5 richtig") && t.includes("Dein erster Rekord"), t);
+    check("Blitz: Ergebnis mit erstem Rekord, nur richtige Antworten, keine Zeit", /\d von 5 richtig/.test(t) && t.includes("Dein erster Rekord") && !t.includes("Sekunden"), t);
     await page.goto(BASE + "#/");
     await page.waitForLoadState("networkidle");
     check("Blitz: Angebot auf der Startseite einmal pro Tag", !(await text(page)).includes("Blitzrunde starten"));

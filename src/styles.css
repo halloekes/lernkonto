@@ -370,8 +370,6 @@ input.file-input:disabled + .file-button { opacity: 0.55; cursor: default; }
 .emoji-pick.on { border-color: var(--ink); background: var(--marker); color: var(--marker-ink); }
 
 /* Blitzrunde */
-.blitz-time { font-weight: 700; font-variant-numeric: tabular-nums; }
-.blitz-time.low { color: var(--correct); }
 .blitz-q { font-size: 1.2rem; font-weight: 600; margin: 14px 0; }
 .blitz-options { display: grid; gap: 8px; }
 .blitz-option { text-align: left; background: var(--page); color: var(--ink); border: 2px solid var(--line); padding: 12px 14px; }

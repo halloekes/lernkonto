@@ -93,10 +93,10 @@ reactions(id, session_id, child_id, parent_id, emoji text, message text null che
 
 ## 5. Blitzrunde
 
-- Angebot nach jeder abgeschlossenen Einheit, freiwillig: „Blitzrunde? 60 Sekunden, 5 Fragen.“ Zusätzlich auf der Startseite einmal pro Tag startbar, sobald genug Material da ist.
+- Angebot nach jeder abgeschlossenen Einheit, freiwillig: „Blitzrunde? 5 schnelle Fragen aus deinen alten Aufgaben.“ Zusätzlich auf der Startseite einmal pro Tag startbar, sobald genug Material da ist.
 - Material: frühere Aufgaben des Kindes aus `session_tasks`, bevorzugt solche mit Fehler im ersten Versuch, sonst beliebige, aus den letzten 8 Wochen. Unter 5 verfügbaren Aufgaben: Blitzrunde nicht anbieten.
 - Edge Function `blitz_start`: wählt 5 Aufgaben, erzeugt mit `MODEL_QUICK` pro Aufgabe eine Multiple-Choice-Fassung (die Musterlösung als richtige Antwort plus drei plausible falsche, kurz). Antwort an den Client inkl. richtiger Option, da hier nichts Wertvolles hängt.
-- Client: 60-Sekunden-Timer, eine Frage nach der anderen, sofortiges Feedback grün/rot, am Ende Ergebnis und persönlicher Rekord („Neuer Rekord: 4 von 5!“). Kein Vergleich mit anderen.
+- Client: kein Timer, kein Zeitdruck. Eine Frage nach der anderen, sofortiges Feedback grün/rot; die Runde endet, wenn alle 5 Fragen beantwortet sind. Am Ende Ergebnis und persönlicher Rekord, gezählt nur nach richtigen Antworten („4 von 5“, „Neuer Rekord: 4 von 5!“), keine Zeit. Kein Vergleich mit anderen. (Geändert am 5.12.2026: vorher 60-Sekunden-Timer.)
 - Edge Function `blitz_finish`: speichert das Ergebnis, bucht bei `stars_enabled` `stars_blitz_per_correct` je richtige Antwort, höchstens einmal pro Tag.
 
 ```
