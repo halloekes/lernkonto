@@ -416,3 +416,12 @@ input.file-input:disabled + .file-button { opacity: 0.55; cursor: default; }
 .listening-label { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--correct); flex-wrap: wrap; }
 .listening-label .muted { font-weight: 400; }
 .rec-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--correct); animation: blink 1s steps(1) infinite; }
+
+/* KI-Verbrauch: Balken gegen das Monatsbudget (Elternbereich) */
+.budget-bar { height: 12px; border-radius: 6px; background: var(--line); overflow: hidden; margin: 4px 0 8px; }
+.budget-bar > span { display: block; height: 100%; background: var(--accent); border-radius: 6px; }
+.budget-bar.warn > span { background: var(--correct); }
+.price-row { border: 1px solid var(--line); border-radius: 8px; padding: 4px 12px 10px; margin: 0 0 10px; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0 12px; }
+.price-row label { font-weight: 400; margin: 8px 0 0; }
+.price-row label:first-of-type { grid-column: 1 / -1; font-weight: 700; }
+.price-row button.link { grid-column: 1 / -1; justify-self: start; margin-top: 8px; }

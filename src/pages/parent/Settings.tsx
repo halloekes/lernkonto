@@ -3,6 +3,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { euro, parseEuro } from "../../lib/format";
 import { supabase, type Profile } from "../../lib/supabase";
 import type { Child } from "./Parent";
+import { CONSOLE_USAGE_URL } from "../../lib/aiUsage";
+import { parsePriceRows, priceRows, type PriceRow, type PriceTable } from "../../lib/aiPrices";
 
 interface S {
   family_id: string;
@@ -35,6 +37,7 @@ export default function Settings({ profile, children, onChanged }: { profile: Pr
         {children.map((c) => <ChildOptions key={c.id} child={c} onChanged={onChanged} />)}
       </div>
       <FamilySettings profile={profile} />
+      {profile.is_owner === true && <AiCostSettings />}
     </>
   );
 }
@@ -185,6 +188,80 @@ function FamilySettings({ profile }: { profile: Profile }) {
       {error && <p className="error" role="alert">{error}</p>}
       {msg && <p className="success" role="status">{msg}</p>}
       {owner && <p><button type="submit">Speichern</button></p>}
+    </form>
+  );
+}
+
+/** KI-Kosten (nur Hauptkonto): Monatsbudget und Preistabelle für die Verbrauchsschätzung in der Übersicht. */
+function AiCostSettings() {
+  const [familyId, setFamilyId] = useState("");
+  const [table, setTable] = useState<PriceTable | null>(null);
+  const [rows, setRows] = useState<PriceRow[]>([]);
+  const [budget, setBudget] = useState("");
+  const [msg, setMsg] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    supabase.from("family_settings").select("family_id, ai_price_table, monthly_ai_budget_usd").maybeSingle().then(({ data }) => {
+      if (!data) return;
+      setFamilyId(data.family_id);
+      setTable(data.ai_price_table as PriceTable);
+      setRows(priceRows(data.ai_price_table as PriceTable));
+      setBudget(String(data.monthly_ai_budget_usd).replace(".", ","));
+    });
+  }, []);
+
+  function setCell(i: number, key: keyof PriceRow, value: string) {
+    setRows(rows.map((r, j) => (j === i ? { ...r, [key]: value } : r)));
+  }
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setMsg("");
+    setError("");
+    if (!table) return;
+    const b = Number(budget.replace(",", "."));
+    if (!Number.isFinite(b) || b <= 0 || b > 10000) return setError("Das Monatsbudget liegt zwischen 0,01 und 10.000 $.");
+    const parsed = parsePriceRows(rows);
+    if ("error" in parsed) return setError(parsed.error);
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Berlin" });
+    const next: PriceTable = { ...table, checked_on: today, models: parsed.models };
+    const { data, error } = await supabase.from("family_settings")
+      .update({ ai_price_table: next, monthly_ai_budget_usd: Math.round(b * 100) / 100 }).eq("family_id", familyId).select("family_id");
+    if (error || !data?.length) return setError("Speichern hat nicht geklappt. Bitte prüf die Preise.");
+    setTable(next);
+    setMsg("Gespeichert.");
+  }
+
+  if (!table) return null;
+  return (
+    <form className="page" onSubmit={save} aria-label="KI-Kosten">
+      <h2>KI-Kosten</h2>
+      <p className="muted small">
+        Grundlage für die Schätzung „KI-Verbrauch“ in der Übersicht. Verbindlich ist die <a href={CONSOLE_USAGE_URL} target="_blank" rel="noreferrer">Anthropic Console</a>.
+        Preise in US-Dollar pro Million Tokens, wie auf der Anthropic-Preisseite. Stand: {table.checked_on.split("-").reverse().join(".")}.
+      </p>
+      <label htmlFor="monthly_ai_budget_usd">Monatsbudget ($) <span className="hint-label">(ab 80 % erscheint ein Hinweis in der Übersicht)</span></label>
+      <input id="monthly_ai_budget_usd" type="text" inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} />
+      <h3>Preise pro Modell</h3>
+      <div className="price-table">
+        {rows.map((r, i) => (
+          <fieldset key={i} className="price-row">
+            <legend className="sr-only">Modell {i + 1}</legend>
+            <label>Modell<input type="text" value={r.model} onChange={(e) => setCell(i, "model", e.target.value)} placeholder="z. B. claude-sonnet-5-5" /></label>
+            <label>Input<input type="text" inputMode="decimal" value={r.input} onChange={(e) => setCell(i, "input", e.target.value)} /></label>
+            <label>Output<input type="text" inputMode="decimal" value={r.output} onChange={(e) => setCell(i, "output", e.target.value)} /></label>
+            <label>Lange Prompts ab Tokens <span className="hint-label">(optional)</span><input type="text" inputMode="numeric" value={r.long_above} onChange={(e) => setCell(i, "long_above", e.target.value)} /></label>
+            <label>Input darüber<input type="text" inputMode="decimal" value={r.long_input} onChange={(e) => setCell(i, "long_input", e.target.value)} /></label>
+            <label>Output darüber<input type="text" inputMode="decimal" value={r.long_output} onChange={(e) => setCell(i, "long_output", e.target.value)} /></label>
+            <button type="button" className="link" onClick={() => setRows(rows.filter((_, j) => j !== i))}>Zeile entfernen</button>
+          </fieldset>
+        ))}
+      </div>
+      <p><button type="button" className="secondary" onClick={() => setRows([...rows, { model: "", input: "", output: "", long_above: "", long_input: "", long_output: "" }])}>Modell hinzufügen</button></p>
+      {error && <p className="error" role="alert">{error}</p>}
+      {msg && <p className="success" role="status">{msg}</p>}
+      <p><button type="submit">KI-Kosten speichern</button></p>
     </form>
   );
 }

@@ -46,6 +46,10 @@ export interface FamilySettings {
   team_goal_enabled: boolean;
   team_goal_units: number;
   team_goal_reward: string | null;
+  /** Preise für die KI-Verbrauchsschätzung (siehe _shared/ai_cost.ts) */
+  ai_price_table: unknown;
+  /** numeric aus Postgres, kommt als Zahl oder Zeichenkette */
+  monthly_ai_budget_usd: number | string;
 }
 
 /** Optionen pro Kind (SPEC-belohnungen 2). Fehlt die Zeile, ist alles aus. */

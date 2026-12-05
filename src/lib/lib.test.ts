@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { dayWord, euro, parseEuro, shortDate } from "./format";
 import { createSseParser } from "./sse";
 import { targetSize } from "./imageSize";
+import { monthName, percent, usd } from "./aiUsage";
+import { parsePriceRows, priceRows } from "./aiPrices";
 import { stripJpegMetadata } from "./jpegStrip";
 import { combine, isAndroid, problemFor, recognitionCtor, remembersDenial, transcriptOf } from "./dictation";
 
@@ -210,5 +212,33 @@ describe("JPEG-Metadaten entfernen (vor dem Upload)", () => {
     const ok = new Uint8Array([...head, ...body]);
     expect(Array.from(stripJpegMetadata(ok)!)).toEqual(Array.from(ok));
     expect(stripJpegMetadata(new Uint8Array([...head, ...exif.slice(0, 10)]))).toBeNull();
+  });
+});
+
+describe("KI-Verbrauch", () => {
+  const nb = (t: string) => t.replace(/\u00a0/g, " ");
+  it("formatiert Mikro-USD deutsch", () => {
+    expect(nb(usd(3_420_000))).toBe("3,42 $");
+    expect(nb(usd(0))).toBe("0,00 $");
+    expect(nb(usd(4_200))).toBe("0,0042 $");
+    expect(nb(usd(20_000_000))).toBe("20,00 $");
+    expect(percent(0.836)).toBe("84 %");
+    expect(monthName("2026-12")).toBe("Dezember");
+  });
+  it("liest und schreibt die Preistabelle", () => {
+    const t = { checked_on: "2026-12-05", models: { "claude-haiku-5-5": { input: 0.1, output: 0.5, long_above: 100000, long_input: 0.5, long_output: 2.5 } } };
+    const rows = priceRows(t);
+    expect(rows[0]).toEqual({ model: "claude-haiku-5-5", input: "0,1", output: "0,5", long_above: "100000", long_input: "0,5", long_output: "2,5" });
+    expect(parsePriceRows(rows)).toEqual({ models: t.models });
+    expect(parsePriceRows([{ model: "claude-sonnet-5-5", input: "2", output: "10", long_above: "", long_input: "", long_output: "" }]))
+      .toEqual({ models: { "claude-sonnet-5-5": { input: 2, output: 10 } } });
+  });
+  it("lehnt ungültige Zeilen ab", () => {
+    const row = { model: "claude-sonnet-5-5", input: "2", output: "10", long_above: "", long_input: "", long_output: "" };
+    expect("error" in parsePriceRows([{ ...row, model: "Claude Sonnet" }])).toBe(true);
+    expect("error" in parsePriceRows([{ ...row, input: "abc" }])).toBe(true);
+    expect("error" in parsePriceRows([{ ...row, long_above: "100000" }])).toBe(true);
+    expect("error" in parsePriceRows([row, row])).toBe(true);
+    expect(parsePriceRows([{ ...row, model: "", input: "", output: "" }])).toEqual({ models: {} });
   });
 });

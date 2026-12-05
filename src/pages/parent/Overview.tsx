@@ -5,6 +5,7 @@ import { BACKUP_WARN_BYTES, dayWord, euro, formatBytes, shortDate } from "../../
 import { supabase } from "../../lib/supabase";
 import type { Child } from "./Parent";
 import { TeamCard, type Team } from "../../components/TeamCard";
+import { CONSOLE_USAGE_URL, monthName, percent, usd, type AiUsage } from "../../lib/aiUsage";
 
 interface ChildStatus {
   id: string;
@@ -45,12 +46,21 @@ export default function Overview({ children }: { children: Child[] }) {
   const [error, setError] = useState("");
   const [payout, setPayout] = useState<ChildStatus | null>(null);
   const [team, setTeam] = useState<Team | null>(null);
+  const [aiUsage, setAiUsage] = useState<AiUsage | null>(null);
+  const [aiError, setAiError] = useState("");
 
   const load = useCallback(async () => {
     try {
-      const r = await api<{ children: ChildStatus[]; team?: Team | null }>("today");
+      const r = await api<{ children: ChildStatus[]; team?: Team | null; is_owner?: boolean }>("today");
       setStatus(r.children);
       setTeam(r.team ?? null);
+      // KI-Verbrauch nur fürs Hauptkonto (der Server prüft das ebenfalls)
+      if (r.is_owner) {
+        api<AiUsage>("ai_usage").then((u) => {
+          setAiUsage(u);
+          setAiError("");
+        }).catch((e) => setAiError((e as Error).message));
+      }
     } catch (e) {
       setError((e as Error).message);
     }
@@ -95,6 +105,13 @@ export default function Overview({ children }: { children: Child[] }) {
         </div>
       )}
 
+      {aiUsage?.warn && (
+        <p className="notice" role="alert" data-testid="ai-budget-warning">
+          ⚠️ Der geschätzte KI-Verbrauch liegt bei <strong>{percent(aiUsage.ratio)}</strong> des Monatsbudgets ({usd(aiUsage.total_micro)} von {usd(aiUsage.budget_micro)}).
+          Verbindlich ist die <a href={CONSOLE_USAGE_URL} target="_blank" rel="noreferrer">Anthropic Console</a>; das Budget änderst du unter <Link to="/eltern/einstellungen">Einstellungen</Link>.
+        </p>
+      )}
+
       <OpenRedemptions children={children} onChanged={load} />
       {team && (team.reached
         ? <p className="notice" role="status">Teamziel erreicht 🎉 {team.units} von {team.of}{team.reward && <> – {team.reward}</>}</p>
@@ -134,6 +151,8 @@ export default function Overview({ children }: { children: Child[] }) {
           </p>
         </section>
       ))}
+
+      {(aiUsage || aiError) && <AiUsageCard usage={aiUsage} error={aiError} />}
 
       <section className="card">
         <h2 style={{ margin: "0 0 6px", fontSize: "1.05rem" }}>Sicherung</h2>
@@ -225,6 +244,51 @@ function OpenRedemptions({ children, onChanged }: { children: Child[]; onChanged
         </div>
       ))}
       {error && <p className="error" role="alert">{error}</p>}
+    </section>
+  );
+}
+
+/** KI-Verbrauch im laufenden Monat (nur Hauptkonto): Schätzung aus ai_calls, verbindlich ist die Anthropic Console. */
+function AiUsageCard({ usage, error }: { usage: AiUsage | null; error: string }) {
+  if (!usage) {
+    return (
+      <section className="card" aria-label="KI-Verbrauch">
+        <h2 style={{ margin: "0 0 6px", fontSize: "1.05rem" }}>KI-Verbrauch</h2>
+        <p className="error">{error}</p>
+      </section>
+    );
+  }
+  const pct = Math.min(100, Math.round(usage.ratio * 100));
+  return (
+    <section className="card" aria-label="KI-Verbrauch" data-testid="ai-usage">
+      <h2 style={{ margin: "0 0 6px", fontSize: "1.05rem" }}>KI-Verbrauch im {monthName(usage.month)}</h2>
+      <p style={{ margin: "0 0 6px" }}>
+        <strong>{usd(usage.total_micro)}</strong> von {usd(usage.budget_micro)} Monatsbudget ({percent(usage.ratio)})
+      </p>
+      <div className={usage.warn ? "budget-bar warn" : "budget-bar"} role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}
+        aria-label={`${percent(usage.ratio)} des Monatsbudgets`}>
+        <span style={{ width: `${pct}%` }} />
+      </div>
+      <div className="stats">
+        {usage.per_child.map((c) => <span key={c.id}>{c.name || "Kind"}: <strong>{usd(c.micro)}</strong></span>)}
+        <span>Ø pro abgeschlossener Einheit: <strong>{usage.avg_per_unit_micro === null ? "–" : usd(usage.avg_per_unit_micro)}</strong>{usage.units_completed > 0 && <> ({usage.units_completed})</>}</span>
+        <span>KI-Aufrufe heute: <strong>{usage.calls_today}</strong></span>
+      </div>
+      {usage.unknown_models.length > 0 && (
+        <p className="small error" style={{ margin: "6px 0 0" }}>
+          Für {usage.unknown_models.map((m) => `„${m.model}“ (${m.calls} Aufrufe)`).join(", ")} ist kein Preis hinterlegt. Diese Aufrufe fehlen in der Summe.
+          Preise trägst du unter <Link to="/eltern/einstellungen">Einstellungen → KI-Kosten</Link> ein.
+        </p>
+      )}
+      {usage.missing_prices.length > 0 && (
+        <p className="small error" style={{ margin: "6px 0 0" }}>
+          Für das eingestellte Modell {usage.missing_prices.map((m) => `„${m}“`).join(" und ")} fehlt der Preis. Bitte unter <Link to="/eltern/einstellungen">Einstellungen → KI-Kosten</Link> nachtragen.
+        </p>
+      )}
+      <p className="small muted" style={{ margin: "8px 0 0" }}>
+        Schätzung aus der App. Verbindlich ist die <a href={CONSOLE_USAGE_URL} target="_blank" rel="noreferrer">Anthropic Console</a>.
+        {" "}Preise Stand {usage.prices_checked_on.split("-").reverse().join(".")}.
+      </p>
     </section>
   );
 }

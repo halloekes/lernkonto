@@ -481,6 +481,37 @@ try {
       await parent.client.from("family_settings").update({ team_goal_enabled: false }).eq("family_id", familyId);
       // wieder aus für die folgenden Tests
       await parent.client.from("child_settings").update({ money_enabled: false }).eq("child_id", childId);
+
+      // KI-Verbrauch: nur Hauptkonto, nur Summen; die Ersatz-Modelle im CI haben keinen Preis → Hinweis statt Zahl
+      type Usage = { total_micro: number; budget_micro: number; warn: boolean; calls_today: number; units_completed: number; avg_per_unit_micro: number | null;
+        per_child: { id: string; name: string; micro: number; calls: number }[]; unknown_models: { model: string; calls: number }[]; missing_prices: string[] };
+      const use1 = await call("ai_usage", {}, parent.token);
+      const u1d = use1.data as unknown as Usage;
+      check("KI-Verbrauch: Hauptkonto bekommt Summen, Ersatz-Modelle als unbekannt, fehlende Preise gemeldet",
+        use1.status === 200 && u1d.total_micro === 0 && u1d.budget_micro === 20_000_000 && u1d.calls_today > 0 &&
+          u1d.unknown_models.some((m) => m.model === "mock-main") && u1d.missing_prices.includes("mock-main") && u1d.missing_prices.includes("mock-quick"), use1.data);
+      check("KI-Verbrauch: keine Rohdaten (keine Token-Zahlen, keine Einheiten-IDs)",
+        !JSON.stringify(use1.data).includes("input_tokens") && !JSON.stringify(use1.data).includes(u1.id), use1.data);
+      const { data: fsRow } = await parent.client.from("family_settings").select("ai_price_table").eq("family_id", familyId).single();
+      const table = fsRow?.ai_price_table as { checked_on: string; models: Record<string, unknown> };
+      const priced = await parent.client.from("family_settings").update({
+        monthly_ai_budget_usd: 0.01,
+        ai_price_table: { ...table, models: { ...table.models, "mock-main": { input: 2, output: 10 }, "mock-quick": { input: 0.1, output: 0.5 } } },
+      }).eq("family_id", familyId).select("family_id");
+      check("KI-Verbrauch: Hauptkonto trägt Preise und Budget ein", !priced.error && (priced.data ?? []).length === 1, priced.error?.message);
+      const use2 = await call("ai_usage", {}, parent.token);
+      const u2d = use2.data as unknown as Usage;
+      const kidSum = u2d.per_child.reduce((n, c) => n + c.micro, 0);
+      check("KI-Verbrauch: mit Preisen Zahlen > 0, Summe = Kinder, Ø pro Einheit, Warnung bei kleinem Budget",
+        use2.status === 200 && u2d.total_micro > 0 && kidSum === u2d.total_micro && u2d.unknown_models.length === 0 && u2d.missing_prices.length === 0 &&
+          u2d.units_completed > 0 && (u2d.avg_per_unit_micro ?? 0) > 0 && u2d.warn === true && u2d.per_child.some((c) => c.name === "Geschwisterkind" && c.calls > 0), use2.data);
+      const use3 = await call("ai_usage", {}, parent2.token);
+      check("KI-Verbrauch: zweites Elternteil (kein Hauptkonto) → 403", use3.status === 403, use3);
+      const use4 = await call("ai_usage", {}, child.token);
+      check("KI-Verbrauch: Kind → 403", use4.status === 403, use4);
+      const p2Budget = await parent2.client.from("family_settings").update({ monthly_ai_budget_usd: 999 }).eq("family_id", familyId).select("family_id");
+      check("KI-Verbrauch: zweites Elternteil kann das Budget nicht ändern", (p2Budget.data ?? []).length === 0, p2Budget);
+      await parent.client.from("family_settings").update({ monthly_ai_budget_usd: 20, ai_price_table: table }).eq("family_id", familyId);
     }
   }
 

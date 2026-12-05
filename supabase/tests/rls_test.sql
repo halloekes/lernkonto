@@ -767,6 +767,60 @@ begin
   exception when check_violation then checks := checks + 1;
   end;
   execute 'reset role';
+
+  -- KI-Kosten (Preistabelle, Monatsbudget): nur das Hauptkonto ändert, Werte werden geprüft
+  if (select monthly_ai_budget_usd from public.family_settings where family_id = fam_a) <> 20
+     or (select ai_price_table #>> '{models,claude-haiku-5-5,long_above}' from public.family_settings where family_id = fam_a) <> '100000' then
+    raise exception 'FAIL: Standard für Budget/Preistabelle fehlt';
+  end if; checks := checks + 1;
+  perform set_config('request.jwt.claims', json_build_object('sub', p_a, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  update public.family_settings set monthly_ai_budget_usd = 15.5,
+    ai_price_table = jsonb_set(ai_price_table, '{models,claude-sonnet-5-5,input}', '2.5') where family_id = fam_a;
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL: Hauptkonto kann KI-Kosten nicht ändern'; end if; checks := checks + 1;
+  begin
+    update public.family_settings set monthly_ai_budget_usd = 0 where family_id = fam_a;
+    raise exception 'FAIL: Budget 0 gespeichert';
+  exception when check_violation then checks := checks + 1;
+  end;
+  begin
+    update public.family_settings set ai_price_table = '{"checked_on":"2026-12-05","models":{"claude-sonnet-5-5":{"input":"zwei","output":10}}}' where family_id = fam_a;
+    raise exception 'FAIL: Preis als Text gespeichert';
+  exception when check_violation then checks := checks + 1;
+  end;
+  begin
+    update public.family_settings set ai_price_table = '{"checked_on":"2026-12-05","models":{"claude-haiku-5-5":{"input":0.1,"output":0.5,"long_above":100000}}}' where family_id = fam_a;
+    raise exception 'FAIL: unvollständige Langprompt-Stufe gespeichert';
+  exception when check_violation then checks := checks + 1;
+  end;
+  begin
+    update public.family_settings set ai_price_table = '{"models":{}}' where family_id = fam_a;
+    raise exception 'FAIL: Preistabelle ohne Stand gespeichert';
+  exception when check_violation then checks := checks + 1;
+  end;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', p_a2, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  update public.family_settings set monthly_ai_budget_usd = 999 where family_id = fam_a;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: Nicht-Hauptkonto ändert KI-Budget'; end if; checks := checks + 1;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', c1, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  update public.family_settings set monthly_ai_budget_usd = 999 where family_id = fam_a;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: Kind ändert KI-Budget'; end if; checks := checks + 1;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', p_b, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  update public.family_settings set monthly_ai_budget_usd = 999 where family_id = fam_a;
+  get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: fremde Familie ändert KI-Budget'; end if; checks := checks + 1;
+  execute 'reset role';
+  if (select monthly_ai_budget_usd from public.family_settings where family_id = fam_a) <> 15.5 then
+    raise exception 'FAIL: KI-Budget wurde von Unbefugten geändert';
+  end if; checks := checks + 1;
   begin
     update public.profiles set theme = 'regenbogen' where id = c1;
     raise exception 'FAIL: unbekanntes Farbschema gespeichert';

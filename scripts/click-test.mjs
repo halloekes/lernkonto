@@ -452,6 +452,48 @@ try {
       await ctx.close();
     }
   }
+
+  // 14) KI-Verbrauch: nur das Hauptkonto sieht die Karte; Preise und Budget in den Einstellungen, ab 80 % Hinweis
+  {
+    const { ctx, page } = await session(mail.parent, desk);
+    await page.waitForSelector("[data-testid=ai-usage]", { timeout: 15000 });
+    const t = await page.innerText("[data-testid=ai-usage]");
+    check("KI-Verbrauch: Karte mit Beschriftung, Link und Hinweis auf fehlende Preise (Ersatz-Modelle)",
+      t.includes("KI-Verbrauch im") && t.includes("Schätzung aus der App. Verbindlich ist die Anthropic Console.") && t.includes("kein Preis hinterlegt") &&
+        (await page.getAttribute("[data-testid=ai-usage] a[href*='platform.claude.com/spending/api-usage']", "href")) !== null, t);
+    await shot(page, "33-eltern-ki-verbrauch");
+    await page.goto(BASE + "#/eltern/einstellungen");
+    await page.waitForSelector("text=KI-Kosten");
+    check("KI-Kosten: Standardpreise vorbelegt", (await page.locator(".price-row input").first().inputValue()) === "claude-sonnet-5-5");
+    await page.fill("#monthly_ai_budget_usd", "0,01");
+    for (const [model, inp, out] of [["mock-main", "2", "10"], ["mock-quick", "0,1", "0,5"]]) {
+      await page.click("button:has-text('Modell hinzufügen')");
+      const row = page.locator(".price-row").last().locator("input");
+      await row.nth(0).fill(model);
+      await row.nth(1).fill(inp);
+      await row.nth(2).fill(out);
+    }
+    await shot(page, "34-eltern-ki-kosten");
+    await page.click("button:has-text('KI-Kosten speichern')");
+    await page.waitForSelector("form[aria-label='KI-Kosten'] >> text=Gespeichert.");
+    await page.goto(BASE + "#/eltern");
+    await page.waitForSelector("[data-testid=ai-budget-warning]", { timeout: 15000 });
+    const w = await page.innerText("[data-testid=ai-budget-warning]");
+    check("KI-Verbrauch: ab 80 % Hinweis oben in der Übersicht", w.includes("des Monatsbudgets") && !(await page.innerText("[data-testid=ai-usage]")).includes("kein Preis hinterlegt"), w);
+    await shot(page, "35-eltern-ki-warnung");
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await session(mail.parent2, desk);
+    await page.waitForSelector("text=Testkind");
+    await page.waitForTimeout(1500);
+    check("KI-Verbrauch: Elternteil B (kein Hauptkonto) sieht keine Karte und keine KI-Kosten",
+      (await page.locator("[data-testid=ai-usage]").count()) === 0 && (await page.locator("[data-testid=ai-budget-warning]").count()) === 0);
+    await page.goto(BASE + "#/eltern/einstellungen");
+    await page.waitForSelector("text=Für die ganze Familie");
+    check("KI-Kosten: Abschnitt nur fürs Hauptkonto", !(await page.innerText("body")).includes("KI-Kosten"));
+    await ctx.close();
+  }
 } catch (e) {
   failed++;
   if (current) await shot(current, "99-fehler").catch(() => {});
