@@ -9,6 +9,7 @@ const settings: FamilySettings = {
   photo_required_subjects: [], daily_ai_call_limit: 40, school_state: "SN",
   stars_per_unit: 10, stars_exam_bonus: 5, stars_week_goal: 20, stars_blitz_per_correct: 2, week_goal_days: 5,
   team_goal_enabled: false, team_goal_units: 8, team_goal_reward: null,
+  ai_price_table: { checked_on: "2026-12-05", models: {} }, monthly_ai_budget_usd: 20,
 };
 
 Deno.test("Lerntage dieser Woche: Mo–So, Vorwoche und Folgewoche zählen nicht, doppelte Tage einmal", () => {
