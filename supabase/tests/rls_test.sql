@@ -799,6 +799,11 @@ begin
     raise exception 'FAIL: Preistabelle ohne Stand gespeichert';
   exception when check_violation then checks := checks + 1;
   end;
+  begin
+    update public.family_settings set ai_price_table = '{"checked_on":"2026-12-05","models":{"claude-sonnet-5-5":{"output":10}}}' where family_id = fam_a;
+    raise exception 'FAIL: Preis ohne Input gespeichert';
+  exception when check_violation then checks := checks + 1;
+  end;
   execute 'reset role';
   perform set_config('request.jwt.claims', json_build_object('sub', p_a2, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';

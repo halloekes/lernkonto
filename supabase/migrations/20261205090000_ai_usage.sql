@@ -8,33 +8,44 @@
 --                      Input 0,50 / Output 2,50 bei Prompts über 100.000 Tokens
 -- Das Hauptkonto kann die Tabelle in den Einstellungen ändern. Unbekannte Modelle werden nicht geschätzt.
 
+-- Fehlende oder nicht-numerische Werte gelten als ungültig (CASE statt Cast, damit nie ein Cast-Fehler
+-- statt der Check-Verletzung kommt; coalesce, damit NULL nicht als „gültig“ durchrutscht).
+create or replace function private.ai_price_ok(v jsonb, lo numeric, hi numeric)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select coalesce(case when jsonb_typeof(v) = 'number' then (v #>> '{}')::numeric between lo and hi else false end, false);
+$$;
+
 create or replace function private.valid_ai_price_table(t jsonb)
 returns boolean
 language sql
 immutable
 set search_path = ''
 as $$
-  select jsonb_typeof(t) = 'object'
+  select coalesce(
+    jsonb_typeof(t) = 'object'
     and jsonb_typeof(t -> 'models') = 'object'
-    and (t ? 'checked_on') is not distinct from true
+    and jsonb_typeof(t -> 'checked_on') = 'string'
     and (t ->> 'checked_on') ~ '^\d{4}-\d{2}-\d{2}$'
     and (select count(*) from jsonb_object_keys(t -> 'models')) <= 20
     and not exists (
       select 1 from jsonb_each(t -> 'models') as m(name, p)
-      where m.name !~ '^[a-z0-9][a-z0-9._:@/-]{0,79}$'
-         or jsonb_typeof(p) <> 'object'
-         or jsonb_typeof(p -> 'input') <> 'number' or jsonb_typeof(p -> 'output') <> 'number'
-         or (p ->> 'input')::numeric < 0 or (p ->> 'input')::numeric > 1000
-         or (p ->> 'output')::numeric < 0 or (p ->> 'output')::numeric > 1000
-         -- optionale zweite Preisstufe für lange Prompts: alle drei Angaben oder keine
-         or ((p ? 'long_above') or (p ? 'long_input') or (p ? 'long_output'))
-            and not (
-              jsonb_typeof(p -> 'long_above') = 'number' and jsonb_typeof(p -> 'long_input') = 'number' and jsonb_typeof(p -> 'long_output') = 'number'
-              and (p ->> 'long_above')::numeric >= 1
-              and (p ->> 'long_input')::numeric between 0 and 1000
-              and (p ->> 'long_output')::numeric between 0 and 1000
-            )
-    );
+      where not coalesce(
+        m.name ~ '^[a-z0-9][a-z0-9._:@/-]{0,79}$'
+        and jsonb_typeof(p) = 'object'
+        and private.ai_price_ok(p -> 'input', 0, 1000)
+        and private.ai_price_ok(p -> 'output', 0, 1000)
+        -- optionale zweite Preisstufe für lange Prompts: alle drei Angaben oder keine
+        and (
+          not (p ? 'long_above' or p ? 'long_input' or p ? 'long_output')
+          or (private.ai_price_ok(p -> 'long_above', 1, 100000000)
+              and private.ai_price_ok(p -> 'long_input', 0, 1000)
+              and private.ai_price_ok(p -> 'long_output', 0, 1000))
+        ), false)
+    ), false);
 $$;
 
 alter table public.family_settings
