@@ -464,7 +464,8 @@ try {
     await shot(page, "33-eltern-ki-verbrauch");
     await page.goto(BASE + "#/eltern/einstellungen");
     await page.waitForSelector("text=KI-Kosten");
-    check("KI-Kosten: Standardpreise vorbelegt", (await page.locator(".price-row input").first().inputValue()) === "claude-sonnet-5-5");
+    const models = await page.locator(".price-row").evaluateAll((rows) => rows.map((r) => r.querySelector("input").value));
+    check("KI-Kosten: Standardpreise vorbelegt", JSON.stringify(models) === JSON.stringify(["claude-haiku-5-5", "claude-sonnet-5-5"]), models);
     await page.fill("#monthly_ai_budget_usd", "0,01");
     for (const [model, inp, out] of [["mock-main", "1000", "1000"], ["mock-quick", "1000", "1000"]]) {
       await page.click("button:has-text('Modell hinzufügen')");

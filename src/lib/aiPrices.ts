@@ -8,7 +8,7 @@ export interface PriceRow { model: string; input: string; output: string; long_a
 const num = (v: number | undefined) => (v === undefined ? "" : String(v).replace(".", ","));
 
 export function priceRows(t: PriceTable): PriceRow[] {
-  return Object.entries(t.models ?? {}).map(([model, p]) => ({
+  return Object.entries(t.models ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([model, p]) => ({
     model, input: num(p.input), output: num(p.output), long_above: num(p.long_above), long_input: num(p.long_input), long_output: num(p.long_output),
   }));
 }
