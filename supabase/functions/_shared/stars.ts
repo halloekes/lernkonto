@@ -3,6 +3,7 @@
 import { db, type FamilySettings } from "./db.ts";
 import { addDays, weekStart } from "./dates.ts";
 import { HttpError } from "./http.ts";
+import { AURA } from "./wording.ts";
 
 /** Lerntage (Mo–So) in der Woche von `today`. */
 export function learnedThisWeek(today: string, learnedDays: Iterable<string>): number {
@@ -33,7 +34,7 @@ export async function starStatus(childId: string): Promise<StarStatus> {
     db().from("star_ledger").select("stars").eq("child_id", childId),
     db().from("wish_redemptions").select("stars").eq("child_id", childId).eq("status", "requested"),
   ]);
-  if (error || e2) throw new HttpError(500, "Die Sterne konnten nicht geladen werden.", (error ?? e2)?.message);
+  if (error || e2) throw new HttpError(500, `Die ${AURA} konnte nicht geladen werden.`, (error ?? e2)?.message);
   return {
     balance: (rows ?? []).reduce((s, r) => s + (r.stars as number), 0),
     reserved: (open ?? []).reduce((s, r) => s + (r.stars as number), 0),
@@ -48,6 +49,6 @@ export async function bookUnitStars(
     p_child: childId, p_session: sessionId, p_date: today, p_week_start: weekStart(today),
     p_unit: s.unit, p_exam: s.exam, p_week: s.week,
   });
-  if (error) throw new HttpError(500, "Die Sterne konnten nicht gebucht werden.", error.message);
+  if (error) throw new HttpError(500, `Die ${AURA} konnte nicht gebucht werden.`, error.message);
   return (data ?? {}) as { unit?: number; exam_bonus?: number; week_goal?: number };
 }

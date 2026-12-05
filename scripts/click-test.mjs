@@ -81,6 +81,7 @@ const IOS_EXIF = () => {
 const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: "de-DE", timezoneId: "Europe/Berlin" };
 const desk = { viewport: { width: 1100, height: 900 }, locale: "de-DE", timezoneId: "Europe/Berlin" };
 
+let sawLogin = false;
 async function session(email, opts, init) {
   const ctx = await browser.newContext(opts);
   await ctx.addInitScript(IOS_EXIF);
@@ -89,6 +90,20 @@ async function session(email, opts, init) {
   current = page;
   page.on("pageerror", (e) => check(`Keine JS-Fehler (${email})`, false, e.message));
   await page.goto(BASE + "#/");
+  if (!sawLogin) {
+    sawLogin = true;
+    await page.waitForSelector("#email");
+    check("App-Name: Titel und Anmeldung zeigen „Sigma Brain“", (await page.title()) === "Sigma Brain" && (await page.innerText("h1")).includes("Sigma Brain") && (await page.locator(".app-logo img").count()) === 1, await page.title());
+    const manifest = await page.evaluate(async () => {
+      const href = document.querySelector("link[rel=manifest]")?.getAttribute("href");
+      return href ? await (await fetch(href)).json() : null;
+    });
+    check("App-Name: Manifest mit name/short_name „Sigma Brain“ und Symbolen",
+      manifest?.name === "Sigma Brain" && manifest?.short_name === "Sigma Brain" && manifest.background_color === "#F6F3EA" && manifest.theme_color === "#F6F3EA" &&
+        ["icon-192.png", "icon-512.png"].every((n) => manifest.icons.some((i) => i.src.endsWith(n) && i.purpose !== "maskable")) &&
+        manifest.icons.some((i) => i.purpose === "maskable" && i.src.endsWith("icon-maskable-512.png")) &&
+        (await page.evaluate(() => document.querySelector("link[rel=apple-touch-icon]")?.getAttribute("href") ?? "")).endsWith("apple-touch-icon-180.png"), JSON.stringify(manifest));
+  }
   await page.fill("#email", email);
   await page.fill("#pw", pw);
   await page.click("button:has-text('Anmelden')");
@@ -142,10 +157,11 @@ try {
     await page.waitForSelector("text=Deine Woche", { state: "attached", timeout: 15000 }).catch(() => {});
     await shot(page, "01-kind-start-geld-aus");
     const start = await text(page);
-    check("Alles aus: Startseite ohne Euro und ohne Stern", !start.includes("€") && !start.includes("⭐") && !start.includes("Wünsche"), start);
+    check("Alles aus: Startseite ohne Euro und ohne Aura", !start.includes("€") && !start.includes("✨") && !start.includes("Aura") && !start.includes("⭐") && !start.includes("Wünsche"), start);
+    check("App-Name auf der Startseite", start.includes("Sigma Brain"), start);
     check("Geld aus: Wochenziel statt Bonus", start.includes("Wochenziel") && !start.includes("Bonus"), start);
     const done = await unit(page, "02-kind-einheit-geld-aus");
-    check("Alles aus: Abschluss ohne Euro und ohne Stern", !done.includes("€") && !done.includes("⭐") && !done.includes("Kontostand"), done);
+    check("Alles aus: Abschluss ohne Euro und ohne Aura", !done.includes("€") && !done.includes("✨") && !done.includes("Aura") && !done.includes("⭐") && !done.includes("Kontostand"), done);
     check("Geld aus: Abschluss mit Lerntag, Stufe und Sticker", done.includes("Lerntag geschafft") && done.includes("Stufe") && done.includes("Neuer Sticker"), done);
     await page.goto(BASE + "#/");
     await page.waitForLoadState("networkidle");
@@ -181,6 +197,9 @@ try {
     await page.goto(BASE + "#/eltern/einstellungen");
     const sw = page.locator("input[role='switch']").first();
     await sw.waitFor();
+    await page.waitForSelector("text=Aura pro Lerntag"); // Familienwerte laden getrennt
+    check("Einstellungen: Schalter „Aura Farming (Aura und Wunschliste)“, Felder mit Aura",
+      (await text(page)).includes("Aura Farming (Aura und Wunschliste)") && (await text(page)).includes("Aura pro Lerntag") && !(await text(page)).includes("Stern"), await text(page));
     await sw.click();
     await page.waitForFunction(() => document.querySelector("input[role=switch]")?.checked === true);
     await page.waitForTimeout(800);
@@ -215,7 +234,7 @@ try {
     await ctx.close();
   }
 
-  // 6) Hauptkonto: Sterne einschalten, Wunsch anlegen
+  // 6) Hauptkonto: Aura Farming einschalten, Wunsch anlegen
   {
     const { ctx, page } = await session(mail.parent, desk);
     await page.goto(BASE + "#/eltern/einstellungen");
@@ -229,30 +248,31 @@ try {
     await page.fill("input[id^='t-new-']", "Kinoabend");
     await page.fill("input[id^='e-new-']", "🎬");
     await page.fill("input[id^='s-new-']", "10");
+    check("Wunsch-Formular: Preis in Aura", (await text(page)).includes("Preis in Aura"));
     await page.click("button:has-text('Hinzufügen')");
     await page.waitForSelector("text=Kinoabend");
     await shot(page, "13-eltern-a-wuensche");
-    check("Hauptkonto: Wunsch angelegt", (await text(page)).includes("Kinoabend · 10 ⭐"));
+    check("Hauptkonto: Wunsch angelegt", (await text(page)).includes("Kinoabend · 10 Aura"), await text(page));
     await ctx.close();
   }
 
-  // 7) Kind: Sterne sammeln, Wunsch einlösen
+  // 7) Kind: Aura sammeln, Wunsch einlösen
   {
     const { ctx, page } = await session(mail.child, phone);
-    await page.waitForSelector("text=⭐ 0", { timeout: 15000 }).catch(() => {});
+    await page.waitForSelector("text=✨ 0 Aura", { timeout: 15000 }).catch(() => {});
     await shot(page, "14-kind-start-sterne");
     const start = await text(page);
-    check("Sterne an: Startseite mit ⭐ 0 und Link zu den Wünschen", start.includes("⭐ 0") && start.includes("Meine Wünsche"), start);
+    check("Aura an: Startseite mit Aura-Karte „Aura Farming“, ✨ 0 Aura und Link", start.includes("✨ 0 Aura") && start.includes("Aura Farming") && !start.includes("⭐") && !start.includes("Stern"), start);
     const done = await unit(page, "15-kind-einheit-sterne");
-    check("Sterne an: Abschluss mit +10 ⭐ und Wochenziel mit Sternen", done.includes("+10 ⭐") && done.includes("Wochenziel (+20 ⭐)"), done);
+    check("Aura an: Abschluss mit +10 Aura ✨ und Wochenziel mit Aura", done.includes("+10 Aura ✨") && done.includes("Wochenziel (+20 Aura ✨)") && !done.includes("⭐") && !done.includes("Stern"), done);
     await page.goto(BASE + "#/wuensche");
     await page.waitForSelector("text=Kinoabend");
     await shot(page, "16-kind-wuensche");
-    check("Wunschliste: genug Sterne", (await text(page)).includes("Genug Sterne gesammelt"));
+    check("Aura Farming: Überschrift, Preis „kostet 10 Aura“, genug Aura", (await text(page)).includes("Aura Farming") && (await text(page)).includes("kostet 10 Aura") && (await text(page)).includes("Genug Aura gesammelt"), await text(page));
     await page.click("button:has-text('Einlösen')");
     await page.waitForSelector("text=wartet auf Mama oder Papa");
     await shot(page, "17-kind-wunsch-eingeloest");
-    check("Einlösen: Sterne reserviert", (await text(page)).includes("⭐ 0") && (await text(page)).includes("10 sind für offene Wünsche reserviert"), await text(page));
+    check("Einlösen: Aura reserviert", (await text(page)).includes("✨ 0 Aura") && (await text(page)).includes("10 Aura sind für offene Wünsche reserviert"), await text(page));
     await ctx.close();
   }
 
@@ -317,11 +337,22 @@ try {
     const { ctx, page } = await session(mail.child, phone);
     await page.waitForSelector("text=Blitzrunde starten", { timeout: 15000 });
     await shot(page, "23-kind-start-blitz-angebot");
+    const offer = (await page.locator(".blitz-offer").first().innerText()).replace(/\s+/g, " ");
+    check("Blitz: Angebot ohne Zeitangabe", offer.includes("5 schnelle Fragen") && !offer.includes("Sekunden"), offer);
     await page.click("text=Blitzrunde starten");
-    await page.click("button:has-text('Los!')", { timeout: 30000 });
+    await page.locator("button:has-text('Los!')").waitFor({ timeout: 30000 });
+    const intro = (await text(page)).replace(/\s+/g, " ");
+    check("Blitz: Startseite der Runde ohne Zeitangabe", intro.includes("5 schnelle Fragen") && !intro.includes("Sekunden"), intro);
+    await page.click("button:has-text('Los!')");
     for (let i = 0; i < 5; i++) {
       await page.locator(".blitz-option").first().waitFor();
-      if (i === 0) await shot(page, "24-kind-blitz-frage");
+      if (i === 0) {
+        await shot(page, "24-kind-blitz-frage");
+        const q = await text(page);
+        check("Blitz: kein Countdown während der Runde", q.includes("Frage 1 von 5") && !/\b\d+ s\b/.test(q) && !q.includes("Sekunden"), q);
+        await page.waitForTimeout(1500); // ohne Timer endet die Runde nicht von selbst
+        check("Blitz: Runde wartet auf die Antwort", (await page.locator(".blitz-option").count()) === 4 && !(await text(page)).includes("von 5 richtig"));
+      }
       await page.locator(".blitz-option").first().click();
       if (i === 0) {
         await page.waitForTimeout(200);
@@ -333,7 +364,7 @@ try {
     await page.waitForTimeout(400);
     await shot(page, "26-kind-blitz-ergebnis");
     const t = await text(page);
-    check("Blitz: Ergebnis mit erstem Rekord", t.includes("von 5 richtig") && t.includes("Dein erster Rekord"), t);
+    check("Blitz: Ergebnis mit erstem Rekord, nur richtige Antworten, keine Zeit", /\d von 5 richtig/.test(t) && t.includes("Dein erster Rekord") && !t.includes("Sekunden"), t);
     await page.goto(BASE + "#/");
     await page.waitForLoadState("networkidle");
     check("Blitz: Angebot auf der Startseite einmal pro Tag", !(await text(page)).includes("Blitzrunde starten"));

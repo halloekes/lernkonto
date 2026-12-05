@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { supabase, type Profile } from "../../lib/supabase";
+import { Brand } from "../../components/Brand";
 import Overview from "./Overview";
 import Sessions from "./Sessions";
 import Settings from "./Settings";
@@ -55,6 +56,7 @@ export default function Parent({ profile }: { profile: Profile }) {
 
   return (
     <main className="wrap">
+      <Brand />
       <div className="topbar">
         <h1>Elternbereich</h1>
         <button className="link" onClick={() => supabase.auth.signOut()}>Abmelden</button>

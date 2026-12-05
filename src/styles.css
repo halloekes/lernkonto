@@ -370,8 +370,6 @@ input.file-input:disabled + .file-button { opacity: 0.55; cursor: default; }
 .emoji-pick.on { border-color: var(--ink); background: var(--marker); color: var(--marker-ink); }
 
 /* Blitzrunde */
-.blitz-time { font-weight: 700; font-variant-numeric: tabular-nums; }
-.blitz-time.low { color: var(--correct); }
 .blitz-q { font-size: 1.2rem; font-weight: 600; margin: 14px 0; }
 .blitz-options { display: grid; gap: 8px; }
 .blitz-option { text-align: left; background: var(--page); color: var(--ink); border: 2px solid var(--line); padding: 12px 14px; }
@@ -416,6 +414,14 @@ input.file-input:disabled + .file-button { opacity: 0.55; cursor: default; }
 .listening-label { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--correct); flex-wrap: wrap; }
 .listening-label .muted { font-weight: 400; }
 .rec-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--correct); animation: blink 1s steps(1) infinite; }
+
+/* App-Name mit Symbol (Brand) und Aura-Karte */
+.brand { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 0.9rem; color: var(--muted); margin: 0 0 2px; }
+.brand img { border-radius: 6px; }
+.app-logo { display: flex; justify-content: center; margin: 0 0 4px; }
+.app-logo img { border-radius: 18%; height: auto; max-width: 100%; }
+.login-logo { margin: 8px 0 12px; }
+.aura-title { display: block; font-size: 0.8rem; font-weight: 700; color: var(--muted); letter-spacing: 0.02em; }
 
 /* KI-Verbrauch: Balken gegen das Monatsbudget (Elternbereich) */
 .budget-bar { height: 12px; border-radius: 6px; background: var(--line); overflow: hidden; margin: 4px 0 8px; }

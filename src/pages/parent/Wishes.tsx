@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { supabase, type Profile } from "../../lib/supabase";
 import type { Child } from "./Parent";
+import { AURA, AURA_SYSTEM, aura } from "../../lib/wording";
 
 interface Wish { id: string; child_id: string; title: string; emoji: string | null; stars: number; active: boolean }
 
@@ -23,7 +24,7 @@ export default function ParentWishes({ profile, children }: { profile: Profile; 
         <section className="page" key={c.id}>
           <h2>Wünsche von {c.display_name}</h2>
           {!c.options.stars_enabled && (
-            <p className="muted small">Sterne sind für {c.display_name} ausgeschaltet. Die Liste kannst du schon vorbereiten; sichtbar wird sie erst, wenn du unter Einstellungen „Sterne und Wunschliste“ einschaltest.</p>
+            <p className="muted small">{AURA_SYSTEM} ist für {c.display_name} ausgeschaltet. Die Liste kannst du schon vorbereiten; sichtbar wird sie erst, wenn du unter Einstellungen „{AURA_SYSTEM} ({AURA} und Wunschliste)“ einschaltest.</p>
           )}
           {!c.manages && <p className="muted small">Dieses Kind verwaltet ein anderes Elternteil. Du kannst die Liste nur ansehen.</p>}
           {wishes === null ? <p className="muted">Lädt …</p> : (
@@ -63,14 +64,14 @@ function WishRow({ wish, editable, onChanged }: { wish: Wish; editable: boolean;
     e.preventDefault();
     const n = Number(stars);
     if (!title.trim() || title.trim().length > 60) return setError("Der Titel braucht 1 bis 60 Zeichen.");
-    if (!Number.isInteger(n) || n < 1 || n > 10000) return setError("Der Preis liegt zwischen 1 und 10.000 Sternen.");
+    if (!Number.isInteger(n) || n < 1 || n > 10000) return setError(`Der Preis liegt zwischen 1 und 10.000 ${AURA}.`);
     update({ title: title.trim(), emoji: emoji.trim() || null, stars: n });
   }
 
   if (!edit) {
     return (
       <div className="row" style={{ padding: "6px 0", borderBottom: "1px solid var(--line)" }}>
-        <span>{wish.emoji && <span aria-hidden="true">{wish.emoji} </span>}<strong>{wish.title}</strong> · {wish.stars} ⭐</span>
+        <span>{wish.emoji && <span aria-hidden="true">{wish.emoji} </span>}<strong>{wish.title}</strong> · {aura(wish.stars)}</span>
         <span className="spacer" />
         {editable && (wish.active
           ? <>
@@ -103,7 +104,7 @@ function NewWish({ childId, profile, onChanged }: { childId: string; profile: Pr
     setError("");
     const n = Number(stars);
     if (!title.trim() || title.trim().length > 60) return setError("Der Titel braucht 1 bis 60 Zeichen.");
-    if (!Number.isInteger(n) || n < 1 || n > 10000) return setError("Der Preis liegt zwischen 1 und 10.000 Sternen.");
+    if (!Number.isInteger(n) || n < 1 || n > 10000) return setError(`Der Preis liegt zwischen 1 und 10.000 ${AURA}.`);
     const { error } = await supabase.from("wishes").insert({ child_id: childId, title: title.trim(), emoji: emoji.trim() || null, stars: n, created_by: profile.id });
     if (error) return setError("Speichern hat nicht geklappt.");
     setTitle("");
@@ -132,7 +133,7 @@ function WishFields(p: {
       <input id={`t-${p.id}`} type="text" maxLength={60} value={p.title} onChange={(e) => p.setTitle(e.target.value)} placeholder="z. B. Kinoabend" required />
       <label htmlFor={`e-${p.id}`}>Emoji <span className="hint-label">(optional)</span></label>
       <input id={`e-${p.id}`} type="text" maxLength={8} value={p.emoji} onChange={(e) => p.setEmoji(e.target.value)} placeholder="🎬" />
-      <label htmlFor={`s-${p.id}`}>Preis in Sternen</label>
+      <label htmlFor={`s-${p.id}`}>Preis in {AURA}</label>
       <input id={`s-${p.id}`} type="number" min={1} max={10000} value={p.stars} onChange={(e) => p.setStars(e.target.value)} required />
     </>
   );

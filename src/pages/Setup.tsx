@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError } from "../lib/api";
 import { supabase } from "../lib/supabase";
+import { APP_NAME } from "../lib/wording";
 
 export default function Setup() {
   const [form, setForm] = useState({ setup_code: "", family_name: "", display_name: "", email: "", password: "" });
@@ -27,7 +28,7 @@ export default function Setup() {
 
   return (
     <main className="wrap">
-      <div className="topbar"><h1>Lernkonto einrichten</h1></div>
+      <div className="topbar"><h1>{APP_NAME} einrichten</h1></div>
       <form className="page" onSubmit={submit}>
         <h2>Familie und Elternkonto anlegen</h2>
         <p className="muted small">Das geht nur einmal und nur mit dem Einrichtungscode.</p>

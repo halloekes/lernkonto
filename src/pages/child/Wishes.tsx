@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import { shortDate } from "../../lib/format";
+import { AURA, AURA_ICON, AURA_SYSTEM, aura, auraBadge } from "../../lib/wording";
 
 interface Wish { id: string; title: string; emoji: string | null; stars: number }
 interface Redemption { id: string; wish_id: string; stars: number; status: string; requested_at: string; note: string | null }
@@ -11,8 +12,8 @@ interface Redemption { id: string; wish_id: string; stars: number; status: strin
 const STATUS: Record<string, string> = {
   requested: "wartet auf Mama oder Papa",
   approved: "bestätigt 🎉",
-  declined: "abgelehnt, Sterne sind zurück",
-  cancelled: "zurückgezogen, Sterne sind zurück",
+  declined: `abgelehnt, die ${AURA} ist zurück`,
+  cancelled: `zurückgezogen, die ${AURA} ist zurück`,
 };
 
 export default function Wishes() {
@@ -48,7 +49,7 @@ export default function Wishes() {
     setBusy(w.id);
     const { error } = await supabase.rpc("redeem_wish", { p_wish: w.id });
     setBusy("");
-    if (error) setError(error.message.includes("not enough") ? "Dafür reichen deine Sterne noch nicht." : "Das hat nicht geklappt. Versuch es gleich noch einmal.");
+    if (error) setError(error.message.includes("not enough") ? `Dafür reicht deine ${AURA} noch nicht.` : "Das hat nicht geklappt. Versuch es gleich noch einmal.");
     load();
   }
   async function cancel(r: Redemption) {
@@ -63,13 +64,13 @@ export default function Wishes() {
   return (
     <main className="wrap">
       <div className="topbar">
-        <h1>Meine Wünsche</h1>
+        <h1>{AURA_ICON} {AURA_SYSTEM}</h1>
         <Link to="/">Zur Startseite</Link>
       </div>
       <section className="card">
-        <div className="balance"><span className="marker">⭐ {balance}</span></div>
+        <div className="balance"><span className="marker">{auraBadge(balance)}</span></div>
         <p className="small muted" style={{ margin: "4px 0 0" }}>
-          Sterne frei{reserved > 0 && <> · {reserved} sind für offene Wünsche reserviert</>}. Sterne gibt’s fürs Dranbleiben.
+          {AURA} frei{reserved > 0 && <> · {aura(reserved)} sind für offene Wünsche reserviert</>}. {AURA} gibt’s fürs Dranbleiben.
         </p>
       </section>
       {error && <p className="error" role="alert">{error}</p>}
@@ -85,7 +86,7 @@ export default function Wishes() {
             <div key={w.id} className="wish">
               <div className="row" style={{ justifyContent: "space-between" }}>
                 <strong>{w.emoji && <span aria-hidden="true">{w.emoji} </span>}{w.title}</strong>
-                <span className="small">{w.stars} ⭐</span>
+                <span className="small">kostet {aura(w.stars)}</span>
               </div>
               {!open && (
                 <div className="meter" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`Fortschritt für ${w.title}`}>
@@ -93,7 +94,7 @@ export default function Wishes() {
                 </div>
               )}
               <p className="small muted" style={{ margin: "4px 0" }}>
-                {open ? "Eingelöst – wartet auf Mama oder Papa." : missing > 0 ? `Noch ${missing} Sterne` : "Genug Sterne gesammelt!"}
+                {open ? "Eingelöst – wartet auf Mama oder Papa." : missing > 0 ? `noch ${aura(missing)}` : `Genug ${AURA} gesammelt!`}
               </p>
               {open
                 ? <button className="secondary" disabled={busy === open.id} onClick={() => cancel(open)}>Zurückziehen</button>
@@ -108,7 +109,7 @@ export default function Wishes() {
           <ul className="plain">
             {redemptions.map((r) => (
               <li key={r.id} style={{ padding: "6px 0", borderBottom: "1px solid var(--line)" }}>
-                <strong>{title(r.wish_id)}</strong> · {r.stars} ⭐ · {shortDate(r.requested_at.slice(0, 10))}
+                <strong>{title(r.wish_id)}</strong> · {aura(r.stars)} · {shortDate(r.requested_at.slice(0, 10))}
                 <div className="small muted">{STATUS[r.status] ?? r.status}</div>
                 {r.note && <div className="small hand">„{r.note}“</div>}
               </li>

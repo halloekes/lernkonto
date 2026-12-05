@@ -5,6 +5,7 @@ import { BACKUP_WARN_BYTES, dayWord, euro, formatBytes, shortDate } from "../../
 import { supabase } from "../../lib/supabase";
 import type { Child } from "./Parent";
 import { TeamCard, type Team } from "../../components/TeamCard";
+import { aura, auraBadge } from "../../lib/wording";
 import { CONSOLE_USAGE_URL, monthName, percent, usd, type AiUsage } from "../../lib/aiUsage";
 
 interface ChildStatus {
@@ -136,7 +137,7 @@ export default function Overview({ children }: { children: Child[] }) {
             : <p className="small muted" style={{ margin: "6px 0" }}>Taschengeld ist für dieses Kind ausgeschaltet.{c.manages && <> Einschalten unter <Link to="/eltern/einstellungen">Einstellungen</Link>.</>}</p>}
           <div className="stats">
             <span>Serie: <strong>{c.streak} {dayWord(c.streak)}</strong></span>
-            {c.stars && <span>Sterne: <strong>⭐ {c.stars.balance}</strong>{c.stars.reserved > 0 && <> ({c.stars.reserved} reserviert)</>}</span>}
+            {c.stars && <span>Aura: <strong>{auraBadge(c.stars.balance)}</strong>{c.stars.reserved > 0 && <> ({aura(c.stars.reserved)} reserviert)</>}</span>}
             <span>Einheiten diese Woche: <strong>{weekCounts[c.id] ?? 0}</strong></span>
             {c.options.money_enabled && c.paid_out_cents !== undefined && <span>Ausgezahlt gesamt: <strong>{euro(c.paid_out_cents)}</strong></span>}
           </div>
@@ -233,7 +234,7 @@ function OpenRedemptions({ children, onChanged }: { children: Child[]; onChanged
       <h2 style={{ margin: "0 0 6px", fontSize: "1.05rem" }}>Wünsche zum Einlösen</h2>
       {open.map((r) => (
         <div key={r.id} style={{ padding: "8px 0", borderBottom: "1px solid var(--line)" }}>
-          <strong>{name(r.child_id)}</strong> möchte {r.wishes?.emoji && <span aria-hidden="true">{r.wishes.emoji} </span>}<strong>{r.wishes?.title ?? "einen Wunsch"}</strong> einlösen ({r.stars} ⭐)
+          <strong>{name(r.child_id)}</strong> möchte {r.wishes?.emoji && <span aria-hidden="true">{r.wishes.emoji} </span>}<strong>{r.wishes?.title ?? "einen Wunsch"}</strong> einlösen ({aura(r.stars)})
           <label htmlFor={`n${r.id}`} className="sr-only">Satz ans Kind (optional)</label>
           <input id={`n${r.id}`} type="text" maxLength={140} placeholder="Ein Satz ans Kind (optional)" value={note[r.id] ?? ""}
             onChange={(e) => setNote({ ...note, [r.id]: e.target.value })} style={{ marginTop: 6 }} />
