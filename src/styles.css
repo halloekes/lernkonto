@@ -416,3 +416,10 @@ input.file-input:disabled + .file-button { opacity: 0.55; cursor: default; }
 .listening-label { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: var(--correct); flex-wrap: wrap; }
 .listening-label .muted { font-weight: 400; }
 .rec-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--correct); animation: blink 1s steps(1) infinite; }
+
+/* App-Name mit Symbol (Brand) und Aura-Karte */
+.brand { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 0.9rem; color: var(--muted); margin: 0 0 2px; }
+.brand img { border-radius: 6px; }
+.app-title { display: flex; align-items: center; gap: 10px; }
+.app-title img { border-radius: 9px; }
+.aura-title { display: block; font-size: 0.8rem; font-weight: 700; color: var(--muted); letter-spacing: 0.02em; }

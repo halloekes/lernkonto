@@ -11,6 +11,8 @@ import { callName, greeting, type Stars, primeStickers, type Progress } from "..
 import { NewReactions, type ChildReaction } from "../../components/Reactions";
 import { TeamCard } from "../../components/TeamCard";
 import { GoalPath, LevelBar, StickerShelf, WeekStrip } from "../../components/ProgressBits";
+import { Brand } from "../../components/Brand";
+import { AURA_SYSTEM, aura, auraBadge, AURA_ICON } from "../../lib/wording";
 
 interface Exam {
   id: string;
@@ -96,6 +98,7 @@ export default function Today({ profile }: { profile: Profile }) {
 
   return (
     <main className="wrap">
+      <Brand />
       <div className="topbar">
         <h1>{status?.look?.avatar && <span aria-hidden="true">{status.look.avatar} </span>}{hello ? hello.title : `Hallo ${name}!`}</h1>
         <button className="link" onClick={() => supabase.auth.signOut()}>Abmelden</button>
@@ -114,8 +117,9 @@ export default function Today({ profile }: { profile: Profile }) {
                   <div className="balance"><span className="marker">{euro(status.balance_cents)}</span></div>
                 )}
                 {status.stars && (
-                  <Link to="/wuensche" className="balance star-chip" aria-label={`${status.stars.balance} Sterne, zu deinen Wünschen`} style={{ textDecoration: "none", color: "inherit" }}>
-                    <span className="marker">⭐ {status.stars.balance}</span>
+                  <Link to="/wuensche" className="balance star-chip" aria-label={`${AURA_SYSTEM}: ${aura(status.stars.balance)}, zu deinen Wünschen`} style={{ textDecoration: "none", color: "inherit" }}>
+                    <span className="aura-title">{AURA_SYSTEM}</span>
+                    <span className="marker">{auraBadge(status.stars.balance)}</span>
                     {status.stars.reserved > 0 && <span className="small muted"> ({status.stars.reserved} reserviert)</span>}
                   </Link>
                 )}
@@ -215,7 +219,7 @@ export default function Today({ profile }: { profile: Profile }) {
       )}
       <p className="center">
         <Link to="/heft">📒 Mein Heft</Link>
-        {status?.stars && <> · <Link to="/wuensche">🎁 Meine Wünsche</Link></>}
+        {status?.stars && <> · <Link to="/wuensche">{AURA_ICON} {AURA_SYSTEM}</Link></>}
         {" · "}<Link to="/look">🎨 Mein Look</Link>
       </p>
       <p className="muted small center">Du lernst hier mit einer KI. Sie kann sich irren – frag im Zweifel nach.</p>

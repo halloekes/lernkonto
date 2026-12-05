@@ -7,6 +7,7 @@ import { callJson, checkDailyLimit, systemPrompt } from "../../_shared/ai.ts";
 import { berlinToday } from "../../_shared/dates.ts";
 import { BLITZ_SIZE, buildQuestion, countCorrect, loadBlitzMaterial, pickTasks, type BlitzQuestion } from "../../_shared/blitz.ts";
 import { starStatus } from "../../_shared/stars.ts";
+import { AURA } from "../../_shared/wording.ts";
 
 const SCHEMA = {
   type: "object",
@@ -107,7 +108,7 @@ export async function blitzFinish(req: Request, body: Record<string, unknown>): 
     const { data: booked, error: bErr } = await db().rpc("book_blitz_stars", {
       p_child: caller.userId, p_date: run.date, p_stars: (correct ?? 0) * settings.stars_blitz_per_correct,
     });
-    if (bErr) throw new HttpError(500, "Die Sterne konnten nicht gebucht werden.", bErr.message);
+    if (bErr) throw new HttpError(500, `Die ${AURA} konnte nicht gebucht werden.`, bErr.message);
     stars = { stars: { ...(await starStatus(caller.userId)), credited: { blitz: booked as number } } };
   }
 

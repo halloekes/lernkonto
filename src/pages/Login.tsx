@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { supabase } from "../lib/supabase";
+import { APP_NAME } from "../lib/wording";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -24,7 +25,7 @@ export default function Login() {
 
   return (
     <main className="wrap">
-      <div className="topbar"><h1>Lernkonto</h1></div>
+      <div className="topbar"><h1 className="app-title"><img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width={36} height={36} />{APP_NAME}</h1></div>
       <form className="page" onSubmit={submit}>
         <h2>Anmelden</h2>
         <label htmlFor="email">E-Mail</label>

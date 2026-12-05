@@ -1,1 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#fff36b"/><path d="M17 33l10 10 20-22" fill="none" stroke="#c62828" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5b21b6"/>
+      <stop offset="1" stop-color="#db2777"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Gehirn: zwei Hälften aus Bögen, kräftiges Gelb mit dunklen Windungen; Inhalt in der sicheren Mitte (maskable) -->
+  <g stroke="#3b0764" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+    <path fill="#ffd23f" d="M250 140c-14-22-48-28-70-12-24-6-50 10-54 36-26 8-40 36-30 62-18 16-20 46-2 64-6 28 14 56 42 58 10 26 40 38 64 26 18 14 40 12 50-2z"/>
+    <path fill="#ffd23f" d="M262 140c14-22 48-28 70-12 24-6 50 10 54 36 26 8 40 36 30 62 18 16 20 46 2 64 6 28-14 56-42 58-10 26-40 38-64 26-18 14-40 12-50-2z"/>
+    <path fill="none" d="M180 168c10 10 12 24 6 36M140 236c18-6 36 0 44 14M150 318c14-12 34-14 48-4M206 360c0-16 10-28 24-32"/>
+    <path fill="none" d="M332 168c-10 10-12 24-6 36M372 236c-18-6-36 0-44 14M362 318c-14-12-34-14-48-4M306 360c0-16-10-28-24-32"/>
+  </g>
+  <!-- Sigma auf einer Plakette in der Mitte -->
+  <circle cx="256" cy="262" r="64" fill="#3b0764" stroke="#ffffff" stroke-width="8"/>
+  <path d="M224 222h66v20h-38l28 20-28 20h40v20h-68v-18l30-22-30-22z" fill="#ffd23f"/>
+</svg>

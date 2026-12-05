@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { euro, parseEuro } from "../../lib/format";
 import { supabase, type Profile } from "../../lib/supabase";
 import type { Child } from "./Parent";
+import { AURA, AURA_SYSTEM } from "../../lib/wording";
 
 interface S {
   family_id: string;
@@ -42,7 +43,7 @@ export default function Settings({ profile, children, onChanged }: { profile: Pr
 type Option = "money_enabled" | "stars_enabled";
 const OPTION_LABEL: Record<Option, string> = {
   money_enabled: "Taschengeld anzeigen und verbuchen",
-  stars_enabled: "Sterne und Wunschliste",
+  stars_enabled: `${AURA_SYSTEM} (${AURA} und Wunschliste)`,
 };
 
 function ChildOptions({ child, onChanged }: { child: Child; onChanged: () => void }) {
@@ -160,10 +161,10 @@ function FamilySettings({ profile }: { profile: Profile }) {
       {field("streak_bonus_cents", "Serienbonus (€)")}
       {field("weekly_cap_cents", "Höchstens pro Woche (€)", "(Mo–So, Tagesbetrag + Bonus)")}
       {field("week_goal_days", "Wochenziel: Lerntage pro Woche (Mo–So)")}
-      {field("stars_per_unit", "Sterne pro Lerntag")}
-      {field("stars_exam_bonus", "Zusatzsterne für Üben auf eine Klassenarbeit")}
-      {field("stars_week_goal", "Sterne fürs erreichte Wochenziel")}
-      {field("stars_blitz_per_correct", "Sterne pro richtiger Antwort in der Blitzrunde", "(höchstens einmal pro Tag)")}
+      {field("stars_per_unit", `${AURA} pro Lerntag`)}
+      {field("stars_exam_bonus", `Zusätzliche ${AURA} fürs Üben auf eine Klassenarbeit`)}
+      {field("stars_week_goal", `${AURA} fürs erreichte Wochenziel`)}
+      {field("stars_blitz_per_correct", `${AURA} pro richtiger Antwort in der Blitzrunde`, "(höchstens einmal pro Tag)")}
       <h3>Teamziel</h3>
       <label className="row" style={{ fontWeight: 400 }}>
         <input type="checkbox" role="switch" data-option="team_goal_enabled" checked={teamOn} disabled={!owner} onChange={(e) => setTeamOn(e.target.checked)} />

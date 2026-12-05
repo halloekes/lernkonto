@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { api } from "../../lib/api";
 import type { Stars } from "../../lib/progress";
 import { Confetti } from "../../components/Confetti";
+import { auraPlus } from "../../lib/wording";
 
 interface Q { question: string; options: string[]; correct: number }
 interface Start { run_id: string; seconds: number; questions: Q[] }
@@ -113,7 +114,7 @@ export default function Blitz() {
                 ? `Neuer Rekord: ${result.correct} von ${result.total}! 🏆`
                 : `Dein Rekord steht bei ${result.best_before} von ${result.total}. Weiter so!`}
           </p>
-          {result.stars?.credited?.blitz ? <p className="earned"><span className="marker">+{result.stars.credited.blitz} ⭐</span></p> : null}
+          {result.stars?.credited?.blitz ? <p className="earned"><span className="marker">{auraPlus(result.stars.credited.blitz)}</span></p> : null}
           <Link className="button block" to="/">Zur Startseite</Link>
         </section>
       )}

@@ -48,7 +48,7 @@ export function greeting(g: GreetingInput): { title: string; line: string } {
   if (g.doneToday) {
     line = pick([
       "Heute hast du’s schon geschafft – stark! 💪",
-      "Erledigt für heute. Darauf kannst du stolz sein! ✨",
+      "Erledigt für heute. Darauf kannst du stolz sein! 🙌",
       "Haken dran! Morgen geht’s weiter. 🙌",
     ], g.today);
   } else if (g.examToday) {

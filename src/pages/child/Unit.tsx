@@ -12,6 +12,7 @@ import { Confetti } from "../../components/Confetti";
 import { TeamCard } from "../../components/TeamCard";
 import { callName, newStickers, type Progress, type Stars } from "../../lib/progress";
 import { SORGE_TEXT } from "../../lib/care";
+import { auraBadge, auraPlus } from "../../lib/wording";
 
 type Step = "stoff" | "erklaerung" | "aufgaben" | "zusammenfassung" | "fertig" | "sorge" | "beendet";
 
@@ -244,9 +245,9 @@ export default function Unit({ profile }: { profile: Profile }) {
               {result.kommentar && <p className="hand">{result.kommentar}</p>}
               {result.stars?.credited && Object.keys(result.stars.credited).length > 0 && (
                 <p className="earned">
-                  <span className="marker">+{result.stars.credited.unit ?? 0} ⭐</span>
-                  {result.stars.credited.exam_bonus && <> und Prüfungsbonus <span className="marker">+{result.stars.credited.exam_bonus} ⭐</span></>}
-                  {result.stars.credited.week_goal && <> und Wochenziel geschafft <span className="marker">+{result.stars.credited.week_goal} ⭐</span> 🏁</>}
+                  <span className="marker">{auraPlus(result.stars.credited.unit ?? 0)}</span>
+                  {result.stars.credited.exam_bonus && <> und Prüfungsbonus <span className="marker">{auraPlus(result.stars.credited.exam_bonus)}</span></>}
+                  {result.stars.credited.week_goal && <> und Wochenziel geschafft <span className="marker">{auraPlus(result.stars.credited.week_goal)}</span> 🏁</>}
                 </p>
               )}
               {!result.money_enabled ? (
@@ -263,7 +264,7 @@ export default function Unit({ profile }: { profile: Profile }) {
               )}
               <p className="stats">
                 {result.money_enabled && result.balance_cents !== undefined && <span>Kontostand: <strong>{euro(result.balance_cents)}</strong></span>}
-                {result.stars && <span>Sterne: <strong>⭐ {result.stars.balance}</strong></span>}
+                {result.stars && <span>Aura-Stand: <strong>{auraBadge(result.stars.balance)}</strong></span>}
                 <span>Serie: <strong>🔥 {result.streak ?? 0} {dayWord(result.streak ?? 0)}</strong></span>
               </p>
               {result.progress && (
