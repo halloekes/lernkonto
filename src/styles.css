@@ -431,3 +431,8 @@ input.file-input:disabled + .file-button { opacity: 0.55; cursor: default; }
 .price-row label { font-weight: 400; margin: 8px 0 0; }
 .price-row label:first-of-type { grid-column: 1 / -1; font-weight: 700; }
 .price-row button.link { grid-column: 1 / -1; justify-self: start; margin-top: 8px; }
+
+/* Aura-Form (Startseite Kind) */
+.aura-form { margin: 12px 0 4px; }
+.aura-form .meter { height: 12px; border-radius: 6px; }
+.aura-form .meter span { background: var(--accent); border-radius: 6px; }

@@ -5,6 +5,7 @@ import { targetSize } from "./imageSize";
 import { monthName, percent, usd } from "./aiUsage";
 import { parsePriceRows, priceRows } from "./aiPrices";
 import { stripJpegMetadata } from "./jpegStrip";
+import { AURA_FORM_LEVELS, auraFormText } from "./wording";
 import { combine, isAndroid, problemFor, recognitionCtor, remembersDenial, transcriptOf } from "./dictation";
 
 describe("euro", () => {
@@ -240,5 +241,25 @@ describe("KI-Verbrauch", () => {
     expect("error" in parsePriceRows([{ ...row, long_above: "100000" }])).toBe(true);
     expect("error" in parsePriceRows([row, row])).toBe(true);
     expect(parsePriceRows([{ ...row, model: "", input: "", output: "" }])).toEqual({ models: {} });
+  });
+});
+
+describe("auraFormText", () => {
+  it("liefert je Stufe den Spruch, Grenzen eingeschlossen", () => {
+    expect(auraFormText(0)).toBe("Aura im Keller");
+    expect(auraFormText(24)).toBe("Aura im Keller");
+    expect(auraFormText(25)).toBe("Aura lädt …");
+    expect(auraFormText(49)).toBe("Aura lädt …");
+    expect(auraFormText(50)).toBe("Solide Aura");
+    expect(auraFormText(79)).toBe("Solide Aura");
+    expect(auraFormText(80)).toBe("Max Aura ✨");
+    expect(auraFormText(100)).toBe("Max Aura ✨");
+  });
+  it("Stufen sind aufsteigend und beginnen bei 0", () => {
+    expect(AURA_FORM_LEVELS[0].from).toBe(0);
+    for (let i = 1; i < AURA_FORM_LEVELS.length; i++) expect(AURA_FORM_LEVELS[i].from).toBeGreaterThan(AURA_FORM_LEVELS[i - 1].from);
+  });
+  it("keine Verlust- oder Schimpfwörter", () => {
+    for (const l of AURA_FORM_LEVELS) expect(l.text).not.toMatch(/verlor|verpasst|weg|abgezogen|schlecht|faul/i);
   });
 });

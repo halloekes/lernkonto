@@ -3,6 +3,7 @@ import { db, type FamilySettings } from "./db.ts";
 import { HttpError } from "./http.ts";
 import { addDays, berlinToday } from "./dates.ts";
 import { computeEarning, currentStreak, type LedgerEntry } from "./earnings.ts";
+import { auraForm } from "./aura_form.ts";
 
 export async function loadLedgerWindow(childId: string, today: string): Promise<LedgerEntry[]> {
   const { data, error } = await db()
@@ -73,6 +74,8 @@ export async function accountStatus(childId: string, settings: FamilySettings, m
     // Serie laut Buchungen: Grundlage für den Serienbonus, wenn Taschengeld an ist
     money_streak: currentStreak(today, ledger, holidays),
     done_today: learned.some((e) => e.date === today),
+    // Aura-Form 0–100 % (reine Anzeige, nur mit Aura Farming sichtbar, siehe withoutAuraForm)
+    aura_form: auraForm(today, learned.map((e) => e.date), holidays),
   };
 }
 
@@ -81,6 +84,14 @@ export function withoutMoney<T extends Record<string, unknown>>(status: T, money
   if (moneyEnabled) return status;
   const copy: Record<string, unknown> = { ...status };
   for (const k of ["balance_cents", "paid_out_cents", "money_streak", "credited_cents", "bonus_cents"]) delete copy[k];
+  return copy as T;
+}
+
+/** Ohne Aura Farming keine Aura-Form. */
+export function withoutAuraForm<T extends Record<string, unknown>>(status: T, starsEnabled: boolean): T {
+  if (starsEnabled) return status;
+  const copy: Record<string, unknown> = { ...status };
+  delete copy.aura_form;
   return copy as T;
 }
 

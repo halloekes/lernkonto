@@ -12,6 +12,7 @@ import { NewReactions, type ChildReaction } from "../../components/Reactions";
 import { TeamCard } from "../../components/TeamCard";
 import { GoalPath, LevelBar, StickerShelf, WeekStrip } from "../../components/ProgressBits";
 import { Logo } from "../../components/Brand";
+import { AuraForm } from "../../components/AuraForm";
 import { AURA_SYSTEM, aura, auraBadge, AURA_ICON } from "../../lib/wording";
 
 interface Exam {
@@ -25,6 +26,7 @@ interface TodayStatus {
   today: string;
   money_enabled?: boolean;
   stars?: Stars;
+  aura_form?: number;
   reactions_new?: ChildReaction[];
   blitz?: { available: boolean; done_today: boolean; best: number | null } | null;
   team?: { units: number; of: number; reward: string | null; reached: boolean } | null;
@@ -129,6 +131,7 @@ export default function Today({ profile }: { profile: Profile }) {
                 <strong>{status.streak}</strong>
               </div>
             </div>
+            {status.stars && typeof status.aura_form === "number" && <AuraForm percent={status.aura_form} />}
             <div className="stats">
               <span>Serie: <strong>{status.streak} {dayWord(status.streak)}</strong></span>
               <span>Heute: <strong className={status.done_today ? "success" : ""}>{status.done_today ? "geschafft ✓" : "noch offen"}</strong></span>

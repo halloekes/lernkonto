@@ -343,7 +343,7 @@ try {
       check("Geld aus: Wochenziel statt Bonus, Stufe und Sticker zählen", offProg?.goals?.length === 1 && offProg.goals[0].kind === "week" && offProg.goals[0].filled === 1 && !offProg.goals[0].stars &&
         offProg.level?.units === 1 && !!offProg.stickers?.find((s) => s.id === "start")?.earned, offProg);
       const tOff = await call("today", {}, child.token);
-      check("Geld aus: Startseite ohne Kontostand, Serie 1", !("balance_cents" in tOff.data) && tOff.data.streak === 1 && !JSON.stringify(tOff.data).includes("cents"), tOff.data);
+      check("Geld aus: Startseite ohne Kontostand, Serie 1", !("aura_form" in tOff.data) && !("balance_cents" in tOff.data) && tOff.data.streak === 1 && !JSON.stringify(tOff.data).includes("cents"), tOff.data);
       const pOff = await call("today", {}, parent.token);
       const pKid = ((pOff.data.children ?? []) as Record<string, unknown>[]).find((k) => k.id === childId);
       check("Geld aus: Elternansicht ohne Kontostand, Option sichtbar", !!pKid && !("balance_cents" in pKid) && (pKid.options as { money_enabled: boolean }).money_enabled === false, pKid);
@@ -383,6 +383,12 @@ try {
       check("Sterne: erneuter Abschluss bucht nichts doppelt", (await starRows()).length === 3 && (u4again.data.stars as { balance: number })?.balance === 35, await starRows());
       const tS = await call("today", {}, child.token);
       check("Sterne an: Startseite zeigt den Stand", (tS.data.stars as { balance: number })?.balance === 35, tS.data.stars);
+      const form = tS.data.aura_form as number | undefined;
+      check("Aura-Form: today liefert 0–100, complete ebenso, Aura-Stand bleibt unberührt", typeof form === "number" && form > 0 && form <= 100 &&
+        u4again.data.aura_form === form && (tS.data.stars as { balance: number })?.balance === 35, { form, complete: u4again.data.aura_form });
+      const pS = await call("today", {}, parent.token);
+      const pSKid = ((pS.data.children ?? []) as Record<string, unknown>[]).find((k) => k.id === childId);
+      check("Aura-Form: Elternübersicht zeigt sie pro Kind", pSKid?.aura_form === form, pSKid);
 
       // Wunschliste: anlegen (Eltern), einlösen (Kind), ablehnen (Eltern), Sterne zurück
       const wish = await parent.client.from("wishes").insert({ child_id: childId, title: "Kinoabend", emoji: "🎬", stars: 30, created_by: parentId }).select("id").single();
@@ -431,7 +437,7 @@ try {
       await parent.client.from("child_settings").update({ stars_enabled: false }).eq("child_id", childId);
       const tOffS = await call("today", {}, child.token);
       const direct = await child.client.from("star_ledger").select("id");
-      check("Sterne aus: keine Sterne in der Antwort und nicht direkt lesbar", !("stars" in tOffS.data) && (direct.data ?? []).length === 0 && !JSON.stringify(tOffS.data).includes("⭐"), tOffS.data);
+      check("Sterne aus: keine Sterne in der Antwort und nicht direkt lesbar", !("stars" in tOffS.data) && !("aura_form" in tOffS.data) && (direct.data ?? []).length === 0 && !JSON.stringify(tOffS.data).includes("⭐"), tOffS.data);
       await sql`update public.family_settings set week_goal_days = 5 where family_id = ${familyId}`;
       // Reaktionen (SPEC-belohnungen 4): auch ein nicht verwaltendes Elternteil darf reagieren
       const react = await parent2.client.from("reactions").insert({ session_id: u1.id, parent_id: p2Id, emoji: "👏", message: "Super gemacht!" }).select("id").single();

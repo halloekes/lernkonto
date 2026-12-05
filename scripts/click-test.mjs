@@ -263,6 +263,9 @@ try {
     await shot(page, "14-kind-start-sterne");
     const start = await text(page);
     check("Aura an: Startseite mit Aura-Karte „Aura Farming“, ✨ 0 Aura und Link", start.includes("✨ 0 Aura") && start.includes("Aura Farming") && !start.includes("⭐") && !start.includes("Stern"), start);
+    // Ein Lerntag (heute) in den letzten 10 Zähltagen: 10/55 → 18 %, unterste Stufe ohne Verlust-Botschaft
+    check("Aura-Form: Balken mit 18 % und Spruch „Aura im Keller“", start.includes("Aura-Form") && start.includes("18 %") && start.includes("Aura im Keller") && !/verpasst|verloren|abgezogen/i.test(start), start);
+    check("Aura-Form: Balken mit Wert für Screenreader", (await page.locator("[role=meter][aria-label='Aura-Form']").getAttribute("aria-valuenow")) === "18");
     const done = await unit(page, "15-kind-einheit-sterne");
     check("Aura an: Abschluss mit +10 Aura ✨ und Wochenziel mit Aura", done.includes("+10 Aura ✨") && done.includes("Wochenziel (+20 Aura ✨)") && !done.includes("⭐") && !done.includes("Stern"), done);
     await page.goto(BASE + "#/wuensche");
@@ -286,6 +289,7 @@ try {
   {
     const { ctx, page } = await session(mail.parent, desk);
     await page.waitForSelector("text=Wünsche zum Einlösen");
+    check("Übersicht: Aura-Form neben der Serie", (await text(page)).includes("Aura-Form: 18 % (Aura im Keller)"), await text(page));
     await page.fill("input[placeholder='Ein Satz ans Kind (optional)']", "Am Samstag gehen wir!");
     await shot(page, "18-eltern-a-einloesung");
     await page.click("button:has-text('Bestätigen')");

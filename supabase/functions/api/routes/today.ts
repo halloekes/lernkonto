@@ -2,7 +2,7 @@
 // Serie wird mit derselben getesteten Logik berechnet wie die Gutschrift.
 import { db, getCaller, loadChildSettings, loadSettings } from "../../_shared/db.ts";
 import { HttpError, json } from "../../_shared/http.ts";
-import { accountStatus, withoutMoney } from "../../_shared/account.ts";
+import { accountStatus, withoutAuraForm, withoutMoney } from "../../_shared/account.ts";
 import { addDays, berlinHour, berlinToday } from "../../_shared/dates.ts";
 import { schoolDay } from "../../_shared/schoolday.ts";
 import { childProgress } from "../../_shared/progress.ts";
@@ -45,7 +45,7 @@ export default async function handler(req: Request, body: Record<string, unknown
       parent_name: (r.parent as unknown as { display_name: string } | null)?.display_name ?? "",
     }));
     return json({
-      ...withoutMoney(status, opts.money_enabled),
+      ...withoutAuraForm(withoutMoney(status, opts.money_enabled), opts.stars_enabled),
       reactions_new,
       blitz: await blitzInfo(caller.userId, status.today).catch(() => null),
       team: await teamStatus(caller.profile.family_id, settings, status.today).then(withoutCount).catch(() => null),
@@ -81,7 +81,7 @@ export default async function handler(req: Request, body: Record<string, unknown
       .eq("kind", "exam").eq("active", true).gte("date", today).lte("date", addDays(today, 21)).order("date");
     return {
       ...k,
-      ...withoutMoney(await accountStatus(k.id, settings, opts.money_enabled), opts.money_enabled),
+      ...withoutAuraForm(withoutMoney(await accountStatus(k.id, settings, opts.money_enabled), opts.money_enabled), opts.stars_enabled),
       ...(opts.stars_enabled ? { stars: await starStatus(k.id) } : {}),
       options: opts,
       manages: mine.has(k.id),

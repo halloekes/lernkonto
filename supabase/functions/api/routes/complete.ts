@@ -3,7 +3,7 @@
 import { db, loadChildSettings, loadOwnSession, loadSettings, requireChild, requireStatus, setFlagged } from "../../_shared/db.ts";
 import { HttpError, json, str, uuid } from "../../_shared/http.ts";
 import { callJson, checkDailyLimit, kindText, systemPrompt } from "../../_shared/ai.ts";
-import { accountStatus, earningFor, loadLearnedDays, withoutMoney } from "../../_shared/account.ts";
+import { accountStatus, earningFor, loadLearnedDays, withoutAuraForm, withoutMoney } from "../../_shared/account.ts";
 import { berlinToday } from "../../_shared/dates.ts";
 import { childProgress } from "../../_shared/progress.ts";
 import { bookUnitStars, learnedThisWeek, starStatus } from "../../_shared/stars.ts";
@@ -31,7 +31,7 @@ export default async function handler(req: Request, body: Record<string, unknown
   if (session.status === "completed") {
     return json({
       ok: true, kommentar: "Diese Einheit ist schon abgeschlossen.", already_completed: true,
-      ...withoutMoney(await accountStatus(caller.userId, settings, money), money),
+      ...withoutAuraForm(withoutMoney(await accountStatus(caller.userId, settings, money), money), opts.stars_enabled),
       ...(opts.stars_enabled ? { stars: await starStatus(caller.userId) } : {}),
     });
   }
@@ -125,7 +125,7 @@ export default async function handler(req: Request, body: Record<string, unknown
       const { count, ...shown } = team;
       return { team: { ...shown, reached_now: newDay && reachedNow(count - 1, count, team.of) } };
     })()),
-    ...withoutMoney({ ...status, ...money_part }, money),
+    ...withoutAuraForm(withoutMoney({ ...status, ...money_part }, money), opts.stars_enabled),
     ...stars_part,
   });
 }

@@ -6,6 +6,7 @@ import { supabase } from "../../lib/supabase";
 import type { Child } from "./Parent";
 import { TeamCard, type Team } from "../../components/TeamCard";
 import { aura, auraBadge } from "../../lib/wording";
+import { AuraForm } from "../../components/AuraForm";
 import { CONSOLE_USAGE_URL, monthName, percent, usd, type AiUsage } from "../../lib/aiUsage";
 
 interface ChildStatus {
@@ -19,6 +20,7 @@ interface ChildStatus {
   manages: boolean;
   options: { money_enabled: boolean; stars_enabled: boolean };
   stars?: { balance: number; reserved: number };
+  aura_form?: number;
 }
 
 interface BackupRun {
@@ -137,6 +139,7 @@ export default function Overview({ children }: { children: Child[] }) {
             : <p className="small muted" style={{ margin: "6px 0" }}>Taschengeld ist für dieses Kind ausgeschaltet.{c.manages && <> Einschalten unter <Link to="/eltern/einstellungen">Einstellungen</Link>.</>}</p>}
           <div className="stats">
             <span>Serie: <strong>{c.streak} {dayWord(c.streak)}</strong></span>
+            {c.stars && typeof c.aura_form === "number" && <AuraForm percent={c.aura_form} compact />}
             {c.stars && <span>Aura: <strong>{auraBadge(c.stars.balance)}</strong>{c.stars.reserved > 0 && <> ({aura(c.stars.reserved)} reserviert)</>}</span>}
             <span>Einheiten diese Woche: <strong>{weekCounts[c.id] ?? 0}</strong></span>
             {c.options.money_enabled && c.paid_out_cents !== undefined && <span>Ausgezahlt gesamt: <strong>{euro(c.paid_out_cents)}</strong></span>}

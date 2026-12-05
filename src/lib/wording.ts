@@ -17,3 +17,22 @@ export const aura = (n: number): string => `${n} ${AURA}`;
 export const auraPlus = (n: number): string => `+${n} ${AURA} ${AURA_ICON}`;
 /** „✨ 10 Aura“ (Stand) */
 export const auraBadge = (n: number): string => `${AURA_ICON} ${n} ${AURA}`;
+
+/** Name der Dranbleib-Anzeige (0–100 %). Reine Anzeige, zieht nie Aura ab. */
+export const AURA_FORM = "Aura-Form";
+/**
+ * Sprüche je Stufe, aufsteigend nach Untergrenze in Prozent. Kein Schimpfen, keine Verlust-Botschaften.
+ * Hier ändern, um Stufen oder Sprüche anzupassen.
+ */
+export const AURA_FORM_LEVELS: { from: number; text: string }[] = [
+  { from: 0, text: "Aura im Keller" },
+  { from: 25, text: "Aura lädt …" },
+  { from: 50, text: "Solide Aura" },
+  { from: 80, text: "Max Aura ✨" },
+];
+/** Spruch zur Aura-Form in Prozent. */
+export function auraFormText(percent: number): string {
+  let text = AURA_FORM_LEVELS[0].text;
+  for (const l of AURA_FORM_LEVELS) if (percent >= l.from) text = l.text;
+  return text;
+}
