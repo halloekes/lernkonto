@@ -231,8 +231,8 @@ try {
     await page.reload();
     await page.locator("input[id^='notify-']").first().waitFor();
     await page.waitForFunction(() => (document.querySelector("input[id^=notify-]")?.value ?? "").includes("eltern-b@example.com"));
-    check("Einstellungen: E-Mail-Empfänger gespeichert (klein geschrieben, mit Hinweis wann)",
-      (await page.locator("input[id^='notify-']").first().inputValue()) === "eltern-a@example.com, eltern-b@example.com" && (await text(page)).includes("Sofort eine E-Mail, wenn"));
+    check("Einstellungen: weitere E-Mail-Adressen gespeichert (klein geschrieben), „Meine E-Mails“ erklärt, wann",
+      (await page.locator("input[id^='notify-']").first().inputValue()) === "eltern-a@example.com, eltern-b@example.com" && (await text(page)).includes("Weitere E-Mail-Adressen") && (await text(page)).includes("Sofort eine E-Mail an"));
     await notify.fill("kein-at");
     await page.click("button:has-text('Speichern') >> nth=0");
     check("Einstellungen: ungültige Adresse wird gemeldet", await page.locator("text=Das sieht nicht nach einer E-Mail-Adresse aus").isVisible());
