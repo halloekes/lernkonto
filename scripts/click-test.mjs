@@ -390,7 +390,7 @@ try {
     await sw.click();
     await page.fill("#team_goal_units", "3");
     await page.fill("#team_goal_reward", "Pizzaabend");
-    await page.click("button:has-text('Speichern')");
+    await page.click("button[type=submit]:has-text('Speichern')");
     await page.waitForSelector("text=Gespeichert.");
     await shot(page, "27-eltern-a-teamziel");
     await page.goto(BASE + "#/eltern");
