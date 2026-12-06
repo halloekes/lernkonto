@@ -160,13 +160,20 @@ try {
     check("Alles aus: Startseite ohne Euro und ohne Aura", !start.includes("€") && !start.includes("✨") && !start.includes("Aura") && !start.includes("⭐") && !start.includes("Wünsche"), start);
     check("App-Name auf der Startseite", start.includes("Sigma Brain"), start);
     check("Wochenziel ohne Betrag, kein Bonus", start.includes("Wochenziel") && !start.includes("Bonus"), start);
+    await page.waitForSelector("[data-testid=today-state]", { timeout: 15000 });
+    const st0 = await page.locator("[data-testid=today-state]").getAttribute("data-state");
+    const line0 = await page.innerText("[data-testid=today-state]");
+    check("Heute-Zeile ohne Einheit: „Heute: noch keine Einheit“ (Schultag) oder „Heute schulfrei – Lernen zählt als Extra-Tag“, nie „noch offen“",
+      ((st0 === "none" && line0.includes("Heute: noch keine Einheit")) || (st0 === "free" && line0.includes("Heute schulfrei – Lernen zählt als Extra-Tag"))) && !start.includes("noch offen"), { st0, line0 });
     const done = await unit(page, "02-kind-einheit-aura-aus");
     check("Alles aus: Abschluss ohne Euro und ohne Aura", !done.includes("€") && !done.includes("✨") && !done.includes("Aura") && !done.includes("⭐") && !done.includes("Kontostand"), done);
     check("Abschluss mit Lerntag, Stufe und Sticker", done.includes("Lerntag geschafft") && done.includes("Stufe") && done.includes("Neuer Sticker"), done);
     await page.goto(BASE + "#/");
     await page.waitForLoadState("networkidle");
+    await page.waitForSelector("[data-testid=today-state]", { timeout: 15000 });
     await shot(page, "03-kind-start-nach-einheit");
     const after = await text(page);
+    check("Heute-Zeile nach der Einheit: „Heute: geschafft ✓“", (await page.innerText("[data-testid=today-state]")).includes("Heute: geschafft ✓"), after);
     check("Startseite danach ohne Euro, Serie 1", !after.includes("€") && after.includes("1 Tag"), after);
     await page.goto(BASE + "#/heft");
     await page.waitForLoadState("networkidle");
@@ -273,9 +280,9 @@ try {
     await shot(page, "14-kind-start-sterne");
     const start = await text(page);
     check("Aura an: Startseite mit Aura-Karte „Aura Farming“, ✨ 0 Aura und Link", start.includes("✨ 0 Aura") && start.includes("Aura Farming") && !start.includes("⭐") && !start.includes("Stern"), start);
-    // Ein Lerntag (heute) in den letzten 10 Zähltagen: 10/55 → 18 %, unterste Stufe ohne Verlust-Botschaft
-    check("Aura-Form: Balken mit 18 % und Spruch „Aura im Keller“", start.includes("Aura-Form") && start.includes("18 %") && start.includes("Aura im Keller") && !/verpasst|verloren|abgezogen/i.test(start), start);
-    check("Aura-Form: Balken mit Wert für Screenreader", (await page.locator("[role=meter][aria-label='Aura-Form']").getAttribute("aria-valuenow")) === "18");
+    // Erste Einheit heute, heute gelernt: einziger Zähltag seit Beginn → 100 %
+    check("Aura-Form: neues Kind, heute gelernt → 100 % und „Max Aura ✨“ (Tage vor der ersten Einheit zählen nicht)", start.includes("Aura-Form") && start.includes("100 %") && start.includes("Max Aura ✨") && !/verpasst|verloren|abgezogen/i.test(start), start);
+    check("Aura-Form: Balken mit Wert für Screenreader", (await page.locator("[role=meter][aria-label='Aura-Form']").getAttribute("aria-valuenow")) === "100");
     const done = await unit(page, "15-kind-einheit-sterne");
     check("Aura an: Abschluss mit +10 Aura ✨ und Wochenziel mit Aura", done.includes("+10 Aura ✨") && done.includes("Wochenziel (+20 Aura ✨)") && !done.includes("⭐") && !done.includes("Stern"), done);
     await page.goto(BASE + "#/wuensche");
@@ -300,8 +307,8 @@ try {
     const { ctx, page } = await session(mail.parent, desk);
     await page.waitForSelector("text=Wünsche zum Einlösen");
     const ov = await text(page);
-    check("Übersicht: Aura-Form-Balken mit 18 %, +10 Aura diese Woche, 10 Aura reserviert, kein Hinweis (Aura Farming an)",
-      ov.includes("Aura-Form") && ov.includes("18 % · Aura im Keller") && ov.includes("+10 Aura diese Woche") && ov.includes("10 Aura reserviert für offene Wünsche") && !ov.includes("Aura Farming ist aus"), ov);
+    check("Übersicht: Aura-Form-Balken mit 100 %, heute geschafft, +10 Aura diese Woche, 10 Aura reserviert, kein Hinweis (Aura Farming an)",
+      ov.includes("Aura-Form") && ov.includes("100 % · Max Aura ✨") && ov.includes("heute geschafft ✓") && ov.includes("+10 Aura diese Woche") && ov.includes("10 Aura reserviert für offene Wünsche") && !ov.includes("Aura Farming ist aus"), ov);
     await page.fill("input[placeholder='Ein Satz ans Kind (optional)']", "Am Samstag gehen wir!");
     await shot(page, "18-eltern-a-einloesung");
     await page.click("button:has-text('Bestätigen')");

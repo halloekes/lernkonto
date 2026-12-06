@@ -4,7 +4,8 @@
 import { db, type FamilySettings } from "./db.ts";
 import { HttpError } from "./http.ts";
 import { addDays, berlinToday } from "./dates.ts";
-import { currentStreak, type LedgerEntry } from "./streak.ts";
+import { currentStreak, isSchoolDay, type LedgerEntry } from "./streak.ts";
+import { todayState } from "./today_state.ts";
 import { auraForm } from "./aura_form.ts";
 
 /** Historische Tagesbuchungen (nur lesen, nur für die Serie). */
@@ -55,19 +56,28 @@ export function learnedEntries(learnedDays: string[], ledger: LedgerEntry[]): Le
 
 export async function accountStatus(childId: string, settings: FamilySettings) {
   const today = berlinToday();
-  const [ledger, holidays, learnedDays] = await Promise.all([
+  const [ledger, holidays, learnedDays, open, first] = await Promise.all([
     loadLedgerWindow(childId, today),
     loadHolidays(settings.school_state, today, childId),
     loadLearnedDays(childId, today),
+    // heute angefangene, noch nicht abgeschlossene Einheit (für „Heute: Einheit angefangen“)
+    db().from("sessions").select("id").eq("child_id", childId).eq("date", today).in("status", ["started", "tasks_done"])
+      .order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    // erster Tag mit der App: Datum der ersten Einheit (für die Aura-Form)
+    db().from("sessions").select("date").eq("child_id", childId).order("date").limit(1).maybeSingle(),
   ]);
   const learned = learnedEntries(learnedDays, ledger);
+  const doneToday = learned.some((e) => e.date === today);
   return {
     today,
     // Serie = Lerntage am Stück
     streak: currentStreak(today, learned, holidays),
-    done_today: learned.some((e) => e.date === today),
+    done_today: doneToday,
+    // Was heute noch fehlt: done / started / none / free (Texte in src/lib/wording.ts)
+    today_state: todayState({ doneToday, openSession: !!open.data, schoolDay: isSchoolDay(today, new Set(holidays)) }),
+    open_session_id: (open.data?.id as string | undefined) ?? null,
     // Aura-Form 0–100 % (reine Anzeige; dem Kind nur mit Aura Farming, siehe withoutAuraForm)
-    aura_form: auraForm(today, learned.map((e) => e.date), holidays),
+    aura_form: auraForm(today, learned.map((e) => e.date), holidays, (first.data?.date as string | undefined) ?? null),
   };
 }
 

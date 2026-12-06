@@ -13,7 +13,7 @@ import { TeamCard } from "../../components/TeamCard";
 import { GoalPath, LevelBar, StickerShelf, WeekStrip } from "../../components/ProgressBits";
 import { Logo } from "../../components/Brand";
 import { AuraForm } from "../../components/AuraForm";
-import { AURA_SYSTEM, aura, auraBadge, AURA_ICON } from "../../lib/wording";
+import { AURA_SYSTEM, aura, auraBadge, AURA_ICON, TODAY_CHILD, type TodayState } from "../../lib/wording";
 
 interface Exam {
   id: string;
@@ -32,6 +32,8 @@ interface TodayStatus {
   look?: { theme: string; avatar: string | null };
   streak: number;
   done_today: boolean;
+  today_state?: TodayState;
+  open_session_id?: string | null;
   after_15: boolean;
   open_session: { id: string; subject: string; status: string } | null;
   nickname?: string | null;
@@ -129,7 +131,7 @@ export default function Today({ profile }: { profile: Profile }) {
             {status.stars && typeof status.aura_form === "number" && <AuraForm percent={status.aura_form} />}
             <div className="stats">
               <span>Serie: <strong>{status.streak} {dayWord(status.streak)}</strong></span>
-              <span>Heute: <strong className={status.done_today ? "success" : ""}>{status.done_today ? "geschafft ✓" : "noch offen"}</strong></span>
+              <TodayLine status={status} />
             </div>
             {progress && (
               <>
@@ -222,5 +224,20 @@ export default function Today({ profile }: { profile: Profile }) {
       </p>
       <p className="muted small center">Du lernst hier mit einer KI. Sie kann sich irren – frag im Zweifel nach.</p>
     </main>
+  );
+}
+
+/** „Heute: …“ – sagt klar, was heute noch fehlt (Zustand vom Server, Texte in wording.ts). */
+function TodayLine({ status }: { status: TodayStatus }) {
+  const state: TodayState = status.today_state ?? (status.done_today ? "done" : "none");
+  const { lead, text } = TODAY_CHILD[state];
+  const openId = status.open_session_id ?? status.open_session?.id ?? null;
+  return (
+    <span data-testid="today-state" data-state={state}>
+      {lead}{" "}
+      {state === "started" && openId
+        ? <Link to={`/einheit/${openId}`}><strong>{text}</strong></Link>
+        : <strong className={state === "done" ? "success" : ""}>{text}</strong>}
+    </span>
   );
 }

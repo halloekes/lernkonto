@@ -124,10 +124,18 @@ try {
       (p0?.stickers ?? []).length > 10 && (p0?.stickers ?? []).every((x) => !x.earned) && p0?.goals?.[0]?.kind === "week" && p0?.goals?.[0]?.of === 5 && p0.goals.length === 1 &&
       !JSON.stringify(t0.data).includes("⭐") &&
       !("balance_cents" in t0.data), t0.data);
+  check("Heute ohne Einheit: „noch keine Einheit“ (Schultag) oder „schulfrei“, keine offene Einheit, Aura-Form höchstens 0",
+    ["none", "free"].includes(t0.data.today_state as string) && t0.data.open_session_id === null && !t0.data.aura_form, { state: t0.data.today_state, form: t0.data.aura_form });
 
   const started = await call("session", { action: "start", subject: "Mathe", struggle: "Brüche kürzen" }, child.token);
   check("Einheit starten", started.status === 200, started);
   const session = started.data.session as { id: string; date: string };
+  const tStarted = await call("today", {}, child.token);
+  check("Heute nach Start: „Einheit angefangen“ mit Link-Ziel zur offenen Einheit",
+    tStarted.data.today_state === "started" && tStarted.data.open_session_id === session.id && tStarted.data.done_today === false, tStarted.data);
+  const pStarted = await call("today", {}, parent.token);
+  const pStartedKid = ((pStarted.data.children ?? []) as Record<string, unknown>[]).find((k) => k.id === childId);
+  check("Eltern: dieselbe Logik („heute angefangen, noch nicht fertig“)", pStartedKid?.today_state === "started" && pStartedKid?.open_session_id === session.id, pStartedKid);
   const [yyyy, mm] = session.date.split("-");
   const folder = `${familyId}/${childId}/${yyyy}/${mm}/${session.id}`;
 
@@ -373,7 +381,7 @@ try {
       const u4again = await call("complete", { session_id: u4.id, summary: "Ich habe gelernt, wie man beim Plusrechnen weiterzählt." }, child.token);
       check("Sterne: erneuter Abschluss bucht nichts doppelt", (await starRows()).length === 3 && (u4again.data.stars as { balance: number })?.balance === 35, await starRows());
       const tS = await call("today", {}, child.token);
-      check("Sterne an: Startseite zeigt den Stand", (tS.data.stars as { balance: number })?.balance === 35, tS.data.stars);
+      check("Sterne an: Startseite zeigt den Stand", (tS.data.stars as { balance: number })?.balance === 35 && tS.data.today_state === "done" && tS.data.open_session_id === null, tS.data.stars);
       const form = tS.data.aura_form as number | undefined;
       check("Aura-Form: today liefert 0–100, complete ebenso, Aura-Stand bleibt unberührt", typeof form === "number" && form > 0 && form <= 100 &&
         u4again.data.aura_form === form && (tS.data.stars as { balance: number })?.balance === 35, { form, complete: u4again.data.aura_form });

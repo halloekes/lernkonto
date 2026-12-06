@@ -37,6 +37,24 @@ export function auraFormText(percent: number): string {
   return text;
 }
 
+// ---------------------------------------------------------------- Heute-Status (docs/DECISIONS.md 99)
+// Der Zustand kommt vom Server (`today_state`): done, started, none, free.
+export type TodayState = "done" | "started" | "none" | "free";
+/** Startseite des Kindes, ganze Zeile. Bei „started“ ist der Text ein Link zur offenen Einheit. */
+export const TODAY_CHILD: Record<TodayState, { lead: string; text: string }> = {
+  done: { lead: "Heute:", text: "geschafft ✓" },
+  started: { lead: "Heute:", text: "Einheit angefangen – mach sie fertig, dann zählt der Tag" },
+  none: { lead: "Heute:", text: "noch keine Einheit" },
+  free: { lead: "Heute schulfrei", text: "– Lernen zählt als Extra-Tag" },
+};
+/** Elternübersicht, kurz neben dem Namen des Kindes. */
+export const TODAY_PARENT: Record<TodayState, string> = {
+  done: "heute geschafft ✓",
+  started: "heute angefangen, noch nicht fertig",
+  none: "heute noch keine Einheit",
+  free: "heute schulfrei",
+};
+
 // ---------------------------------------------------------------- Ausführliche Hilfe (docs/DECISIONS.md 88 ff.)
 // Die mit „Server“ markierten Texte stehen gleich in supabase/functions/_shared/wording.ts (ein Deno-Test prüft das).
 

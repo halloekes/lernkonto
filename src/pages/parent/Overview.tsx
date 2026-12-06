@@ -5,7 +5,7 @@ import { BACKUP_WARN_BYTES, dayWord, formatBytes, shortDate } from "../../lib/fo
 import { supabase } from "../../lib/supabase";
 import type { Child } from "./Parent";
 import { TeamCard, type Team } from "../../components/TeamCard";
-import { AURA, AURA_SYSTEM, aura, auraBadge, STUCK_TITLE } from "../../lib/wording";
+import { AURA, AURA_SYSTEM, aura, auraBadge, STUCK_TITLE, TODAY_PARENT, type TodayState } from "../../lib/wording";
 import { AuraForm } from "../../components/AuraForm";
 import { STUCK_DAYS, stuckSummary, type HelpRow, type StuckTopic } from "../../lib/help";
 import { CONSOLE_USAGE_URL, monthName, percent, usd, type AiUsage } from "../../lib/aiUsage";
@@ -16,6 +16,8 @@ interface ChildStatus {
   exams?: { id: string; subject: string; date: string; title: string | null }[];
   streak: number;
   done_today: boolean;
+  today_state?: TodayState;
+  open_session_id?: string | null;
   manages: boolean;
   options: { stars_enabled: boolean };
   /** Kommt für Eltern immer, auch wenn Aura Farming fürs Kind aus ist (dann ehrlich: nur, was gebucht ist). */
@@ -129,7 +131,11 @@ export default function Overview({ children }: { children: Child[] }) {
           <div className="row">
             <h2 style={{ margin: 0, fontSize: "1.1rem" }}>{c.display_name}</h2>
             <span className="spacer" />
-            <span className={c.done_today ? "success" : "muted"}>{c.done_today ? "heute geschafft ✓" : "heute noch offen"}</span>
+            {(() => {
+              const st: TodayState = c.today_state ?? (c.done_today ? "done" : "none");
+              const label = <span className={st === "done" ? "success" : "muted"} data-testid="parent-today-state" data-state={st}>{TODAY_PARENT[st]}</span>;
+              return st === "started" && c.open_session_id ? <Link to={`/eltern/einheiten/${c.open_session_id}`}>{label}</Link> : label;
+            })()}
           </div>
           {c.stars && (
             <div className="row parent-aura" aria-label={`Aura von ${c.display_name}`}>

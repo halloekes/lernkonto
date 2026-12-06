@@ -60,9 +60,10 @@ Deno.test("Wiedereinstieg: jeder Lerntag hebt die Form spürbar", () => {
 });
 
 Deno.test("am Wochenende gelernt zählt mit, freie Tage ohne Lernen nicht", () => {
-  // Nur Samstag gelernt, Montag offen
-  assertEquals(auraForm(day(7), [day(5)], []), 18);
-  const win = formWindow(day(7), new Set([day(5)]), new Set());
+  // Seit Wochen dabei, zuletzt nur Samstag gelernt, Montag offen
+  const learned = [day(-30), day(5)];
+  assertEquals(auraForm(day(7), learned, []), 18);
+  const win = formWindow(day(7), new Set(learned), new Set());
   assertEquals(win[0], { date: day(5), learned: true }); // Samstag, jüngster Zähltag
   assertEquals(win[1], { date: day(4), learned: false }); // Freitag
   assertEquals(win.some((w) => w.date === day(6)), false); // Sonntag ohne Lernen
@@ -75,4 +76,30 @@ Deno.test("Wert bleibt in 0–100 und ganzzahlig", () => {
     const v = auraForm(day(o), [day(1), day(3), day(9), day(20)], [day(16)]);
     assert(Number.isInteger(v) && v >= 0 && v <= 100);
   }
+});
+
+Deno.test("neues Kind: nur Schultage ab der ersten Einheit zählen", () => {
+  // Erste Einheit heute (Montag) und gleich fertig: 1 Lerntag nach 1 Schultag → volle Form
+  assertEquals(auraForm(MON, [MON], []), 100);
+  // Dienstag noch offen: die Form bleibt oben
+  assertEquals(auraForm(day(1), [MON], []), 100);
+  // Seit 3 Schultagen dabei (Mo–Mi), an 2 davon gelernt (Mo, Mi), Donnerstag noch offen:
+  // Gewichte Mi 10, Di 9, Mo 8 → (10 + 8) / 27 = 67 %, nicht im Keller
+  assertEquals(auraForm(day(3), [MON, day(2)], []), 67);
+  // Mo und Di gelernt, Mi verpasst: (9 + 8) / 27 = 63 %
+  assertEquals(auraForm(day(3), [MON, day(1)], []), 63);
+  // Ohne `since` gilt der früheste Lerntag; eine frühere erste (abgebrochene) Einheit zählt mit
+  assertEquals(auraForm(day(3), [day(1), day(2)], [], MON), 70); // (10 + 9) / 27
+  assertEquals(formWindow(day(3), new Set([day(2)]), new Set(), day(2)).length, 1);
+});
+
+Deno.test("Kind ohne abgeschlossene Einheit: 0 %", () => {
+  assertEquals(auraForm(day(3), [], [], MON), 0);
+  // Erste Einheit heute angefangen, aber nicht fertig: kein Zähltag im Fenster → 0 %
+  assertEquals(auraForm(MON, [], [], MON), 0);
+});
+
+Deno.test("nach 10 Schultagen gilt wieder das volle Fenster", () => {
+  // 11 Schultage dabei, nur am ersten gelernt: fällt aus dem Fenster → 0 %
+  assertEquals(auraForm(day(15), [MON], []), 0);
 });
