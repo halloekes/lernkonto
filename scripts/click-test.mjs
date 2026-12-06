@@ -613,7 +613,7 @@ try {
     await page.click("button:has-text('Jetzt hab ich’s 💡')");
     await page.waitForSelector("text=Prüfaufgabe: Was ist 4 + 4?", { timeout: 30000 });
     await shot(page, "51-hilfe-pruefaufgabe");
-    await page.fill("input[id^='check-']", "8");
+    await page.fill("textarea[id^='check-']", "8");
     await page.click("button:has-text('Prüfen')");
     await page.waitForSelector("text=Super, jetzt hast du’s!", { timeout: 30000 });
     await page.locator("button:has-text('Abgeben')").waitFor();
