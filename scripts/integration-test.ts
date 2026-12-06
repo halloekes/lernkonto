@@ -550,6 +550,10 @@ try {
       const recKid = await child.client.from("notify_recipients").select("emails");
       check("E-Mail: verwaltendes Elternteil trägt Empfänger ein, anderes nicht, Kind liest nichts",
         !recIns.error && (recIns.data ?? []).length === 1 && (recP2.data ?? []).length === 0 && (recKid.data ?? []).length === 0, { recIns, recP2: recP2.data, recKid: recKid.data });
+      // Elternteil B (verwaltet nicht) schaltet E-Mails für sich ein → bekommt sie an die Login-Adresse
+      const optB = await parent2.client.from("notify_optin").insert({ parent_id: p2Id, child_id: childId, enabled: true }).select("enabled");
+      const optForeign = await parent2.client.from("notify_optin").insert({ parent_id: parentId, child_id: childId, enabled: true }).select("enabled");
+      check("E-Mail: jedes Elternkonto schaltet nur für sich selbst ein", (optB.data ?? []).length === 1 && !!optForeign.error, { optB, optForeign: optForeign.error?.message });
       const recBad = await parent.client.from("notify_recipients").update({ emails: ["kaputt"] }).eq("child_id", childId).select("emails");
       check("E-Mail: ungültige Adresse wird abgelehnt", !!recBad.error, recBad);
       await help("again", 2);
@@ -560,8 +564,8 @@ try {
       const sentMails = async () => (await (await fetch("http://127.0.0.1:8789/sent")).json()) as { to: { email: string }[]; subject: string; textContent: string; sender: { email: string } }[];
       const [logP] = await sql`select ok, recipients, kind, error from public.notification_log where session_id = ${hs.id} and kind = 'parents'`;
       const mailP = (await sentMails()).find((m) => m.subject.includes("Biologie: Plusrechnen"));
-      check("E-Mail: sofort an beide Eltern, mit Fach, Thema und Link zur Einheit", logP?.ok === true && logP.recipients === 2 &&
-        JSON.stringify(mailP?.to) === JSON.stringify([{ email: "eltern-a@example.com" }, { email: "eltern-b@example.com" }]) && !!mailP?.textContent.includes(`#/eltern/einheiten/${hs.id}`) &&
+      check("E-Mail: sofort an eingeschaltete Elternkonten und weitere Adressen, mit Fach, Thema und Link zur Einheit", logP?.ok === true && logP.recipients === 3 &&
+        JSON.stringify(mailP?.to) === JSON.stringify([{ email: p2Mail.toLowerCase() }, { email: "eltern-a@example.com" }, { email: "eltern-b@example.com" }]) && !!mailP?.textContent.includes(`#/eltern/einheiten/${hs.id}`) &&
         mailP?.sender.email === "absender@example.com", { logP, mailP });
       const [sess] = await sql`select status, first_correct from public.sessions where id = ${hs.id}`;
       check("Hilfe: danach sind alle Aufgaben erledigt, weiter zur Zusammenfassung", sess.status === "tasks_done" && sess.first_correct === 2, sess);

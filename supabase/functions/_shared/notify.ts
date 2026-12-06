@@ -68,6 +68,16 @@ export function parseEmails(input: string): { emails: string[]; invalid: string[
   return { emails, invalid };
 }
 
+/** Empfänger: Login-Adressen der Eltern, die E-Mails für das Kind eingeschaltet haben, plus weitere Adressen; klein, ohne Dubletten. */
+export function recipientList(parentEmails: (string | null | undefined)[], extra: string[]): string[] {
+  const out: string[] = [];
+  for (const e of [...parentEmails, ...extra]) {
+    const m = (e ?? "").trim().toLowerCase();
+    if (m && m.includes("@") && !out.includes(m)) out.push(m);
+  }
+  return out;
+}
+
 /** Brevo-Anfrage (reine Funktion, getestet). */
 export function brevoRequest(o: { from: string; to: string[]; mail: Mail }) {
   return {
@@ -100,13 +110,19 @@ export async function notifyParents(o: {
       child_id: s.child_id, session_id: s.id, kind: o.kind, dedupe_key: o.dedupeKey, topic: (o.topic ?? "").slice(0, 80),
     }).select("id").maybeSingle();
     if (!logRow) return false; // schon gesendet (oder gerade in Arbeit)
-    const [{ data: child }, { data: rec }] = await Promise.all([
-      db().from("profiles").select("display_name, nickname").eq("id", s.child_id).maybeSingle(),
+    const [{ data: child }, { data: rec }, { data: optin }] = await Promise.all([
+      db().from("profiles").select("display_name, nickname, family_id").eq("id", s.child_id).maybeSingle(),
       db().from("notify_recipients").select("emails").eq("child_id", s.child_id).maybeSingle(),
+      db().from("notify_optin").select("parent_id").eq("child_id", s.child_id).eq("enabled", true),
     ]);
-    const to = ((rec?.emails ?? []) as string[]).filter(Boolean);
+    // eingeschaltete Elternkonten: nur aktive Eltern derselben Familie, an ihre Login-Adresse
+    const ids = (optin ?? []).map((o) => o.parent_id as string);
+    const { data: parents } = ids.length
+      ? await db().from("profiles").select("login_email").in("id", ids).eq("role", "parent").eq("active", true).eq("family_id", child?.family_id ?? "")
+      : { data: [] as { login_email: string | null }[] };
+    const to = recipientList((parents ?? []).map((p) => p.login_email as string | null), (rec?.emails ?? []) as string[]);
     if (!to.length) {
-      await logPatch(logRow.id, { ok: false, error: "keine Empfänger eingetragen" });
+      await logPatch(logRow.id, { ok: false, error: "keine Empfänger (niemand hat E-Mails eingeschaltet)" });
       return false;
     }
     const key = Deno.env.get("BREVO_API_KEY");

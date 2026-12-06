@@ -111,7 +111,7 @@ Vor jedem Deploy laufen automatisch alle Tests gegen eine leere lokale Datenbank
 
 - **Diktieren** (seit 3.12.2026): In den freien Textfeldern der Kinderansicht („Wo hängst du?“, „Worum ging es im Unterricht?“, „Welche Themen kommen dran?“, Nachfrage zur Erklärung, Zusammenfassung) gibt es einen Mikrofon-Knopf. Die Spracherkennung läuft über den Dienst des Handys bzw. Browsers (Apple bei iPhone/Safari, Google bei Android/Chrome). Sigma Brain bekommt und speichert keine Audiodaten, nur den erkannten Text, den das Kind danach noch ändern kann. Bei den Antworten zu Übungsaufgaben gibt es kein Mikrofon.
 - **Wenn das Mikrofon nicht geht:** In der App auf dem iPhone-Home-Bildschirm erlaubt Apple die Spracherkennung im Browser meist nicht, und ohne Mikrofonfreigabe geht sie auch nicht. Das Kind sieht dann „Tipp aufs Mikrofon deiner Tastatur, um zu diktieren“. Das Diktieren der Tastatur funktioniert immer und läuft ebenfalls über Apple bzw. Google. Hat das Kind die Freigabe einmal abgelehnt, fragt die App nicht erneut. Freigeben geht dann in den Einstellungen des Handys (iPhone: *Einstellungen → Safari → Mikrofon*; Android: in Chrome auf das Schloss neben der Adresse → *Berechtigungen → Mikrofon*).
-- **E-Mail an die Eltern** (seit 6.12.2026): Die Mails gehen über den Dienst Brevo an die Adressen, die ihr pro Kind eintragt. Darin stehen nur Name des Kindes, Fach, Thema und der Link zur Einheit – bei Anzeichen von Belastung bewusst nichts von dem, was das Kind geschrieben hat. Die Adressen liegen nur in der Datenbank (nicht im Code), das Kind sieht sie nicht.
+- **E-Mail an die Eltern** (seit 6.12.2026): Die Mails gehen über den Dienst Brevo an die Elternkonten, die sie für sich eingeschaltet haben, und an die weiteren Adressen pro Kind. Darin stehen nur Name des Kindes, Fach, Thema und der Link zur Einheit – bei Anzeichen von Belastung bewusst nichts von dem, was das Kind geschrieben hat. Die Adressen liegen nur in der Datenbank (nicht im Code), das Kind sieht sie nicht.
 
 ## 12. E-Mail-Benachrichtigung (seit 6.12.2026)
 
@@ -126,7 +126,7 @@ Du bekommst **sofort eine E-Mail**,
 4. **In Supabase eintragen:** Dashboard → Projekt → *Edge Functions* → *Secrets* (https://supabase.com/dashboard/project/vtbwmvtkukbbenntnklz/functions/secrets) zwei Einträge anlegen:
    - `BREVO_API_KEY` = der Schlüssel aus Schritt 3
    - `NOTIFY_FROM_EMAIL` = die in Schritt 2 bestätigte Absender-Adresse
-5. **Empfänger pro Kind:** in der App unter *Einstellungen → Optionen pro Kind → „E-Mail an“* die Adressen mit Komma getrennt eintragen und *Speichern* (höchstens 5 pro Kind; ändern kann das, wer das Kind verwaltet).
+5. **Wer bekommt die E-Mails:** Jedes Elternkonto entscheidet selbst in der App unter *Einstellungen → Meine E-Mails*: pro Kind ein Schalter „E-Mails zu …“ (Standard: aus). Die Mail geht an die Adresse, mit der sich das Elternkonto anmeldet. Für Personen ohne eigenes Elternkonto gibt es unter *Einstellungen → Optionen pro Kind → „Weitere E-Mail-Adressen“* ein Feld (mit Komma getrennt, höchstens 5; ändern kann das, wer das Kind verwaltet).
 6. Die erste Mail landet eventuell im Spam-Ordner – dann einmal „Kein Spam“ wählen.
 
 Ohne Schritt 4 oder ohne Empfänger geht keine Mail raus; die App läuft ganz normal weiter, alles steht weiter in der Übersicht unter „Hier hängt’s gerade“. Jeder Versuch steht (ohne Adressen) in der Tabelle `notification_log`, mit Fehlertext, falls etwas nicht geklappt hat.

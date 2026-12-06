@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { brevoRequest, parentsMail, parseEmails, sorgeMail, unitLink } from "./notify.ts";
+import { brevoRequest, parentsMail, parseEmails, recipientList, sorgeMail, unitLink } from "./notify.ts";
 
 Deno.test("Empfänger: Komma, Semikolon, Leerzeichen; klein, ohne Dubletten; Ungültiges getrennt", () => {
   assertEquals(parseEmails("Eltern-A@Example.com, eltern-b@example.com; eltern-a@example.com"), { emails: ["eltern-a@example.com", "eltern-b@example.com"], invalid: [] });
@@ -33,4 +33,9 @@ Deno.test("Brevo-Anfrage: sender, to, subject, htmlContent, textContent", () => 
     to: [{ email: "a@example.com" }, { email: "b@example.com" }],
     subject: "S", htmlContent: "<p>H</p>", textContent: "T",
   });
+});
+
+Deno.test("Empfänger: eingeschaltete Eltern plus weitere Adressen, ohne Dubletten", () => {
+  assertEquals(recipientList(["Eltern-A@example.com", null, ""], ["eltern-a@example.com", "oma@example.com"]), ["eltern-a@example.com", "oma@example.com"]);
+  assertEquals(recipientList([], []), []);
 });

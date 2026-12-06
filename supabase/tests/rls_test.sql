@@ -845,6 +845,38 @@ begin
   if n <> 1 then raise exception 'FAIL: Eltern sehen das Benachrichtigungsprotokoll nicht'; end if; checks := checks + 1;
   execute 'reset role';
 
+  -- ================================================================ E-Mail ja/nein pro Elternkonto (notify_optin)
+  perform set_config('request.jwt.claims', json_build_object('sub', p_a2, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  -- auch ohne „verwaltet“ darf ein Elternteil die E-Mails für jedes Kind der Familie für sich einschalten
+  insert into public.notify_optin (parent_id, child_id, enabled) values (p_a2, c2, true);
+  select count(*) into n from public.notify_optin where parent_id = p_a2 and child_id = c2 and enabled;
+  if n <> 1 then raise exception 'FAIL: Elternteil kann E-Mails für sich nicht einschalten'; end if; checks := checks + 1;
+  begin
+    insert into public.notify_optin (parent_id, child_id, enabled) values (p_a, c1, true);
+    raise exception 'FAIL: Elternteil schaltet E-Mails für ein anderes Elternteil ein';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  begin
+    insert into public.notify_optin (parent_id, child_id, enabled) values (p_a2, d1, true);
+    raise exception 'FAIL: E-Mails für ein Kind einer fremden Familie eingeschaltet';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', p_a, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.notify_optin;
+  if n <> 0 then raise exception 'FAIL: Elternteil sieht die Einstellung eines anderen Elternteils'; end if; checks := checks + 1;
+  update public.notify_optin set enabled = false where parent_id = p_a2;
+  execute 'reset role';
+  select count(*) into n from public.notify_optin where parent_id = p_a2 and enabled;
+  if n <> 1 then raise exception 'FAIL: Elternteil schaltet E-Mails eines anderen aus'; end if; checks := checks + 1;
+  perform set_config('request.jwt.claims', json_build_object('sub', c2, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.notify_optin;
+  if n <> 0 then raise exception 'FAIL: Kind sieht E-Mail-Einstellungen'; end if; checks := checks + 1;
+  execute 'reset role';
+
   -- ================================================================ Teamziel und Gestaltung (SPEC-belohnungen 6, 7)
   perform set_config('request.jwt.claims', json_build_object('sub', c1, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';

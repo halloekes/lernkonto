@@ -187,7 +187,17 @@ try {
     await page.goto(BASE + "#/eltern/einstellungen");
     await page.waitForSelector("text=Optionen pro Kind");
     await shot(page, "06-eltern-b-einstellungen");
-    check("Elternteil B: Schalter gesperrt", await page.locator("input[role='switch']").first().isDisabled());
+    check("Elternteil B: Schalter gesperrt", await page.locator("input[data-option='stars_enabled']").first().isDisabled());
+    // „Meine E-Mails“: jedes Elternkonto schaltet für sich selbst ein, auch ohne „verwaltet“
+    const optB = page.locator("[data-testid=my-emails] input[role='switch']").first();
+    check("Meine E-Mails: Elternteil B kann für sich einschalten (Standard aus)", !(await optB.isChecked()) && !(await optB.isDisabled()));
+    await optB.click();
+    await page.waitForTimeout(800);
+    await page.reload();
+    await page.locator("[data-testid=my-emails] input[role='switch']").first().waitFor();
+    await page.waitForTimeout(500);
+    check("Meine E-Mails: Einstellung bleibt nach Neuladen", await page.locator("[data-testid=my-emails] input[role='switch']").first().isChecked());
+    await shot(page, "06b-eltern-b-meine-emails");
     await ctx.close();
   }
 
@@ -203,7 +213,7 @@ try {
     check("Übersicht: Hinweis „Aura Farming ist aus – Testkind sieht das nicht“ mit Link", o.includes("Aura Farming ist aus – Testkind sieht das nicht") &&
       (await page.locator(".aura-off a[href*='eltern/einstellungen']").count()) === 1, o);
     await page.goto(BASE + "#/eltern/einstellungen");
-    const sw = page.locator("input[role='switch']").first();
+    const sw = page.locator("input[data-option='stars_enabled']").first();
     await sw.waitFor();
     await page.waitForSelector("text=Aura pro Lerntag"); // Familienwerte laden getrennt
     await shot(page, "08-eltern-a-einstellungen");

@@ -27,6 +27,7 @@ const STAR_FIELDS = ["stars_per_unit", "stars_exam_bonus", "stars_week_goal", "s
 export default function Settings({ profile, children, onChanged }: { profile: Profile; children: Child[]; onChanged: () => void }) {
   return (
     <>
+      <MyEmails profile={profile} children={children} />
       <div className="page">
         <h2>Optionen pro Kind</h2>
         <p className="muted small">Was ausgeschaltet ist, sieht das Kind gar nicht. Einschalten wirkt nur nach vorn, rückwirkend wird nichts gutgeschrieben.</p>
@@ -287,17 +288,63 @@ function NotifyRecipients({ child }: { child: Child }) {
   return (
     <div style={{ marginTop: 8 }}>
       <label htmlFor={id} style={{ fontWeight: 400 }}>
-        E-Mail an <span className="hint-label">(mit Komma getrennt, höchstens {MAX_RECIPIENTS})</span>
+        Weitere E-Mail-Adressen <span className="hint-label">(für Personen ohne eigenes Elternkonto; mit Komma getrennt, höchstens {MAX_RECIPIENTS})</span>
       </label>
       <div className="row" style={{ gap: 8, alignItems: "stretch" }}>
         <input id={id} type="text" inputMode="email" autoComplete="off" value={value} disabled={!child.manages}
-          placeholder="z. B. mama@example.com, papa@example.com" onChange={(e) => setValue(e.target.value)} style={{ flex: 1 }} />
+          placeholder="z. B. oma@example.com" onChange={(e) => setValue(e.target.value)} style={{ flex: 1 }} />
         {child.manages && <button type="button" className="secondary" onClick={save} disabled={value.trim() === saved.join(", ")}>Speichern</button>}
       </div>
       <p className="muted small" style={{ margin: "4px 0 0" }}>
-        Sofort eine E-Mail, wenn {child.display_name} nach drei Erklärungen nicht weiterkommt („bitte mit … anschauen“) oder die KI Anzeichen von Belastung bemerkt.
+        Diese Adressen bekommen die E-Mails zu {child.display_name} zusätzlich zu den Elternkonten, die sie oben unter „Meine E-Mails“ eingeschaltet haben.
       </p>
       {msg && <p className="small success" role="status">{msg}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+/** Jedes Elternkonto entscheidet selbst, ob es die E-Mails zu einem Kind bekommt (an die eigene Login-Adresse). */
+function MyEmails({ profile, children }: { profile: Profile; children: Child[] }) {
+  const [on, setOn] = useState<Record<string, boolean> | null>(null);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    supabase.from("notify_optin").select("child_id, enabled").eq("parent_id", profile.id).then(({ data }) => {
+      setOn(Object.fromEntries((data ?? []).map((r) => [r.child_id as string, r.enabled === true])));
+    });
+  }, [profile.id]);
+
+  async function toggle(childId: string, next: boolean) {
+    setError("");
+    setBusy(childId);
+    setOn((o) => ({ ...o, [childId]: next }));
+    // erst ändern, sonst neu anlegen (kein Upsert: parent_id/child_id sind nicht änderbar)
+    let res = await supabase.from("notify_optin").update({ enabled: next }).eq("parent_id", profile.id).eq("child_id", childId).select("child_id");
+    if (!res.error && !res.data?.length) res = await supabase.from("notify_optin").insert({ parent_id: profile.id, child_id: childId, enabled: next }).select("child_id");
+    setBusy("");
+    if (res.error || !res.data?.length) {
+      setOn((o) => ({ ...o, [childId]: !next }));
+      setError("Speichern hat nicht geklappt.");
+    }
+  }
+
+  if (!children.length) return null;
+  return (
+    <div className="page" data-testid="my-emails">
+      <h2>Meine E-Mails</h2>
+      <p className="muted small">
+        Sofort eine E-Mail an <strong>{profile.login_email ?? "deine Login-Adresse"}</strong>, wenn ein Kind nach drei Erklärungen nicht weiterkommt
+        („bitte gemeinsam anschauen“, mit Link zur Einheit) oder die KI Anzeichen von Belastung bemerkt. Das stellst du nur für dich ein.
+      </p>
+      {on === null ? <p className="muted">Lädt …</p> : children.map((c) => (
+        <label key={c.id} className="row" style={{ fontWeight: 400, margin: "6px 0 0" }}>
+          <input type="checkbox" role="switch" data-optin={c.id} checked={on[c.id] === true} disabled={busy === c.id}
+            onChange={(e) => toggle(c.id, e.target.checked)} />
+          E-Mails zu {c.display_name}
+        </label>
+      ))}
       {error && <p className="error" role="alert">{error}</p>}
     </div>
   );

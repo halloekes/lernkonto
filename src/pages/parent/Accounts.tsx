@@ -158,7 +158,7 @@ function ParentList({ profile, children, reload, onChanged }: { profile: Profile
   return (
     <div className="page">
       <h2>Elternkonten</h2>
-      <p className="muted small">Alle Elternkonten sehen alle Kinder dieser Familie. Verwalten (Optionen, Klasse, Passwort, Auszahlen) darf nur, wer bei einem Kind „verwaltet“ hat.{owner ? " Das stellst du hier ein." : " Das stellt das Hauptkonto ein."}</p>
+      <p className="muted small">Alle Elternkonten sehen alle Kinder dieser Familie. Verwalten (Optionen, Klasse, Passwort, Wunsch-Einlösungen) darf nur, wer bei einem Kind „verwaltet“ hat.{owner ? " Das stellst du hier ein." : " Das stellt das Hauptkonto ein."}</p>
       {parents === null ? <p className="muted">Lädt …</p> : parents.map((p) => (
         <div key={p.id} style={{ padding: "6px 0", borderBottom: "1px solid var(--line)" }}>
           <strong>{p.display_name}</strong>{p.is_owner && <span className="muted"> · Hauptkonto</span>}{p.id === profile.id && <span className="muted"> (du)</span>}
