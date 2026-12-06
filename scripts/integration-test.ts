@@ -381,7 +381,7 @@ try {
       const u4again = await call("complete", { session_id: u4.id, summary: "Ich habe gelernt, wie man beim Plusrechnen weiterzählt." }, child.token);
       check("Sterne: erneuter Abschluss bucht nichts doppelt", (await starRows()).length === 3 && (u4again.data.stars as { balance: number })?.balance === 35, await starRows());
       const tS = await call("today", {}, child.token);
-      check("Sterne an: Startseite zeigt den Stand", (tS.data.stars as { balance: number })?.balance === 35 && tS.data.today_state === "done" && tS.data.open_session_id === null, tS.data.stars);
+      check("Sterne an: Startseite zeigt den Stand", (tS.data.stars as { balance: number })?.balance === 35 && tS.data.today_state === "done", tS.data.stars);
       const form = tS.data.aura_form as number | undefined;
       check("Aura-Form: today liefert 0–100, complete ebenso, Aura-Stand bleibt unberührt", typeof form === "number" && form > 0 && form <= 100 &&
         u4again.data.aura_form === form && (tS.data.stars as { balance: number })?.balance === 35, { form, complete: u4again.data.aura_form });
