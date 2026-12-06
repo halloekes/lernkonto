@@ -326,23 +326,29 @@ try {
     check("Rechte: Familienwerte nur das Hauptkonto", (famP2.data ?? []).length === 0, famP2);
 
     if (Deno.env.get("WITH_ANTHROPIC_MOCK")) {
-      const unit = async (subject: string, mode = "daily", tok = child.token) => {
+      const unit = async (subject: string, mode = "daily", tok = child.token, summaries = ["weiß nicht, keine Ahnung, ehrlich", "Ich habe gelernt, wie man beim Plusrechnen weiterzählt."]) => {
         const st = await call("session", { action: "start", subject, struggle: "Ich verstehe Plusrechnen nicht ganz", mode, topics: mode === "exam_prep" ? "Plusrechnen" : undefined }, tok);
         const id = (st.data.session as { id: string })?.id;
         const ex = await call("explain", { session_id: id }, tok);
         const gen = await call("generate_tasks", { session_id: id }, tok);
         const tasks = (gen.data.tasks ?? []) as { idx: number }[];
         const gr = await call("grade", { session_id: id, round: 1, answers: tasks.map((t) => ({ idx: t.idx, answer: "5" })) }, tok);
-        const bad = await call("complete", { session_id: id, summary: "weiß nicht, keine Ahnung, ehrlich" }, tok);
-        const done = await call("complete", { session_id: id, summary: "Ich habe gelernt, wie man beim Plusrechnen weiterzählt." }, tok);
-        return { id, ok: st.status === 200 && ex.status === 200 && tasks.length === (mode === "exam_prep" ? 6 : 4) && gr.status === 200, bad, done, debug: { st, ex: ex.data, gen, gr } };
+        const tries = [];
+        for (const summary of summaries) tries.push(await call("complete", { session_id: id, summary }, tok));
+        const bad = tries[0];
+        const done = tries[tries.length - 1];
+        return { id, ok: st.status === 200 && ex.status === 200 && tasks.length === (mode === "exam_prep" ? 6 : 4) && gr.status === 200, bad, done, tries, debug: { st, ex: ex.data, gen, gr } };
       };
       const ledgerCount = async () => Number((await sql`select count(*)::int as n from public.ledger where child_id = ${childId}`)[0].n);
 
       // Kein Geld mehr (5.12.2026): keine Beträge, keine Buchungen im ledger; Aura Farming zunächst aus
-      const u1 = await unit("Englisch");
+      const EXAMPLE = "Ich habe verstanden, dass man bei Addition und Multiplikation die Summanden und Faktoren verschieben kann";
+      const u1 = await unit("Englisch", "daily", child.token, ["weiß nicht, keine Ahnung, ehrlich", EXAMPLE]);
       check("KI-Ersatz: Einheit läuft durch (Start, Erklärung, Aufgaben, Bewertung)", u1.ok, u1.debug);
       check("Abschluss: „weiß nicht“ wird nicht angenommen", u1.bad.status === 200 && u1.bad.data.ok === false, u1.bad);
+      check("Abschluss: Beispielsatz (Vertauschen bei Plus und Mal) gilt im ersten Versuch", u1.done.data.ok === true, u1.done.data);
+      const [{ n: attempts1 }] = await sql`select reflection_attempts as n from public.sessions where id = ${u1.id}`;
+      check("Abschluss: „weiß nicht“ zählt nicht als Versuch (nur 1 geprüfter Versuch)", attempts1 === 1, attempts1);
       const off = u1.done.data;
       check("Abschluss: Einheit abgeschlossen, Serie läuft", u1.done.status === 200 && off.ok === true && off.streak === 1 && off.done_today === true, off);
       check("Abschluss: keine Beträge in der Antwort", !JSON.stringify(off).includes("cents") && !("money_enabled" in off), off);
@@ -358,7 +364,11 @@ try {
       check("Eltern: Aura-Stand, Wochen-Aura und Aura-Form auch bei ausgeschaltetem Aura Farming (ehrlich 0)",
         !!pKid && pKidStars?.balance === 0 && pKidStars.reserved === 0 && pKidStars.week === 0 && typeof pKid.aura_form === "number" &&
         (pKid.options as { stars_enabled: boolean }).stars_enabled === false && !JSON.stringify(pKid).includes("cents"), pKid);
-      const u2 = await unit("Englisch");
+      // Zu kurz → nochmal (ohne KI); erster geprüfter Versuch „nein“ (MOCKNEIN) → zweiter wird akzeptiert, kein drittes Nachbessern
+      const u2 = await unit("Englisch", "daily", child.token, ["Plus halt", "MOCKNEIN ich habe was über Plus gelernt", "MOCKNEIN Plus heißt weiterzählen, glaube ich"]);
+      check("Zusammenfassung: 2 Wörter zu kurz, 3 Wörter genügen der Vorprüfung", u2.tries[0].data.ok === false && u2.tries[1].data.ok === false && u2.tries[1].data.kommentar !== u2.tries[0].data.kommentar, u2.tries.map((t) => t.data));
+      check("Zusammenfassung: zweiter geprüfter Versuch wird immer akzeptiert (warmer Satz)", u2.done.data.ok === true && String(u2.done.data.kommentar).includes("eigenen Worten"), u2.done.data);
+
       const onRes = u2.done.data;
       check("Zweite Einheit am Tag: kein neuer Lerntag, nichts im ledger", u2.done.status === 200 && onRes.already_booked_today === true && (await ledgerCount()) === 0, onRes);
       const again = await call("complete", { session_id: u2.id, summary: "Ich habe gelernt, wie man beim Plusrechnen weiterzählt." }, child.token);

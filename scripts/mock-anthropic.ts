@@ -55,9 +55,11 @@ function answerJson(r: Req): unknown {
   if ("ok" in props) {
     // nur die Zusammenfassung des Kindes prüfen (die Regeln im System-Prompt nennen „weiß nicht“ selbst)
     const summary = /Zusammenfassung des Kindes:([\s\S]*)/.exec(all)?.[1] ?? "";
-    const ok = !/weiß nicht/i.test(summary);
+    // wie die echte Regel: nur Ausreden ablehnen („MOCKNEIN“ simuliert ein Nein der KI, „MOCKUNSINN“ Unsinn)
+    const unsinn = /MOCKUNSINN/.test(summary);
+    const ok = !/weiß nicht|MOCKNEIN/i.test(summary) && !unsinn;
     // „TESTSORGE“ im Text simuliert Anzeichen von Belastung (Test der E-Mail an die Eltern)
-    return { ok, kommentar: ok ? "Gut zusammengefasst!" : "Schreib bitte in eigenen Worten, was du gelernt hast.", sorge: /TESTSORGE/.test(summary) };
+    return { ok, unsinn, kommentar: ok ? "Gut zusammengefasst!" : "Schreib bitte in eigenen Worten, was du gelernt hast.", sorge: /TESTSORGE/.test(summary) };
   }
   return {};
 }

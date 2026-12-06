@@ -135,10 +135,10 @@ async function unit(page, label) {
   await page.waitForFunction(() => window.__exifInjected > 0);
   await page.click("button:has-text('Erklär’s mir')");
   await page.click("button:has-text('Ich probier die Aufgaben')", { timeout: 30000 });
-  const inputs = page.locator("input[placeholder='Deine Antwort']");
+  const inputs = page.locator("[placeholder='Deine Antwort']");
   await inputs.first().waitFor();
   for (let i = 0; i < (await inputs.count()); i++) await inputs.nth(i).fill("5");
-  check("Kein Mikrofon bei den Antworten zu Übungsaufgaben", (await page.locator(".dictate input[placeholder='Deine Antwort']").count()) === 0);
+  check("Kein Mikrofon bei den Antworten zu Übungsaufgaben", (await page.locator(".dictate [placeholder='Deine Antwort']").count()) === 0);
   await shot(page, `${label}-1-aufgaben`);
   await page.click("button:has-text('Abgeben')");
   await page.click("button:has-text('Weiter zur Zusammenfassung')", { timeout: 30000 });
@@ -462,7 +462,8 @@ try {
           setTimeout(() => this.onresult?.({ results: [Object.assign([{ transcript: "ich verstehe nicht" }], { isFinal: false })] }), 200);
         }
         stop() {
-          this.onresult?.({ results: [Object.assign([{ transcript: "ich verstehe nicht warum man kürzt" }], { isFinal: true })] });
+          // wie Safari: Stücke ohne führendes Leerzeichen, das letzte noch vorläufig
+          this.onresult?.({ results: [Object.assign([{ transcript: "ich verstehe" }], { isFinal: true }), Object.assign([{ transcript: "nicht warum" }], { isFinal: true }), Object.assign([{ transcript: "man kürzt" }], { isFinal: false })] });
           setTimeout(() => this.onend?.(), 20);
         }
         abort() { this.onend?.(); }
@@ -507,6 +508,37 @@ try {
       await page.click("button[aria-label='Diktieren: Wo hängst du?']");
       await page.waitForSelector("text=Tipp aufs Mikrofon deiner Tastatur");
       check("Ohne Spracherkennung: Hinweis und Fokus im Feld", (await page.evaluate(() => document.activeElement?.id)) === "struggle");
+      await ctx.close();
+    }
+    // Mitwachsende Felder auf iPhone-Größe: langer Text, Feld wächst bis ca. 40 % der Höhe, dann scrollt es selbst
+    {
+      const { ctx, page } = await session(mail.child, phone);
+      await page.goto(BASE + "#/einheit/neu?fach=Englisch");
+      await page.waitForSelector("#struggle");
+      const m = () => page.evaluate(() => {
+        const el = document.querySelector("#struggle");
+        const mic = el.parentElement.querySelector(".mic").getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return { h: r.height, sh: el.scrollHeight, ch: el.clientHeight, top: el.scrollTop, oy: cs.overflowY, pr: parseFloat(cs.paddingRight),
+          micW: mic.width, micInside: mic.right <= r.right + 1, vh: window.innerHeight };
+      });
+      const empty = await m();
+      const mid = "Ich verstehe nicht, warum man beim Kürzen oben und unten durch dieselbe Zahl teilt. ".repeat(3);
+      await page.fill("#struggle", mid);
+      const grown = await m();
+      check("Textfeld wächst mit dem Text (ohne eigenen Scrollbalken)", grown.h > empty.h + 20 && grown.oy === "hidden" && grown.sh <= grown.ch + 2, { empty, grown });
+      await page.fill("#struggle", "");
+      await page.click("#struggle");
+      await page.keyboard.type("Ich verstehe nicht, warum man beim Kürzen oben und unten durch dieselbe Zahl teilt. ".repeat(12));
+      const long = await m();
+      await shot(page, "33-kind-langer-text");
+      check("Langer Text: Feld höchstens ca. 40 % der Bildschirmhöhe, dann scrollt es selbst", long.h <= long.vh * 0.4 + 4 && long.h >= long.vh * 0.2 && long.oy === "auto" && long.sh > long.ch, long);
+      check("Langer Text: Cursorzeile (Ende) ist im Feld zu sehen", long.top + long.ch >= long.sh - 4, long);
+      check("Mikrofon verdeckt keinen Text (Innenabstand rechts ≥ Knopfbreite)", long.pr >= long.micW && long.micInside, long);
+      check("Langer Text: Feld ist im sichtbaren Bereich", await page.evaluate(() => { const r = document.querySelector("#struggle").getBoundingClientRect(); return r.bottom <= window.innerHeight + 1 && r.top >= -1; }));
+      // Antwortfeld und Zusammenfassung nutzen dieselbe Komponente
+      check("Gemeinsame Komponente: alle mehrzeiligen Felder wachsen mit", await page.evaluate(() => [...document.querySelectorAll("textarea")].every((t) => t.classList.contains("auto-grow"))));
       await ctx.close();
     }
   }
@@ -565,7 +597,7 @@ try {
     await page.waitForTimeout(500);
     await page.click("button:has-text('Erklär’s mir')");
     await page.click("button:has-text('Ich probier die Aufgaben')", { timeout: 30000 });
-    await page.locator("input[placeholder='Deine Antwort']").first().waitFor();
+    await page.locator("[placeholder='Deine Antwort']").first().waitFor();
     check("Hilfe: an jeder Aufgabe „Versteh ich nicht“", (await page.locator("button:has-text('Versteh ich nicht')").count()) === 4);
     await page.locator("button:has-text('Versteh ich nicht')").first().click();
     await page.waitForSelector("button:has-text('Jetzt hab ich’s 💡')", { timeout: 30000 });
@@ -587,8 +619,8 @@ try {
     await page.locator("button:has-text('Abgeben')").waitFor();
     await shot(page, "52-hilfe-verstanden");
     check("Hilfe: Prüfaufgabe richtig → Lob und Haken, weiter mit den restlichen Aufgaben",
-      (await box1.locator(".mark").innerText()) === "✓" && (await page.locator("input[placeholder='Deine Antwort']").count()) === 3);
-    const inputs = page.locator("input[placeholder='Deine Antwort']");
+      (await box1.locator(".mark").innerText()) === "✓" && (await page.locator("[placeholder='Deine Antwort']").count()) === 3);
+    const inputs = page.locator("[placeholder='Deine Antwort']");
     await inputs.nth(0).fill("GRRR keine Ahnung");
     await inputs.nth(1).fill("5");
     await inputs.nth(2).fill("5");

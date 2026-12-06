@@ -4,7 +4,7 @@
 // den Hinweis aufs Tastatur-Mikrofon und das Feld bekommt den Fokus, damit die Tastatur aufgeht.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
-  combine, denied, isAndroid, KEYBOARD_HINT, problemFor, recognitionCtor, remembersDenial, setDenied, syncPermission,
+  combine, denied, isAndroid, joinPieces, KEYBOARD_HINT, problemFor, recognitionCtor, remembersDenial, setDenied, syncPermission,
   transcriptOf, type Recognition,
 } from "../lib/dictation";
 
@@ -80,7 +80,7 @@ export function Dictation({ value, onText, maxLength, label, children }: Props) 
     r.onresult = (e) => {
       started = true;
       const { final, interim } = transcriptOf(e.results);
-      onText(combine(base.current, final + interim, maxLength));
+      onText(combine(base.current, joinPieces(final, interim), maxLength));
     };
     r.onerror = (e) => {
       failed = true;

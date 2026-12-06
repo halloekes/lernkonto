@@ -9,15 +9,18 @@ import { childProgress } from "../../_shared/progress.ts";
 import { bookUnitStars, learnedThisWeek, starStatus } from "../../_shared/stars.ts";
 import { blitzInfo } from "../../_shared/blitz.ts";
 import { reachedNow, teamStatus } from "../../_shared/team.ts";
+import { decide, precheck, SUMMARY_RULES } from "../../_shared/summary.ts";
+import { SUMMARY_EXCUSE, SUMMARY_SHORT } from "../../_shared/wording.ts";
 
 const SCHEMA = {
   type: "object",
   properties: {
     ok: { type: "boolean" },
+    unsinn: { type: "boolean" },
     kommentar: { type: "string" },
     sorge: { type: "boolean" },
   },
-  required: ["ok", "kommentar", "sorge"],
+  required: ["ok", "unsinn", "kommentar", "sorge"],
   additionalProperties: false,
 };
 
@@ -37,19 +40,15 @@ export default async function handler(req: Request, body: Record<string, unknown
   requireStatus(session, "tasks_done");
 
   const summary = str(body, "summary", { max: 1000 });
-  if (summary.length < 15 || summary.split(/\s+/).length < 4) {
-    return json({ ok: false, kommentar: "Schreib ein bis zwei ganze Sätze in deinen eigenen Worten: Was hast du heute verstanden?" });
-  }
+  // Nur Ausreden abfangen (docs/DECISIONS.md 101): zu kurz oder „weiß nicht“ → ohne KI, zählt nicht als Versuch
+  const pre = precheck(summary);
+  if (pre) return json({ ok: false, kommentar: pre === "short" ? SUMMARY_SHORT : SUMMARY_EXCUSE });
   await checkDailyLimit(caller.userId, settings);
 
   const { data: tasks } = await db().from("session_tasks").select("question").eq("session_id", session.id).order("idx");
-  const rules = `Prüfe die Zusammenfassung des Kindes. Frage: Ist das ein ernsthafter eigener Versuch, in eigenen Worten zu sagen, was es gelernt hat, mit Bezug zum Thema?
-– Es muss nicht fachlich perfekt sein. Fehler sind erlaubt.
-– Nein bei: „weiß nicht“, Unsinn, Themenfremdem, wörtlich kopierten Aufgabentexten oder nur einem Wort.
-„kommentar“: ein freundlicher Satz an das Kind. Bei nein: sag, was fehlt. Bei ja: kurze ehrliche Rückmeldung, ggf. eine kleine Korrektur.
-„sorge“: true, wenn der Text Anzeichen von Belastung oder Gefahr zeigt.`;
+  const rules = SUMMARY_RULES;
 
-  const result = await callJson<{ ok: boolean; kommentar: string; sorge: boolean }>({
+  const result = await callJson<{ ok: boolean; unsinn: boolean; kommentar: string; sorge: boolean }>({
     caller,
     sessionId: session.id,
     purpose: "complete",
@@ -63,15 +62,17 @@ export default async function handler(req: Request, body: Record<string, unknown
     maxTokens: 1500,
     effort: "low",
     validate: (v) => {
-      const o = v as { ok?: unknown; kommentar?: unknown; sorge?: unknown };
+      const o = v as { ok?: unknown; unsinn?: unknown; kommentar?: unknown; sorge?: unknown };
       if (typeof o?.ok !== "boolean" || typeof o.kommentar !== "string" || typeof o.sorge !== "boolean") return null;
-      return { ok: o.ok, kommentar: o.kommentar.trim(), sorge: o.sorge };
+      return { ok: o.ok, unsinn: o.unsinn === true, kommentar: o.kommentar.trim(), sorge: o.sorge };
     },
   });
 
   if (result.sorge) await setFlagged(session.id);
   await db().from("sessions").update({ reflection_attempts: session.reflection_attempts + 1 }).eq("id", session.id);
-  if (!result.ok) return json({ ok: false, kommentar: result.kommentar });
+  // Spätestens der zweite geprüfte Versuch zählt, wenn er kein Unsinn ist
+  const verdict = decide(session.reflection_attempts + 1, result);
+  if (!verdict.ok) return json({ ok: false, kommentar: verdict.kommentar });
 
   const today = berlinToday();
   const learnedBefore = await loadLearnedDays(caller.userId, today);
@@ -96,7 +97,7 @@ export default async function handler(req: Request, body: Record<string, unknown
     progress: await childProgress(caller.userId, settings, { ...status, stars_enabled: opts.stars_enabled }).catch(() => null),
     ok: true,
     nickname: caller.profile.nickname,
-    kommentar: result.kommentar,
+    kommentar: verdict.kommentar,
     already_booked_today: !newDay,
     blitz_available: (await blitzInfo(caller.userId, today).catch(() => null))?.available === true,
     ...(await (async () => {

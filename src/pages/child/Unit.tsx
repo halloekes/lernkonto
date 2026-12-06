@@ -14,6 +14,7 @@ import { callName, newStickers, type Progress, type Stars } from "../../lib/prog
 import { SORGE_TEXT } from "../../lib/care";
 import { auraBadge, auraPlus, HELP_BUTTON, HELP_OPEN_HINT } from "../../lib/wording";
 import { TaskHelp, type Help } from "../../components/TaskHelp";
+import { AutoTextarea } from "../../components/AutoTextarea";
 
 type Step = "stoff" | "erklaerung" | "aufgaben" | "zusammenfassung" | "fertig" | "sorge" | "beendet";
 
@@ -378,13 +379,13 @@ function StoffStep({ initialSubject, examEventId, initialTopics, initialNotes, o
 
       <label htmlFor="struggle">Wo hängst du? <span className="hint-label">(Pflicht)</span></label>
       <Dictation value={struggle} onText={setStruggle} maxLength={1000} label="Wo hängst du?">
-        <textarea id="struggle" value={struggle} onChange={(e) => setStruggle(e.target.value)} required minLength={3} maxLength={1000}
+        <AutoTextarea rows={3} id="struggle" value={struggle} onChange={(e) => setStruggle(e.target.value)} required minLength={3} maxLength={1000}
           placeholder="Zum Beispiel: Ich verstehe nicht, warum man hier … / Ich weiß nicht, wann man … nimmt." />
       </Dictation>
 
       <label htmlFor="notes">Worum ging es im Unterricht? <span className="hint-label">(optional)</span></label>
       <Dictation value={notes} onText={setNotes} maxLength={1000} label="Worum ging es im Unterricht?">
-        <textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} />
+        <AutoTextarea rows={3} id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} />
       </Dictation>
 
       <label className="row" style={{ fontWeight: 400 }}>
@@ -394,7 +395,7 @@ function StoffStep({ initialSubject, examEventId, initialTopics, initialNotes, o
         <>
           <label htmlFor="topics">Welche Themen kommen dran?</label>
           <Dictation value={topics} onText={setTopics} maxLength={1000} label="Welche Themen kommen dran?">
-            <textarea id="topics" value={topics} onChange={(e) => setTopics(e.target.value)} maxLength={1000} />
+            <AutoTextarea rows={3} id="topics" value={topics} onChange={(e) => setTopics(e.target.value)} maxLength={1000} />
           </Dictation>
           <p className="muted small">Die KI schaut sich auch an, woran du in diesem Fach in den letzten Wochen gearbeitet hast, und übt genau die Stellen, an denen du gehangen hast.</p>
         </>
@@ -466,7 +467,7 @@ function ExplainStep(props: {
               <label htmlFor="followup">Noch eine Frage? <span className="hint-label">(noch {props.followUpsLeft})</span></label>
               <div className="row">
                 <Dictation value={q} onText={setQ} maxLength={800} label="Noch eine Frage?">
-                  <input id="followup" type="text" value={q} onChange={(e) => setQ(e.target.value)} maxLength={800} />
+                  <AutoTextarea id="followup" submitOnEnter value={q} onChange={(e) => setQ(e.target.value)} maxLength={800} />
                 </Dictation>
                 <button type="submit" className="secondary" disabled={!q.trim()}>Fragen</button>
               </div>
@@ -649,7 +650,7 @@ function TasksStep(props: {
                   <button type="button" className="link" onClick={() => setHints(new Set(hints).add(t.idx))}>Tipp zeigen</button>
                 ))}
                 <label htmlFor={`a${t.idx}`} className="sr-only">Antwort zu Aufgabe {t.idx}</label>
-                <input id={`a${t.idx}`} type="text" value={answers[t.idx] ?? ""} placeholder="Deine Antwort"
+                <AutoTextarea id={`a${t.idx}`} submitOnEnter value={answers[t.idx] ?? ""} placeholder="Deine Antwort"
                   onChange={(e) => setAnswers({ ...answers, [t.idx]: e.target.value })} maxLength={500} autoComplete="off" />
               </>
             )}
@@ -731,7 +732,7 @@ function SummaryStep({ sessionId, setError, onDone }: { sessionId: string; setEr
       <h2>Zusammenfassung</h2>
       <label htmlFor="summary">Was hast du heute verstanden? Ein bis zwei Sätze in deinen eigenen Worten.</label>
       <Dictation value={text} onText={setText} maxLength={1000} label="Zusammenfassung">
-        <textarea id="summary" value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} required />
+        <AutoTextarea rows={3} id="summary" value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} required />
       </Dictation>
       {feedback && <p className="hand" role="status">{feedback}</p>}
       <p><button type="submit" className="block" disabled={busy || text.trim().length < 5}>{busy ? "Wird geprüft …" : "Fertig"}</button></p>

@@ -1,6 +1,7 @@
 // Ausführliche Hilfe zu einer Aufgabe (docs/DECISIONS.md 88 ff.): Erklärung, darunter „Jetzt hab ich’s 💡“
 // (ähnliche Prüfaufgabe) und „Erklär’s mir bitte nochmal ausführlicher“. Höchstens drei Erklärungen, danach
 // freundlich an die Eltern. Die Logik liegt auf dem Server (routes/help.ts); hier nur Anzeige und Knöpfe.
+import { AutoTextarea } from "./AutoTextarea";
 import { useState } from "react";
 import { ReadAloud } from "./ReadAloud";
 import {
@@ -70,7 +71,7 @@ export function TaskHelp(props: {
           <div className="task-q">{help.check_question}</div>
           <ReadAloud text={help.check_question} label="Aufgabe vorlesen" />
           <label htmlFor={`check-${help.idx}`} className="sr-only">Deine Antwort zur Prüfaufgabe</label>
-          <input id={`check-${help.idx}`} type="text" value={answer} placeholder="Deine Antwort" maxLength={500} autoComplete="off"
+          <AutoTextarea id={`check-${help.idx}`} value={answer} placeholder="Deine Antwort" maxLength={500} autoComplete="off"
             onChange={(e) => setAnswer(e.target.value)}
             onKeyDown={(e) => {
               // nicht das Aufgaben-Formular abschicken

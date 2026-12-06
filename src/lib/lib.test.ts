@@ -8,7 +8,7 @@ import { stripJpegMetadata } from "./jpegStrip";
 import { AURA_FORM_LEVELS, auraFormText } from "./wording";
 import { stuckSummary, type HelpRow } from "./help";
 import { MAX_RECIPIENTS, parseEmails } from "./notify";
-import { combine, isAndroid, problemFor, recognitionCtor, remembersDenial, transcriptOf } from "./dictation";
+import { combine, isAndroid, problemFor, recognitionCtor, remembersDenial, transcriptOf, joinPieces } from "./dictation";
 
 describe("Datum", () => {
   it("kurzes Datum mit Wochentag", () => {
@@ -161,7 +161,17 @@ describe("Diktieren", () => {
     expect(combine("abc", "defgh", 6)).toBe("abc de");
   });
   it("trennt feste und vorläufige Ergebnisse", () => {
-    expect(transcriptOf(res([["Ich weiß ", true], ["nicht wie", false]]))).toEqual({ final: "Ich weiß ", interim: "nicht wie" });
+    expect(transcriptOf(res([["Ich weiß ", true], ["nicht wie", false]]))).toEqual({ final: "Ich weiß", interim: "nicht wie" });
+  });
+  it("verbindet Stücke ohne Leerzeichen (Safari) mit genau einem Leerzeichen", () => {
+    const t = transcriptOf(res([["Ich habe verstanden", true], ["Das ist leicht", true], ["bei Addition und", true], ["Multiplikation", false]]));
+    expect(t).toEqual({ final: "Ich habe verstanden Das ist leicht bei Addition und", interim: "Multiplikation" });
+    expect(joinPieces(t.final, t.interim)).toBe("Ich habe verstanden Das ist leicht bei Addition und Multiplikation");
+    expect(combine("", joinPieces(t.final, t.interim))).not.toMatch(/verstandenDas|undMultiplikation/);
+    // mit Leerzeichen (Chrome): keine doppelten
+    expect(joinPieces("eins ", " zwei")).toBe("eins zwei");
+    expect(joinPieces("", " zwei")).toBe("zwei");
+    expect(joinPieces("eins", "")).toBe("eins");
   });
   it("bildet Fehler auf Hinweise ab", () => {
     expect(problemFor("aborted")).toBeNull();

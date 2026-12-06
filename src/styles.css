@@ -396,6 +396,16 @@ input.file-input:disabled + .file-button { opacity: 0.55; cursor: default; }
 .dictate-field { position: relative; }
 .dictate-field textarea, .dictate-field input { padding-right: 58px; }
 .dictate-field textarea { resize: none; min-height: 124px; }
+/* Mitwachsende Felder (AutoTextarea): Höhe setzt das Skript, ab ca. 40 % der Bildschirmhöhe scrollt das Feld selbst */
+textarea.auto-grow {
+  resize: none; overflow-y: hidden; max-height: 40vh; max-height: 40dvh;
+  -webkit-overflow-scrolling: touch; overscroll-behavior: contain; line-height: 1.4;
+}
+textarea.auto-grow[rows="1"] { min-height: 46px; }
+.dictate-field textarea.auto-grow[rows="1"] { min-height: 50px; }
+.dictate-field textarea.auto-grow[rows="1"] + .mic { bottom: 6px; width: 38px; height: 38px; }
+/* Mikrofon nie über dem Text: rechts Platz lassen, auch beim Scrollen im Feld */
+.dictate-field textarea.auto-grow { padding-right: 58px; scroll-padding-bottom: 12px; }
 .dictate .mic {
   position: absolute; right: 5px; bottom: 5px;
   width: 42px; height: 42px; padding: 0; border-radius: 50%;

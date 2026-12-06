@@ -25,15 +25,24 @@ export function recognitionCtor(w: unknown = typeof window !== "undefined" ? win
   return x?.SpeechRecognition ?? x?.webkitSpeechRecognition ?? null;
 }
 
-/** Ergebnisliste in festen und vorläufigen Text zerlegen. */
+/** Zwei Textstücke mit genau einem Leerzeichen verbinden (Safari liefert Stücke ohne führendes Leerzeichen). */
+export function joinPieces(a: string, b: string): string {
+  const x = a.replace(/\s+$/, "");
+  const y = b.trim();
+  if (!x) return y;
+  if (!y) return x;
+  return `${x} ${y}`;
+}
+
+/** Ergebnisliste in festen und vorläufigen Text zerlegen; Stücke werden mit Leerzeichen verbunden. */
 export function transcriptOf(results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }>): { final: string; interim: string } {
   let final = "";
   let interim = "";
   for (let i = 0; i < results.length; i++) {
     const r = results[i];
     const t = r[0]?.transcript ?? "";
-    if (r.isFinal) final += t;
-    else interim += t;
+    if (r.isFinal) final = joinPieces(final, t);
+    else interim = joinPieces(interim, t);
   }
   return { final, interim };
 }
