@@ -56,7 +56,8 @@ function answerJson(r: Req): unknown {
     // nur die Zusammenfassung des Kindes prüfen (die Regeln im System-Prompt nennen „weiß nicht“ selbst)
     const summary = /Zusammenfassung des Kindes:([\s\S]*)/.exec(all)?.[1] ?? "";
     const ok = !/weiß nicht/i.test(summary);
-    return { ok, kommentar: ok ? "Gut zusammengefasst!" : "Schreib bitte in eigenen Worten, was du gelernt hast.", sorge: false };
+    // „TESTSORGE“ im Text simuliert Anzeichen von Belastung (Test der E-Mail an die Eltern)
+    return { ok, kommentar: ok ? "Gut zusammengefasst!" : "Schreib bitte in eigenen Worten, was du gelernt hast.", sorge: /TESTSORGE/.test(summary) };
   }
   return {};
 }

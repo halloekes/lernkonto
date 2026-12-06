@@ -213,6 +213,19 @@ try {
     check("Einstellungen: kein Taschengeld mehr (Schalter, Tagesbetrag, Serienbonus, Wochenhöchstbetrag)",
       !st.includes("Taschengeld") && !st.includes("Serienbonus") && !st.includes("Höchstens pro Woche") && !st.includes("€") &&
       (await page.locator("input[data-option='money_enabled']").count()) === 0, st);
+    // E-Mail an die Eltern: Empfänger pro Kind (nur Beispieladressen)
+    const notify = page.locator("input[id^='notify-']").first();
+    await notify.fill("eltern-a@example.com, Eltern-B@example.com");
+    await page.click("button:has-text('Speichern') >> nth=0");
+    await page.waitForSelector("text=Gespeichert.");
+    await page.reload();
+    await page.locator("input[id^='notify-']").first().waitFor();
+    await page.waitForFunction(() => (document.querySelector("input[id^=notify-]")?.value ?? "").includes("eltern-b@example.com"));
+    check("Einstellungen: E-Mail-Empfänger gespeichert (klein geschrieben, mit Hinweis wann)",
+      (await page.locator("input[id^='notify-']").first().inputValue()) === "eltern-a@example.com, eltern-b@example.com" && (await text(page)).includes("Sofort eine E-Mail, wenn"));
+    await notify.fill("kein-at");
+    await page.click("button:has-text('Speichern') >> nth=0");
+    check("Einstellungen: ungültige Adresse wird gemeldet", await page.locator("text=Das sieht nicht nach einer E-Mail-Adresse aus").isVisible());
     await page.goto(BASE + "#/eltern/konten");
     await page.waitForSelector("text=Elternkonten");
     await shot(page, "09-eltern-a-konten");

@@ -11,7 +11,7 @@ name: Supabase deployen (Migrationen + Edge Function)
 on:
   push:
     branches: [main]
-    paths: ["supabase/migrations/**", "supabase/functions/**", "supabase/tests/**", "scripts/integration-test.ts", "scripts/mock-beste-schule*.ts", "scripts/mock-anthropic.ts", "scripts/click-test.mjs", ".github/workflows/supabase-deploy.yml"]
+    paths: ["supabase/migrations/**", "supabase/functions/**", "supabase/tests/**", "scripts/integration-test.ts", "scripts/mock-beste-schule*.ts", "scripts/mock-anthropic.ts", "scripts/mock-brevo.ts", "scripts/click-test.mjs", ".github/workflows/supabase-deploy.yml"]
   workflow_dispatch:
 
 # main (deployt) läuft immer nacheinander; Testläufe auf anderen Branches deployen nie und bekommen
@@ -53,9 +53,14 @@ jobs:
           deno run --allow-net scripts/mock-anthropic.ts > mock-ai.log 2>&1 &
           for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8788/ && exit 0; sleep 1; done
           cat mock-ai.log; exit 1
+      - name: E-Mail-Ersatzserver starten (Brevo-API, verschickt nichts)
+        run: |
+          deno run --allow-net scripts/mock-brevo.ts > mock-mail.log 2>&1 &
+          for i in $(seq 1 30); do curl -s -o /dev/null http://127.0.0.1:8789/ && exit 0; sleep 1; done
+          cat mock-mail.log; exit 1
       - name: Edge Function lokal starten
         run: |
-          printf 'BESTE_SCHULE_BASE=http://host.docker.internal:8787/api\nANTHROPIC_BASE_URL=http://host.docker.internal:8788\nANTHROPIC_API_KEY=mock\nMODEL_MAIN=mock-main\nMODEL_QUICK=mock-quick\n' > functions.env
+          printf 'BESTE_SCHULE_BASE=http://host.docker.internal:8787/api\nANTHROPIC_BASE_URL=http://host.docker.internal:8788\nANTHROPIC_API_KEY=mock\nMODEL_MAIN=mock-main\nMODEL_QUICK=mock-quick\nBREVO_BASE_URL=http://host.docker.internal:8789\nBREVO_API_KEY=mock\nNOTIFY_FROM_EMAIL=absender@example.com\nAPP_URL=http://127.0.0.1:4173/lernkonto/\n' > functions.env
           supabase functions serve --no-verify-jwt --env-file functions.env > functions.log 2>&1 &
           eval "$(supabase status -o env)"
           for i in $(seq 1 60); do

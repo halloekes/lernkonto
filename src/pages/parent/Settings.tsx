@@ -4,6 +4,7 @@ import { supabase, type Profile } from "../../lib/supabase";
 import type { Child } from "./Parent";
 import { AURA, AURA_SYSTEM } from "../../lib/wording";
 import { CONSOLE_USAGE_URL } from "../../lib/aiUsage";
+import { MAX_RECIPIENTS, parseEmails } from "../../lib/notify";
 import { parsePriceRows, priceRows, type PriceRow, type PriceTable } from "../../lib/aiPrices";
 
 interface S {
@@ -75,6 +76,7 @@ function ChildOptions({ child, onChanged }: { child: Child; onChanged: () => voi
           {OPTION_LABEL[key]}
         </label>
       ))}
+      <NotifyRecipients child={child} />
       {error && <p className="error" role="alert">{error}</p>}
     </div>
   );
@@ -248,5 +250,55 @@ function AiCostSettings() {
       {msg && <p className="success" role="status">{msg}</p>}
       <p><button type="submit">KI-Kosten speichern</button></p>
     </form>
+  );
+}
+
+/** E-Mail an die Eltern, wenn das Kind nach drei Erklärungen an euch weitergegeben wird oder die KI Belastung bemerkt. */
+function NotifyRecipients({ child }: { child: Child }) {
+  const [value, setValue] = useState("");
+  const [saved, setSaved] = useState<string[]>([]);
+  const [msg, setMsg] = useState("");
+  const [error, setError] = useState("");
+  const id = `notify-${child.id}`;
+
+  useEffect(() => {
+    supabase.from("notify_recipients").select("emails").eq("child_id", child.id).maybeSingle().then(({ data }) => {
+      const list = (data?.emails as string[] | undefined) ?? [];
+      setSaved(list);
+      setValue(list.join(", "));
+    });
+  }, [child.id]);
+
+  async function save() {
+    setMsg("");
+    setError("");
+    const { emails, invalid } = parseEmails(value);
+    if (invalid.length) return setError(`Das sieht nicht nach einer E-Mail-Adresse aus: ${invalid.join(", ")}`);
+    if (emails.length > MAX_RECIPIENTS) return setError(`Höchstens ${MAX_RECIPIENTS} Adressen.`);
+    // erst ändern, sonst neu anlegen (kein Upsert: child_id selbst ist nicht änderbar)
+    let res = await supabase.from("notify_recipients").update({ emails }).eq("child_id", child.id).select("emails");
+    if (!res.error && !res.data?.length) res = await supabase.from("notify_recipients").insert({ child_id: child.id, emails }).select("emails");
+    if (res.error || !res.data?.length) return setError("Speichern hat nicht geklappt.");
+    setSaved(emails);
+    setValue(emails.join(", "));
+    setMsg(emails.length ? "Gespeichert." : "Gespeichert – es gehen keine E-Mails raus.");
+  }
+
+  return (
+    <div style={{ marginTop: 8 }}>
+      <label htmlFor={id} style={{ fontWeight: 400 }}>
+        E-Mail an <span className="hint-label">(mit Komma getrennt, höchstens {MAX_RECIPIENTS})</span>
+      </label>
+      <div className="row" style={{ gap: 8, alignItems: "stretch" }}>
+        <input id={id} type="text" inputMode="email" autoComplete="off" value={value} disabled={!child.manages}
+          placeholder="z. B. mama@example.com, papa@example.com" onChange={(e) => setValue(e.target.value)} style={{ flex: 1 }} />
+        {child.manages && <button type="button" className="secondary" onClick={save} disabled={value.trim() === saved.join(", ")}>Speichern</button>}
+      </div>
+      <p className="muted small" style={{ margin: "4px 0 0" }}>
+        Sofort eine E-Mail, wenn {child.display_name} nach drei Erklärungen nicht weiterkommt („bitte mit … anschauen“) oder die KI Anzeichen von Belastung bemerkt.
+      </p>
+      {msg && <p className="small success" role="status">{msg}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+    </div>
   );
 }

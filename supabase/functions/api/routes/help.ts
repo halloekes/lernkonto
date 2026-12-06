@@ -9,6 +9,7 @@ import type { Caller } from "../../_shared/db.ts";
 import { afterAgain, afterCheck, isResolved, isStuckAnswer, MAX_EXPLANATIONS, type HelpStatus } from "../../_shared/help.ts";
 import { loadPersistentTopics } from "../../_shared/memory.ts";
 import { HELP_CHECK_WRONG, HELP_PARENTS, HELP_PRAISE } from "../../_shared/wording.ts";
+import { notifyParents } from "../../_shared/notify.ts";
 
 interface TaskRow {
   idx: number;
@@ -188,6 +189,8 @@ async function resolveTask(session: SessionRow, task: TaskRow, ok: boolean, comm
 async function toParents(session: SessionRow, task: TaskRow, help: HelpRow): Promise<HelpRow> {
   const saved = await save(help.id, { status: "parents", check_question: null, check_solution: null });
   await resolveTask(session, task, false, HELP_PARENTS);
+  // Eltern sofort per E-Mail benachrichtigen (höchstens einmal pro Hilfe-Verlauf)
+  await notifyParents({ kind: "parents", sessionId: session.id, dedupeKey: `parents:${help.id}`, topic: help.topic });
   return saved;
 }
 

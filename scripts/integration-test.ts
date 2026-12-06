@@ -544,15 +544,35 @@ try {
       check("Hilfe: Grund „festgesteckt“ wird erkannt", h2.status === 200, h2.data);
       const [why] = await sql`select reason from public.task_help where session_id = ${hs.id} and task_idx = 2`;
       check("Hilfe: Verlauf gespeichert mit Grund „stuck“", why?.reason === "stuck", why);
+      // E-Mail-Empfänger: nur wer das Kind verwaltet, trägt sie ein; das Kind liest sie nicht
+      const recIns = await parent.client.from("notify_recipients").insert({ child_id: childId, emails: ["eltern-a@example.com", "eltern-b@example.com"] }).select("emails");
+      const recP2 = await parent2.client.from("notify_recipients").update({ emails: ["fremd@example.com"] }).eq("child_id", childId).select("emails");
+      const recKid = await child.client.from("notify_recipients").select("emails");
+      check("E-Mail: verwaltendes Elternteil trägt Empfänger ein, anderes nicht, Kind liest nichts",
+        !recIns.error && (recIns.data ?? []).length === 1 && (recP2.data ?? []).length === 0 && (recKid.data ?? []).length === 0, { recIns, recP2: recP2.data, recKid: recKid.data });
+      const recBad = await parent.client.from("notify_recipients").update({ emails: ["kaputt"] }).eq("child_id", childId).select("emails");
+      check("E-Mail: ungültige Adresse wird abgelehnt", !!recBad.error, recBad);
       await help("again", 2);
       await help("again", 2);
       const h2end = await help("again", 2);
       check("Hilfe: nach der dritten Erklärung freundlich an die Eltern", h2end.data.outcome === "parents" && (h2end.data.help as { status: string }).status === "parents" &&
         String(h2end.data.message).includes("Mama oder Papa"), h2end.data);
+      const sentMails = async () => (await (await fetch("http://127.0.0.1:8789/sent")).json()) as { to: { email: string }[]; subject: string; textContent: string; sender: { email: string } }[];
+      const [logP] = await sql`select ok, recipients, kind, error from public.notification_log where session_id = ${hs.id} and kind = 'parents'`;
+      const mailP = (await sentMails()).find((m) => m.subject.includes("Biologie: Plusrechnen"));
+      check("E-Mail: sofort an beide Eltern, mit Fach, Thema und Link zur Einheit", logP?.ok === true && logP.recipients === 2 &&
+        JSON.stringify(mailP?.to) === JSON.stringify([{ email: "eltern-a@example.com" }, { email: "eltern-b@example.com" }]) && !!mailP?.textContent.includes(`#/eltern/einheiten/${hs.id}`) &&
+        mailP?.sender.email === "absender@example.com", { logP, mailP });
       const [sess] = await sql`select status, first_correct from public.sessions where id = ${hs.id}`;
       check("Hilfe: danach sind alle Aufgaben erledigt, weiter zur Zusammenfassung", sess.status === "tasks_done" && sess.first_correct === 2, sess);
-      const hDone = await call("complete", { session_id: hs.id, summary: "Ich habe gelernt, wie man beim Plusrechnen weiterzählt." }, child.token);
+      const hDone = await call("complete", { session_id: hs.id, summary: "Ich habe gelernt, wie man beim Plusrechnen weiterzählt. TESTSORGE" }, child.token);
       check("Hilfe: Einheit schließt normal ab (Hilfe holen fühlt sich nicht wie Verlieren an)", hDone.status === 200 && hDone.data.ok === true, hDone.data);
+      const sorgeLogs = await sql`select ok from public.notification_log where session_id = ${hs.id} and kind = 'sorge'`;
+      const mailS = (await sentMails()).filter((m) => m.subject.startsWith("Sigma Brain: Bitte schau bei"));
+      check("E-Mail: bei Anzeichen von Belastung sofort, genau einmal, ohne Text des Kindes", sorgeLogs.length === 1 && sorgeLogs[0].ok === true && mailS.length === 1 &&
+        !mailS[0].textContent.includes("TESTSORGE") && !mailS[0].textContent.includes("Plusrechnen weiterzählt"), { sorgeLogs, mailS });
+      const logKid = await child.client.from("notification_log").select("id");
+      check("E-Mail: Kind sieht das Protokoll nicht", (logKid.data ?? []).length === 0, logKid);
       const kidRead = await child.client.from("task_help").select("check_solution");
       const parentRead = await parent.client.from("task_help").select("task_idx, status, topic").eq("session_id", hs.id).order("task_idx");
       check("Hilfe: Kind liest den Verlauf (samt Prüflösung) nicht direkt, Eltern sehen beide Themen",

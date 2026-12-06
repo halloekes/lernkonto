@@ -143,8 +143,13 @@ export function requireStatus(s: SessionRow, ...allowed: SessionRow["status"][])
   }
 }
 
+/** Anzeichen von Belastung: Einheit markieren und – beim ersten Mal – die Eltern per E-Mail benachrichtigen. */
 export async function setFlagged(sessionId: string) {
-  await db().from("sessions").update({ flagged: true }).eq("id", sessionId);
+  const { data } = await db().from("sessions").update({ flagged: true }).eq("id", sessionId).eq("flagged", false).select("id");
+  if (data?.length) {
+    const { notifyParents } = await import("./notify.ts");
+    await notifyParents({ kind: "sorge", sessionId, dedupeKey: `sorge:${sessionId}` });
+  }
 }
 
 export function subjectNeedsPhoto(settings: FamilySettings, subject: string): boolean {

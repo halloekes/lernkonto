@@ -784,6 +784,67 @@ begin
   end;
   execute 'reset role';
 
+  -- ================================================================ E-Mail-Benachrichtigung (notify_recipients, notification_log)
+  perform set_config('request.jwt.claims', json_build_object('sub', p_a, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  insert into public.notify_recipients (child_id, emails) values (c1, array['eltern-a@example.com', 'eltern-b@example.com']);
+  select count(*) into n from public.notify_recipients where child_id = c1;
+  if n <> 1 then raise exception 'FAIL: verwaltendes Elternteil kann Empfänger nicht eintragen'; end if; checks := checks + 1;
+  begin
+    update public.notify_recipients set emails = array['kein-gueltiger-eintrag'] where child_id = c1;
+    raise exception 'FAIL: ungültige E-Mail-Adresse gespeichert';
+  exception when check_violation then checks := checks + 1;
+  end;
+  begin
+    update public.notify_recipients set emails = array['a@example.com','b@example.com','c@example.com','d@example.com','e@example.com','f@example.com'] where child_id = c1;
+    raise exception 'FAIL: mehr als 5 Empfänger gespeichert';
+  exception when check_violation then checks := checks + 1;
+  end;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', p_a2, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  begin
+    insert into public.notify_recipients (child_id, emails) values (c2, array['x@example.com']);
+    raise exception 'FAIL: nicht verwaltendes Elternteil trägt Empfänger ein';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', c1, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.notify_recipients;
+  if n <> 0 then raise exception 'FAIL: Kind liest die E-Mail-Adressen der Eltern'; end if; checks := checks + 1;
+  begin
+    update public.notify_recipients set emails = array['kind@example.com'] where child_id = c1;
+    select count(*) into n from public.notify_recipients;
+    execute 'reset role';
+    select count(*) into n from public.notify_recipients where 'kind@example.com' = any(emails);
+    if n <> 0 then raise exception 'FAIL: Kind ändert Empfänger'; end if;
+    checks := checks + 1;
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', p_b, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.notify_recipients;
+  if n <> 0 then raise exception 'FAIL: fremde Familie sieht Empfänger'; end if; checks := checks + 1;
+  execute 'reset role';
+  insert into public.notification_log (child_id, session_id, kind, dedupe_key, recipients, ok) values (c1, s_c1, 'parents', 'test:' || s_c1, 2, true);
+  perform set_config('request.jwt.claims', json_build_object('sub', c1, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.notification_log;
+  if n <> 0 then raise exception 'FAIL: Kind sieht Benachrichtigungen an die Eltern'; end if; checks := checks + 1;
+  begin
+    insert into public.notification_log (child_id, kind, dedupe_key) values (c1, 'sorge', 'x');
+    raise exception 'FAIL: Kind schreibt ins Benachrichtigungsprotokoll';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', p_a, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.notification_log;
+  if n <> 1 then raise exception 'FAIL: Eltern sehen das Benachrichtigungsprotokoll nicht'; end if; checks := checks + 1;
+  execute 'reset role';
+
   -- ================================================================ Teamziel und Gestaltung (SPEC-belohnungen 6, 7)
   perform set_config('request.jwt.claims', json_build_object('sub', c1, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';

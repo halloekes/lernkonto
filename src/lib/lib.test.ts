@@ -7,6 +7,7 @@ import { parsePriceRows, priceRows } from "./aiPrices";
 import { stripJpegMetadata } from "./jpegStrip";
 import { AURA_FORM_LEVELS, auraFormText } from "./wording";
 import { stuckSummary, type HelpRow } from "./help";
+import { MAX_RECIPIENTS, parseEmails } from "./notify";
 import { combine, isAndroid, problemFor, recognitionCtor, remembersDenial, transcriptOf } from "./dictation";
 
 describe("Datum", () => {
@@ -264,5 +265,14 @@ describe("Hier hängt’s gerade (Elternübersicht)", () => {
   it("trennt gleiche Themen in verschiedenen Fächern und kommt ohne Daten aus", () => {
     expect(stuckSummary([])).toEqual([]);
     expect(stuckSummary([row("a", "Wortarten", "parents", "2026-12-01T10:00:00Z", "Deutsch"), row("b", "Wortarten", "parents", "2026-12-02T10:00:00Z", "Englisch")]).length).toBe(2);
+  });
+});
+
+describe("E-Mail-Empfänger", () => {
+  it("liest Listen mit Komma, Semikolon oder Leerzeichen, meldet Ungültiges", () => {
+    expect(parseEmails("Eltern-A@Example.com; eltern-b@example.com eltern-a@example.com")).toEqual({ emails: ["eltern-a@example.com", "eltern-b@example.com"], invalid: [] });
+    expect(parseEmails("x@y.de, kaputt")).toEqual({ emails: ["x@y.de"], invalid: ["kaputt"] });
+    expect(parseEmails("")).toEqual({ emails: [], invalid: [] });
+    expect(MAX_RECIPIENTS).toBe(5);
   });
 });
