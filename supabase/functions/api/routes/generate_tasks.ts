@@ -2,7 +2,7 @@
 import { db, loadOwnSession, loadSettings, requireChild, requireStatus, setFlagged } from "../../_shared/db.ts";
 import { HttpError, json, uuid } from "../../_shared/http.ts";
 import { callJson, checkDailyLimit, kindText, photoBlocks, SORGE_MESSAGE, systemPrompt } from "../../_shared/ai.ts";
-import { loadExamMemory, MEMORY_RULES } from "../../_shared/memory.ts";
+import { loadExamMemory, loadPersistentTopics, MEMORY_RULES, persistentRules } from "../../_shared/memory.ts";
 import { classbookContext } from "../../_shared/schoolday.ts";
 
 interface Task {
@@ -52,7 +52,9 @@ export default async function handler(req: Request, body: Record<string, unknown
   const settings = await loadSettings(caller.profile.family_id);
   await checkDailyLimit(caller.userId, settings);
 
-  const n = session.mode === "exam_prep" ? 6 : 4;
+  // Wiederholt festgesteckt (task_help über mehrere Einheiten): mehr Übung, gezielt zu diesen Themen
+  const stuckTopics = await loadPersistentTopics(caller.userId, session.subject, session.date, session.id).catch(() => [] as string[]);
+  const n = session.mode === "exam_prep" || stuckTopics.length ? 6 : 4;
   const verlauf = msgs.map((m) => (m.role === "assistant" ? `Erklärung/Antwort des Nachhilfelehrers:\n${m.content}` : `Kind:\n${m.content}`)).join("\n\n");
 
   const rules = `Erzeuge genau ${n} Übungsaufgaben zum besprochenen Stoff.
@@ -82,7 +84,7 @@ Setze „sorge“ auf true, wenn das Kind in seinen Texten Anzeichen von Belastu
     sessionId: session.id,
     purpose: "generate_tasks",
     kind: "main",
-    system: systemPrompt(caller.profile.grade, rules + memoryRules, settings.school_state),
+    system: systemPrompt(caller.profile.grade, rules + memoryRules + persistentRules(stuckTopics), settings.school_state),
     messages: [{
       role: "user",
       content: memoryImages.length ? [...memoryImages, { type: "text", text: userText }] : userText,

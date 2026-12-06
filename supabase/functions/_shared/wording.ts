@@ -1,2 +1,8 @@
-// Sichtbare Namen in Server-Meldungen. Muss zu src/lib/wording.ts passen (wording_test.ts prüft das).
+// Sichtbare Namen und feste Texte in Server-Antworten. Muss zu src/lib/wording.ts passen (wording_test.ts prüft das).
 export const AURA = "Aura";
+
+// Ausführliche Hilfe (docs/DECISIONS.md 88 ff.)
+export const HELP_EMPATHY = "Verstehe, das nervt. Ich erklär’s dir in Ruhe.";
+export const HELP_PARENTS = "Das schauen wir uns am besten mit Mama oder Papa an – ich hab’s für sie markiert.";
+export const HELP_PRAISE = "Super, jetzt hast du’s! 💡";
+export const HELP_CHECK_WRONG = "Noch nicht ganz – kein Problem. Ich erklär’s dir anders.";

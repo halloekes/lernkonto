@@ -22,6 +22,7 @@ declare
   w_c2 uuid := gen_random_uuid();
   r1 uuid;
   b_c1 uuid := gen_random_uuid();
+  th_c1 uuid := gen_random_uuid();
   s_open uuid := gen_random_uuid();
   re_pa uuid := gen_random_uuid();
   r2 uuid;
@@ -735,6 +736,53 @@ begin
   -- Blitz-Sterne höchstens einmal pro Tag
   select public.book_blitz_stars(c1, current_date, 6) + public.book_blitz_stars(c1, current_date, 8) into n;
   if n <> 6 then raise exception 'FAIL: Blitz-Sterne zweimal am Tag gebucht (%)', n; end if; checks := checks + 1;
+
+  -- ================================================================ Ausführliche Hilfe (task_help)
+  insert into public.task_help (id, child_id, session_id, task_idx, date, subject, topic, reason, check_question, check_solution)
+  values (th_c1, c1, s_c1, 1, current_date, 'Mathe', 'Brüche kürzen', 'button', 'Kürze 6/8', '3/4');
+  perform set_config('request.jwt.claims', json_build_object('sub', c1, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.task_help;
+  if n <> 0 then raise exception 'FAIL: Kind liest Hilfe-Verlauf samt Prüflösung direkt'; end if; checks := checks + 1;
+  begin
+    insert into public.task_help (child_id, session_id, task_idx, date, subject, reason) values (c1, s_c1, 2, current_date, 'Mathe', 'button');
+    raise exception 'FAIL: Kind legt Hilfe-Verlauf direkt an';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  begin
+    update public.task_help set status = 'understood' where id = th_c1;
+    raise exception 'FAIL: Kind ändert Hilfe-Verlauf';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', p_a, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.task_help where id = th_c1;
+  if n <> 1 then raise exception 'FAIL: Eltern sehen „Hier hängt’s gerade“ nicht'; end if; checks := checks + 1;
+  begin
+    update public.task_help set status = 'understood' where id = th_c1;
+    raise exception 'FAIL: Eltern ändern Hilfe-Verlauf';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', p_b, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.task_help;
+  if n <> 0 then raise exception 'FAIL: fremde Familie sieht Hilfe-Verlauf'; end if; checks := checks + 1;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', c2, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.task_help;
+  if n <> 0 then raise exception 'FAIL: Geschwisterkind sieht Hilfe-Verlauf'; end if; checks := checks + 1;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+  begin
+    execute 'set local role anon';
+    select count(*) into n from public.task_help;
+    raise exception 'FAIL: anon liest task_help';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  execute 'reset role';
 
   -- ================================================================ Teamziel und Gestaltung (SPEC-belohnungen 6, 7)
   perform set_config('request.jwt.claims', json_build_object('sub', c1, 'role', 'authenticated')::text, true);

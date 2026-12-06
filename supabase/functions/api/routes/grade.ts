@@ -1,9 +1,13 @@
 // Korrektur (SPEC 5.2 Schritt 4). Runde 1: alle Aufgaben, bei Fehler nur Hinweis.
 // Runde 2: nur die falschen, danach Lösung + kurzer Weg. Musterlösung verlässt den Server erst nach Runde 2.
+// Steckt das Kind fest („keine Ahnung“, „?“, Frust) oder liegt es zweimal falsch, startet die ausführliche Hilfe
+// (routes/help.ts). Aufgaben, die schon über die Hilfe erledigt sind, werden hier nicht mehr bewertet.
 import type Anthropic from "npm:@anthropic-ai/sdk@1.14.0";
 import { db, loadOwnSession, loadSettings, requireChild, requireStatus, setFlagged, subjectNeedsPhoto } from "../../_shared/db.ts";
 import { HttpError, json, uuid } from "../../_shared/http.ts";
 import { callJson, checkDailyLimit, kindText, photoBlocks, systemPrompt } from "../../_shared/ai.ts";
+import { isResolved, isStuckAnswer } from "../../_shared/help.ts";
+import { HELP_EMPATHY } from "../../_shared/wording.ts";
 
 interface TaskRow {
   idx: number;
@@ -61,12 +65,14 @@ export default async function handler(req: Request, body: Record<string, unknown
   const tasks = (taskData ?? []) as TaskRow[];
   if (!tasks.length) throw new HttpError(409, "Es gibt noch keine Aufgaben.");
 
-  const due = round === 1 ? tasks : tasks.filter((t) => t.correct_1 === false);
-  const alreadyGraded = round === 1 ? tasks.every((t) => t.correct_1 !== null) : due.every((t) => t.correct_2 !== null);
-  if (alreadyGraded) return json(responseFor(round, tasks)); // idempotent, z. B. nach Neuladen
-  requireStatus(session, "started");
+  const due = round === 1 ? tasks.filter((t) => t.correct_1 === null) : tasks.filter((t) => t.correct_1 === false && t.correct_2 === null);
   if (round === 2 && tasks.some((t) => t.correct_1 === null)) throw new HttpError(409, "Erst die erste Runde abgeben.");
-  if (round === 2 && due.length === 0) return json(responseFor(2, tasks));
+  if (due.length === 0) {
+    // idempotent (z. B. nach Neuladen) bzw. alles schon über die Hilfe erledigt
+    if (session.status === "started" && tasks.every(isResolved)) await db().from("sessions").update({ status: "tasks_done" }).eq("id", session.id);
+    return json(responseFor(round, tasks));
+  }
+  requireStatus(session, "started");
 
   // Antworten einlesen
   const answersIn = Array.isArray(body.answers) ? (body.answers as { idx?: unknown; answer?: unknown }[]) : [];
@@ -77,6 +83,9 @@ export default async function handler(req: Request, body: Record<string, unknown
   for (const t of due) {
     if (!answers.get(t.idx)) throw new HttpError(400, `Bei Aufgabe ${t.idx} fehlt noch deine Antwort.`);
   }
+  // „keine Ahnung“, „?“, Frust: nicht bewerten, sondern ausführlich helfen
+  const stuck = due.filter((t) => isStuckAnswer(answers.get(t.idx)));
+  const graded = due.filter((t) => !stuck.includes(t));
 
   const settings = await loadSettings(caller.profile.family_id);
   const { data: solPhotos } = await db()
@@ -86,10 +95,10 @@ export default async function handler(req: Request, body: Record<string, unknown
     .eq("kind", "solution")
     .eq("round", round)
     .order("created_at");
-  if (subjectNeedsPhoto(settings, session.subject) && !(solPhotos ?? []).length) {
+  if (graded.length && subjectNeedsPhoto(settings, session.subject) && !(solPhotos ?? []).length) {
     throw new HttpError(400, "In diesem Fach brauchst du ein Foto von deinem Rechenweg.");
   }
-  await checkDailyLimit(caller.userId, settings);
+  if (graded.length) await checkDailyLimit(caller.userId, settings);
 
   const rules = round === 1
     ? `Korrigiere die Antworten des Kindes (Runde 1).
@@ -105,7 +114,7 @@ export default async function handler(req: Request, body: Record<string, unknown
 – Falls ein Foto des Rechenwegs dabei ist, werte es aus.
 – Kommentar höchstens 35 Wörter.`;
 
-  const list = due.map((t) => {
+  const list = graded.map((t) => {
     const prev = round === 2 ? `\nErster Versuch: ${kindText(t.answer_1)} (Hinweis damals: ${t.comment_1 ?? ""})` : "";
     return `Aufgabe ${t.idx}: ${t.question}\nMusterlösung (nur für dich): ${t.solution}${prev}\nAntwort des Kindes: ${kindText(answers.get(t.idx))}`;
   }).join("\n\n");
@@ -116,8 +125,8 @@ export default async function handler(req: Request, body: Record<string, unknown
     { type: "text", text: `${images.length ? "Die Fotos zeigen den handschriftlichen Rechenweg des Kindes.\n\n" : ""}${list}\n\nGib für jede Aufgabe ein Ergebnis mit „nr“ = Aufgabennummer zurück. Setze „sorge“ auf true, wenn die Antworten Anzeichen von Belastung oder Gefahr zeigen.` },
   ];
 
-  const dueIdx = new Set(due.map((t) => t.idx));
-  const result = await callJson<{ sorge: boolean; ergebnisse: Verdict[] }>({
+  const dueIdx = new Set(graded.map((t) => t.idx));
+  const result = !graded.length ? { sorge: false, ergebnisse: [] as Verdict[] } : await callJson<{ sorge: boolean; ergebnisse: Verdict[] }>({
     caller,
     sessionId: session.id,
     purpose: `grade_${round}`,
@@ -146,6 +155,13 @@ export default async function handler(req: Request, body: Record<string, unknown
     const { error } = await db().from("session_tasks").update(patch).eq("session_id", session.id).eq("idx", e.nr);
     if (error) throw new HttpError(500, "Die Korrektur konnte nicht gespeichert werden.", error.message);
   }
+  for (const t of stuck) {
+    const patch = round === 1
+      ? { answer_1: answers.get(t.idx), correct_1: false, comment_1: HELP_EMPATHY }
+      : { answer_2: answers.get(t.idx), correct_2: false, comment_2: HELP_EMPATHY };
+    const { error } = await db().from("session_tasks").update(patch).eq("session_id", session.id).eq("idx", t.idx);
+    if (error) throw new HttpError(500, "Die Korrektur konnte nicht gespeichert werden.", error.message);
+  }
 
   // aktualisierten Stand laden
   const { data: fresh } = await db()
@@ -158,22 +174,24 @@ export default async function handler(req: Request, body: Record<string, unknown
   const hintsUsed = Math.max(0, Math.min(updated.length, Number(body.hints_used) || 0));
   if (round === 1) {
     const firstCorrect = updated.filter((t) => t.correct_1).length;
-    const allRight = firstCorrect === updated.length;
+    const allRight = updated.every(isResolved);
     await db().from("sessions").update({
       first_correct: firstCorrect,
       task_count: updated.length,
       hints_used: hintsUsed,
       ...(allRight ? { status: "tasks_done" } : {}),
     }).eq("id", session.id);
-  } else {
+  } else if (updated.every(isResolved)) {
     await db().from("sessions").update({ status: "tasks_done" }).eq("id", session.id);
   }
 
-  return json({ ...responseFor(round, updated), flagged: result.sorge });
+  // Ausführliche Hilfe anbieten: festgesteckt (Runde 1 und 2) oder zweimal falsch (Runde 2)
+  const help = updated.filter((t) => due.some((d) => d.idx === t.idx) && (round === 1 ? t.correct_1 === false && stuck.some((s) => s.idx === t.idx) : t.correct_2 === false)).map((t) => t.idx);
+  return json({ ...responseFor(round, updated), help, flagged: result.sorge });
 }
 
 function responseFor(round: number, tasks: TaskRow[]) {
-  const finished = round === 2 || tasks.every((t) => t.correct_1 === true);
+  const finished = round === 2 || tasks.every(isResolved);
   return {
     round,
     next: finished ? "summary" : "round2",

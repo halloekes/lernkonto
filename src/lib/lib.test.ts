@@ -6,6 +6,7 @@ import { monthName, percent, usd } from "./aiUsage";
 import { parsePriceRows, priceRows } from "./aiPrices";
 import { stripJpegMetadata } from "./jpegStrip";
 import { AURA_FORM_LEVELS, auraFormText } from "./wording";
+import { stuckSummary, type HelpRow } from "./help";
 import { combine, isAndroid, problemFor, recognitionCtor, remembersDenial, transcriptOf } from "./dictation";
 
 describe("Datum", () => {
@@ -243,5 +244,25 @@ describe("auraFormText", () => {
   });
   it("keine Verlust- oder Schimpfwörter", () => {
     for (const l of AURA_FORM_LEVELS) expect(l.text).not.toMatch(/verlor|verpasst|weg|abgezogen|schlecht|faul/i);
+  });
+});
+
+describe("Hier hängt’s gerade (Elternübersicht)", () => {
+  const row = (session_id: string, topic: string, status: HelpRow["status"], created_at: string, subject = "Mathe"): HelpRow =>
+    ({ child_id: "k", session_id, date: created_at.slice(0, 10), subject, topic, status, created_at });
+  it("fasst gleiche Themen zusammen, zählt, zeigt das jüngste Ergebnis und verlinkt die jüngste Einheit", () => {
+    const s = stuckSummary([
+      row("a", "Brüche kürzen", "parents", "2026-11-30T10:00:00Z"),
+      row("b", "Kürzen von Brüchen", "understood", "2026-12-03T10:00:00Z"),
+      row("c", "Simple Past", "explaining", "2026-12-01T10:00:00Z", "Englisch"),
+    ]);
+    expect(s).toEqual([
+      { subject: "Mathe", topic: "Kürzen von Brüchen", times: 2, last_date: "2026-12-03", outcome: "understood", session_id: "b" },
+      { subject: "Englisch", topic: "Simple Past", times: 1, last_date: "2026-12-01", outcome: "open", session_id: "c" },
+    ]);
+  });
+  it("trennt gleiche Themen in verschiedenen Fächern und kommt ohne Daten aus", () => {
+    expect(stuckSummary([])).toEqual([]);
+    expect(stuckSummary([row("a", "Wortarten", "parents", "2026-12-01T10:00:00Z", "Deutsch"), row("b", "Wortarten", "parents", "2026-12-02T10:00:00Z", "Englisch")]).length).toBe(2);
   });
 });

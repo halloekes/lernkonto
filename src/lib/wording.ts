@@ -36,3 +36,32 @@ export function auraFormText(percent: number): string {
   for (const l of AURA_FORM_LEVELS) if (percent >= l.from) text = l.text;
   return text;
 }
+
+// ---------------------------------------------------------------- Ausführliche Hilfe (docs/DECISIONS.md 88 ff.)
+// Die mit „Server“ markierten Texte stehen gleich in supabase/functions/_shared/wording.ts (ein Deno-Test prüft das).
+
+/** Knopf an jeder Aufgabe */
+export const HELP_BUTTON = "Versteh ich nicht";
+/** Knopf unter der Erklärung: Prüfaufgabe */
+export const HELP_GOT_IT = "Jetzt hab ich’s 💡";
+/** Knopf unter der Erklärung: neue, ausführlichere Erklärung */
+export const HELP_AGAIN = "Erklär’s mir bitte nochmal ausführlicher";
+/** Überschrift über der Erklärung */
+export const HELP_TITLE = "Lass uns das in Ruhe anschauen";
+/** Einleitung zur Prüfaufgabe */
+export const HELP_CHECK_INTRO = "Probier’s gleich aus – eine ganz ähnliche Aufgabe:";
+/** Wartetexte */
+export const HELP_LOADING = "Ich schreib dir eine Erklärung …";
+export const HELP_CHECK_LOADING = "Ich suche dir eine ähnliche Aufgabe …";
+/** Hinweis, solange eine Erklärung offen ist */
+export const HELP_OPEN_HINT = "Schau dir erst die Erklärung an – dann geht’s weiter.";
+/** Server: Frust ernst nehmen (statt Ein-Satz-Hinweis) */
+export const HELP_EMPATHY = "Verstehe, das nervt. Ich erklär’s dir in Ruhe.";
+/** Server: nach der dritten Erklärung ohne Erfolg */
+export const HELP_PARENTS = "Das schauen wir uns am besten mit Mama oder Papa an – ich hab’s für sie markiert.";
+/** Server: Prüfaufgabe richtig */
+export const HELP_PRAISE = "Super, jetzt hast du’s! 💡";
+/** Server: Prüfaufgabe falsch, es folgt eine neue Erklärung */
+export const HELP_CHECK_WRONG = "Noch nicht ganz – kein Problem. Ich erklär’s dir anders.";
+/** Elternbereich: Überschrift */
+export const STUCK_TITLE = "Hier hängt’s gerade";

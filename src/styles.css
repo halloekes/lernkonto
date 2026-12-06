@@ -439,3 +439,20 @@ input.file-input:disabled + .file-button { opacity: 0.55; cursor: default; }
 
 /* Elternübersicht: Aura statt Kontostand */
 .parent-aura { gap: 12px; align-items: baseline; flex-wrap: wrap; margin: 8px 0 0; }
+
+/* Ausführliche Hilfe bei einer Aufgabe */
+.help-box { margin: 10px 0 4px; padding: 12px 14px; border: 2px solid var(--accent); border-radius: var(--radius); background: var(--page); }
+.help-box h3 { margin: 0 0 8px; font-size: 1.05rem; }
+.help-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.help-actions button { flex: 1 1 220px; }
+.help-old { margin: 4px 0; }
+.help-old summary { cursor: pointer; color: var(--muted); }
+.help-check { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.help-button { display: inline-block; margin-top: 6px; }
+.success-text { color: var(--ok); }
+.mark.later { color: var(--accent); }
+.stuck { margin: 8px 0; padding: 8px 10px; border-radius: var(--radius); background: var(--warn-bg); color: var(--warn-ink); }
+.stuck ul { margin: 4px 0 0; padding-left: 18px; }
+.stuck a { color: inherit; }
+.stuck .success { color: inherit; }
+.warn-text { font-weight: 700; }

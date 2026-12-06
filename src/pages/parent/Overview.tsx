@@ -5,8 +5,9 @@ import { BACKUP_WARN_BYTES, dayWord, formatBytes, shortDate } from "../../lib/fo
 import { supabase } from "../../lib/supabase";
 import type { Child } from "./Parent";
 import { TeamCard, type Team } from "../../components/TeamCard";
-import { AURA, AURA_SYSTEM, aura, auraBadge } from "../../lib/wording";
+import { AURA, AURA_SYSTEM, aura, auraBadge, STUCK_TITLE } from "../../lib/wording";
 import { AuraForm } from "../../components/AuraForm";
+import { STUCK_DAYS, stuckSummary, type HelpRow, type StuckTopic } from "../../lib/help";
 import { CONSOLE_USAGE_URL, monthName, percent, usd, type AiUsage } from "../../lib/aiUsage";
 
 interface ChildStatus {
@@ -42,6 +43,7 @@ function mondayIso(): string {
 export default function Overview({ children }: { children: Child[] }) {
   const [status, setStatus] = useState<ChildStatus[]>([]);
   const [weekCounts, setWeekCounts] = useState<Record<string, number>>({});
+  const [stuck, setStuck] = useState<Record<string, StuckTopic[]>>({});
   const [flagged, setFlagged] = useState<{ id: string; child_id: string; date: string; subject: string }[]>([]);
   const [backup, setBackup] = useState<BackupRun | null | undefined>(undefined);
   const [lastOkBackup, setLastOkBackup] = useState<BackupRun | null>(null);
@@ -69,6 +71,12 @@ export default function Overview({ children }: { children: Child[] }) {
     const counts: Record<string, number> = {};
     for (const s of week ?? []) counts[s.child_id] = (counts[s.child_id] ?? 0) + 1;
     setWeekCounts(counts);
+    // Hier hängt’s gerade: Hilfe-Verläufe der letzten 14 Tage (RLS: nur Eltern der Familie)
+    const since = new Date(Date.now() - STUCK_DAYS * 86400000).toISOString().slice(0, 10);
+    const { data: hr } = await supabase.from("task_help").select("child_id, session_id, date, subject, topic, status, created_at").gte("date", since);
+    const byChild: Record<string, HelpRow[]> = {};
+    for (const r of (hr ?? []) as HelpRow[]) (byChild[r.child_id] ??= []).push(r);
+    setStuck(Object.fromEntries(Object.entries(byChild).map(([k, rows]) => [k, stuckSummary(rows)])));
     const { data: fl } = await supabase.from("sessions").select("id, child_id, date, subject").eq("flagged", true).order("date", { ascending: false }).limit(5);
     setFlagged(fl ?? []);
     const { data: runs } = await supabase.from("backup_runs").select("finished_at, ok, photo_count, restore_ok, details, repo_bytes").order("started_at", { ascending: false }).limit(1);
@@ -143,6 +151,7 @@ export default function Overview({ children }: { children: Child[] }) {
               <Link to="/eltern/einstellungen">Einstellungen</Link>
             </p>
           )}
+          {(stuck[c.id] ?? []).length > 0 && <StuckList topics={stuck[c.id]} />}
           {c.exams && c.exams.length > 0 && (
             <div className="small">
               Nächste Arbeiten: {c.exams.map((e) => `${e.subject} (${shortDate(e.date)})`).join(" · ")}
@@ -298,5 +307,23 @@ function AiUsageCard({ usage, error }: { usage: AiUsage | null; error: string })
         {" "}Preise Stand {usage.prices_checked_on.split("-").reverse().join(".")}.
       </p>
     </section>
+  );
+}
+
+/** „Hier hängt’s gerade“: Themen, bei denen das Kind in den letzten 14 Tagen ausführliche Hilfe gebraucht hat. */
+function StuckList({ topics }: { topics: StuckTopic[] }) {
+  const label = { understood: "am Ende verstanden ✓", parents: "noch nicht verstanden – am besten mit dir anschauen", open: "Erklärung noch offen" } as const;
+  return (
+    <div className="stuck" aria-label={STUCK_TITLE}>
+      <strong className="small">{STUCK_TITLE}</strong> <span className="small muted">(letzte {STUCK_DAYS} Tage)</span>
+      <ul>
+        {topics.map((t) => (
+          <li key={`${t.subject}|${t.topic}`} className="small">
+            <Link to={`/eltern/einheiten/${t.session_id}`}>{t.subject}: {t.topic}</Link>
+            {" "}– {t.times}× Hilfe, zuletzt {shortDate(t.last_date)} – <span className={t.outcome === "understood" ? "success" : t.outcome === "parents" ? "warn-text" : "muted"}>{label[t.outcome]}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

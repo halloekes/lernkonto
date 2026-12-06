@@ -506,6 +506,70 @@ try {
       check("KI-Verbrauch: Kind → 403", use4.status === 403, use4);
       const p2Budget = await parent2.client.from("family_settings").update({ monthly_ai_budget_usd: 999 }).eq("family_id", familyId).select("family_id");
       check("KI-Verbrauch: zweites Elternteil kann das Budget nicht ändern", (p2Budget.data ?? []).length === 0, p2Budget);
+
+      // Ausführliche Hilfe (DECISIONS 88 ff.): Knopf, Feststecken, Prüfaufgabe, Abbruch nach drei Erklärungen
+      await sql`update public.family_settings set daily_ai_call_limit = 500 where family_id = ${familyId}`;
+      const prep = async (subject: string) => {
+        const st = await call("session", { action: "start", subject, struggle: "Ich verstehe Plusrechnen nicht ganz" }, child.token);
+        const id = (st.data.session as { id: string })?.id;
+        await call("explain", { session_id: id }, child.token);
+        const gen = await call("generate_tasks", { session_id: id }, child.token);
+        return { id, tasks: (gen.data.tasks ?? []) as { idx: number }[] };
+      };
+      const hs = await prep("Biologie");
+      const help = (action: string, idx: number, extra: Record<string, unknown> = {}) => call("help", { action, session_id: hs.id, idx, ...extra }, child.token);
+      const h1 = await help("start", 1);
+      const h1d = h1.data.help as { status: string; explanations: string[]; topic: string; check_question: string | null; max: number };
+      check("Hilfe: Knopf „Versteh ich nicht“ startet ausführliche Erklärung mit Thema", h1.status === 200 && h1d.status === "explaining" && h1d.explanations.length === 1 && h1d.topic === "Plusrechnen" && h1d.max === 3, h1.data);
+      const h1b = await help("again", 1);
+      check("Hilfe: „nochmal ausführlicher“ → zweite Erklärung, die erste bleibt", (h1b.data.help as { explanations: string[] }).explanations.length === 2 &&
+        (h1b.data.help as { explanations: string[] }).explanations[1].startsWith("Erklärung 2"), h1b.data);
+      const h1c = await help("got_it", 1);
+      const h1cd = h1c.data.help as { status: string; check_question: string };
+      check("Hilfe: „Jetzt hab ich’s“ → Prüfaufgabe ohne Lösung", h1cd.status === "checking" && h1cd.check_question.includes("4 + 4") && !JSON.stringify(h1c.data).includes("solution") && !JSON.stringify(h1c.data).includes("\"8\""), h1c.data);
+      const h1w = await help("answer", 1, { answer: "7" });
+      check("Hilfe: Prüfaufgabe falsch → zurück zur Erklärung (dritte), keine Lösung verraten", h1w.data.outcome === "explain" && (h1w.data.help as { explanations: string[]; status: string }).explanations.length === 3 &&
+        (h1w.data.help as { status: string }).status === "explaining" && !JSON.stringify(h1w.data).includes("\"8\""), h1w.data);
+      await help("got_it", 1);
+      const h1ok = await help("answer", 1, { answer: "8" });
+      check("Hilfe: Prüfaufgabe richtig (auch nach der dritten Erklärung) → verstanden mit Lob", h1ok.data.outcome === "understood" && (h1ok.data.help as { status: string }).status === "understood" && String(h1ok.data.message).includes("jetzt hast du"), h1ok.data);
+      const [t1] = await sql`select correct_1, correct_2 from public.session_tasks where session_id = ${hs.id} and idx = 1`;
+      check("Hilfe: gelöste Prüfaufgabe zählt wie ein richtiger zweiter Versuch", t1.correct_1 === false && t1.correct_2 === true, t1);
+      // Runde 1: Aufgabe 2 mit Frust-Antwort, 3 und 4 normal
+      const g1 = await call("grade", { session_id: hs.id, round: 1, answers: [{ idx: 2, answer: "keine Ahnung … GAR NICHT VERSTANDEN" }, { idx: 3, answer: "9" }, { idx: 4, answer: "11" }] }, child.token);
+      const r2 = ((g1.data.results ?? []) as { idx: number; comment_1: string | null; correct_1: boolean | null }[]).find((r) => r.idx === 2);
+      check("Hilfe: Frust-Antwort wird nicht bewertet, sondern ernst genommen und Hilfe angeboten", g1.status === 200 && (g1.data.help as number[]).includes(2) && r2?.correct_1 === false &&
+        r2.comment_1 === "Verstehe, das nervt. Ich erklär’s dir in Ruhe." && g1.data.next === "round2", g1.data);
+      const h2 = await help("start", 2);
+      check("Hilfe: Grund „festgesteckt“ wird erkannt", h2.status === 200, h2.data);
+      const [why] = await sql`select reason from public.task_help where session_id = ${hs.id} and task_idx = 2`;
+      check("Hilfe: Verlauf gespeichert mit Grund „stuck“", why?.reason === "stuck", why);
+      await help("again", 2);
+      await help("again", 2);
+      const h2end = await help("again", 2);
+      check("Hilfe: nach der dritten Erklärung freundlich an die Eltern", h2end.data.outcome === "parents" && (h2end.data.help as { status: string }).status === "parents" &&
+        String(h2end.data.message).includes("Mama oder Papa"), h2end.data);
+      const [sess] = await sql`select status, first_correct from public.sessions where id = ${hs.id}`;
+      check("Hilfe: danach sind alle Aufgaben erledigt, weiter zur Zusammenfassung", sess.status === "tasks_done" && sess.first_correct === 2, sess);
+      const hDone = await call("complete", { session_id: hs.id, summary: "Ich habe gelernt, wie man beim Plusrechnen weiterzählt." }, child.token);
+      check("Hilfe: Einheit schließt normal ab (Hilfe holen fühlt sich nicht wie Verlieren an)", hDone.status === 200 && hDone.data.ok === true, hDone.data);
+      const kidRead = await child.client.from("task_help").select("check_solution");
+      const parentRead = await parent.client.from("task_help").select("task_idx, status, topic").eq("session_id", hs.id).order("task_idx");
+      check("Hilfe: Kind liest den Verlauf (samt Prüflösung) nicht direkt, Eltern sehen beide Themen",
+        (kidRead.data ?? []).length === 0 && JSON.stringify(parentRead.data) === JSON.stringify([{ task_idx: 1, status: "understood", topic: "Plusrechnen" }, { task_idx: 2, status: "parents", topic: "Plusrechnen" }]), { kid: kidRead, parent: parentRead.data });
+      const doneAgain = await call("help", { action: "again", session_id: hs.id, idx: 2 }, child.token);
+      check("Hilfe: nach Abschluss der Einheit keine Hilfe mehr", doneAgain.status === 409, doneAgain.data);
+      // Wiederholt festgesteckt (zweite Einheit mit Hilfe im selben Fach) → nächste Einheit mit 6 Aufgaben
+      const hs2 = await prep("Biologie");
+      check("Gedächtnis: nach einer Einheit mit Hilfe noch normal 4 Aufgaben", hs2.tasks.length === 4, hs2.tasks.length);
+      await call("help", { action: "start", session_id: hs2.id, idx: 1 }, child.token);
+      await call("session", { action: "abandon", session_id: hs2.id }, child.token);
+      const hs3 = await prep("Biologie");
+      check("Gedächtnis: Thema wiederholt festgesteckt (zwei Einheiten) → 6 Übungsaufgaben", hs3.tasks.length === 6, hs3.tasks.length);
+      const other = await prep("Englisch");
+      check("Gedächtnis: anderes Fach bleibt bei 4 Aufgaben", other.tasks.length === 4, other.tasks.length);
+      await call("session", { action: "abandon", session_id: hs3.id }, child.token);
+      await call("session", { action: "abandon", session_id: other.id }, child.token);
       await parent.client.from("family_settings").update({ monthly_ai_budget_usd: 20, ai_price_table: table }).eq("family_id", familyId);
     }
   }

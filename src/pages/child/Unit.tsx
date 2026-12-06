@@ -12,7 +12,8 @@ import { Confetti } from "../../components/Confetti";
 import { TeamCard } from "../../components/TeamCard";
 import { callName, newStickers, type Progress, type Stars } from "../../lib/progress";
 import { SORGE_TEXT } from "../../lib/care";
-import { auraBadge, auraPlus } from "../../lib/wording";
+import { auraBadge, auraPlus, HELP_BUTTON, HELP_OPEN_HINT } from "../../lib/wording";
+import { TaskHelp, type Help } from "../../components/TaskHelp";
 
 type Step = "stoff" | "erklaerung" | "aufgaben" | "zusammenfassung" | "fertig" | "sorge" | "beendet";
 
@@ -498,10 +499,21 @@ function TasksStep(props: {
   const [photos, setPhotos] = useState<PreparedImage[]>([]);
   const [loading, setLoading] = useState(false);
   const [finished, setFinished] = useState(false);
+  // Ausführliche Hilfe: Verlauf pro Aufgabe, Aufgaben, für die Hilfe ansteht, laufende Anfrage
+  const [helps, setHelps] = useState<Record<number, Help>>({});
+  const [helpQueue, setHelpQueue] = useState<number[]>([]);
+  const [helpBusy, setHelpBusy] = useState<{ idx: number; kind: "" | "explain" | "check" | "answer" }>({ idx: 0, kind: "" });
+  const [helpMsg, setHelpMsg] = useState<Record<number, string>>({});
 
+  const helpOpen = (idx: number) => {
+    const h = helps[idx];
+    return (!!h && (h.status === "explaining" || h.status === "checking")) || (helpQueue.includes(idx) && !h);
+  };
+  const anyHelpOpen = tasks.some((t) => helpOpen(t.idx));
   const round: 1 | 2 = tasks.length && tasks.every((t) => t.correct_1 !== null) ? 2 : 1;
-  const due = round === 1 ? tasks : tasks.filter((t) => t.correct_1 === false && t.correct_2 === null);
-  const allDone = tasks.length > 0 && (tasks.every((t) => t.correct_1 === true) || (round === 2 && due.length === 0));
+  const due = (round === 1 ? tasks.filter((t) => t.correct_1 === null) : tasks.filter((t) => t.correct_1 === false && t.correct_2 === null))
+    .filter((t) => !helps[t.idx] && !helpQueue.includes(t.idx));
+  const allDone = tasks.length > 0 && tasks.every(isResolved);
 
   useEffect(() => {
     if (tasks.length) return;
@@ -519,6 +531,43 @@ function TasksStep(props: {
       });
   }, [sessionId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // vorhandene Hilfe-Verläufe laden (z. B. nach Neuladen)
+  useEffect(() => {
+    api<{ helps: Help[] }>("help", { action: "list", session_id: sessionId })
+      .then((r) => setHelps(Object.fromEntries(r.helps.map((h) => [h.idx, h]))))
+      .catch(() => undefined);
+  }, [sessionId]);
+
+  async function reloadTasks() {
+    const { data } = await supabase.from("session_tasks_public").select("*").eq("session_id", sessionId).order("idx");
+    if (data) props.setTasks((data as Task[]).map((x) => ({ ...tasks.find((t) => t.idx === x.idx), ...x })));
+  }
+
+  async function helpCall(idx: number, action: "start" | "again" | "got_it" | "answer", kind: "explain" | "check" | "answer", answer?: string) {
+    props.setError("");
+    setHelpBusy({ idx, kind });
+    try {
+      const r = await api<{ help: Help; outcome?: string; message?: string }>("help", { action, session_id: sessionId, idx, answer });
+      setHelps((hs) => ({ ...hs, [idx]: r.help }));
+      setHelpMsg((m) => ({ ...m, [idx]: r.message ?? "" }));
+      setHelpQueue((q) => q.filter((i) => i !== idx));
+      if (r.help.status === "understood" || r.help.status === "parents") await reloadTasks();
+    } catch (err) {
+      props.setError((err as Error).message);
+      if (action === "start") setHelpQueue((q) => q.filter((i) => i !== idx));
+    } finally {
+      setHelpBusy({ idx: 0, kind: "" });
+    }
+  }
+
+  // Hilfe, die ansteht (festgesteckt oder zweimal falsch), nacheinander starten
+  const nextQueued = helpQueue.find((i) => !helps[i]);
+  useEffect(() => {
+    if (nextQueued === undefined || helpBusy.kind) return;
+    if (tasks.some((t) => helps[t.idx] && (helps[t.idx].status === "explaining" || helps[t.idx].status === "checking"))) return;
+    helpCall(nextQueued, "start", "explain");
+  }, [nextQueued, helpBusy.kind, helps]); // eslint-disable-line react-hooks/exhaustive-deps
+
   async function addPhotos(files: FileList | null) {
     if (!files) return;
     const list = Array.from(files).slice(0, 4 - photos.length);
@@ -535,15 +584,16 @@ function TasksStep(props: {
   async function submit(e: FormEvent) {
     e.preventDefault();
     props.setError("");
-    if (due.some((t) => !answers[t.idx]?.trim())) return props.setError("Bitte beantworte jede Aufgabe – auch ein Versuch zählt.");
-    if (props.needsPhoto && !photos.length) return props.setError("Lade ein Foto von deinem Rechenweg hoch.");
+    if (anyHelpOpen) return props.setError(HELP_OPEN_HINT);
+    if (due.some((t) => !answers[t.idx]?.trim())) return props.setError("Bitte beantworte jede Aufgabe – auch ein Versuch zählt. Wenn du nicht weiterkommst, tipp auf „Versteh ich nicht“.");
+    if (props.needsPhoto && !photos.length && due.length) return props.setError("Lade ein Foto von deinem Rechenweg hoch.");
     try {
       for (let i = 0; i < photos.length; i++) {
         props.setBusy(`Foto ${i + 1} von ${photos.length} wird hochgeladen …`);
         await uploadPhoto(sessionId, photos[i], "solution", round);
       }
       props.setBusy("Wird korrigiert …");
-      const r = await api<{ results: Task[]; next: string; flagged?: boolean }>("grade", {
+      const r = await api<{ results: Task[]; next: string; help?: number[]; flagged?: boolean }>("grade", {
         session_id: sessionId,
         round,
         answers: due.map((t) => ({ idx: t.idx, answer: answers[t.idx] })),
@@ -552,6 +602,7 @@ function TasksStep(props: {
       props.setTasks(r.results.map((x) => ({ ...tasks.find((t) => t.idx === x.idx)!, ...x })));
       setAnswers({});
       setPhotos([]);
+      if (r.help?.length) setHelpQueue((q) => [...q, ...r.help!.filter((i) => !q.includes(i) && !helps[i])]);
       if (r.next === "summary") setFinished(true);
       if (r.flagged) props.onFlagged();
     } catch (err) {
@@ -563,22 +614,32 @@ function TasksStep(props: {
 
   if (loading || !tasks.length) return <div className="page"><p className="muted">Aufgaben werden erstellt …</p></div>;
 
+  const canSubmit = !allDone && !finished && due.length > 0;
   return (
     <form className="page" onSubmit={submit}>
       <h2>{round === 1 ? "Übungsaufgaben" : "Zweiter Versuch"}</h2>
-      {round === 2 && !allDone && <p className="muted small">Versuch die Aufgaben mit „f“ noch einmal. Danach siehst du die Lösung.</p>}
+      {round === 2 && canSubmit && <p className="muted small">Versuch die Aufgaben mit „f“ noch einmal. Danach siehst du die Lösung.</p>}
       {tasks.map((t) => {
         const isDue = due.some((d) => d.idx === t.idx) && !allDone && !finished;
         const final = t.correct_2 ?? t.correct_1;
+        const h = helps[t.idx];
+        const showHelp = !!h || helpQueue.includes(t.idx);
+        // Hilfe anbieten: offene Aufgabe oder (nach dem zweiten Versuch) falsch und noch ohne Hilfe
+        const offerHelp = !showHelp && (isDue || (final === false && !h));
+        const parents = h?.status === "parents";
         return (
           <div className="task" key={t.idx}>
-            {final !== null && <span className="mark" aria-label={final ? "richtig" : "falsch"}>{final ? "✓" : "f"}</span>}
+            {final !== null && !helpOpen(t.idx) && (
+              parents
+                ? <span className="mark later" aria-label="mit Mama oder Papa anschauen">💬</span>
+                : <span className="mark" aria-label={final ? "richtig" : "falsch"}>{final ? "✓" : "f"}</span>
+            )}
             <div className="task-q">{t.idx}. {t.question}</div>
             <ReadAloud text={t.question} label="Aufgabe vorlesen" />
             {t.answer_1 && <div className="small">Deine Antwort: {t.answer_1}</div>}
             {t.comment_1 && <div className="hand">{t.comment_1}</div>}
             {t.answer_2 && <div className="small">Zweiter Versuch: {t.answer_2}</div>}
-            {t.comment_2 && <div className="hand">{t.comment_2}</div>}
+            {t.comment_2 && !(h && (h.status === "understood" || h.status === "parents")) && <div className="hand">{t.comment_2}</div>}
             {t.solution && <div className="small"><strong>Lösung:</strong> {t.solution}</div>}
             {isDue && (
               <>
@@ -592,11 +653,27 @@ function TasksStep(props: {
                   onChange={(e) => setAnswers({ ...answers, [t.idx]: e.target.value })} maxLength={500} autoComplete="off" />
               </>
             )}
+            {offerHelp && (
+              <button type="button" className="link help-button" disabled={!!helpBusy.kind || anyHelpOpen}
+                onClick={() => setHelpQueue((q) => [...q, t.idx])}>🤔 {HELP_BUTTON}</button>
+            )}
+            {showHelp && (
+              <TaskHelp
+                help={h ?? null}
+                busy={helpBusy.idx === t.idx ? helpBusy.kind : ""}
+                message={helpMsg[t.idx] ?? ""}
+                onAgain={() => helpCall(t.idx, "again", "explain")}
+                onGotIt={() => helpCall(t.idx, "got_it", "check")}
+                onAnswer={(a) => helpCall(t.idx, "answer", "answer", a)}
+              />
+            )}
           </div>
         );
       })}
 
-      {!allDone && !finished ? (
+      {anyHelpOpen ? (
+        <p className="muted small">{HELP_OPEN_HINT}</p>
+      ) : canSubmit ? (
         <>
           {props.needsPhoto && (
             <>
@@ -615,11 +692,15 @@ function TasksStep(props: {
           )}
           <p><button type="submit" className="block">Abgeben</button></p>
         </>
-      ) : (
+      ) : allDone || finished ? (
         <p><button type="button" className="block" onClick={props.onDone}>Weiter zur Zusammenfassung</button></p>
-      )}
+      ) : null}
     </form>
   );
+}
+
+function isResolved(t: { correct_1: boolean | null; correct_2: boolean | null }): boolean {
+  return t.correct_1 === true || t.correct_2 !== null;
 }
 
 // ---------------------------------------------------------------- Schritt 4: Zusammenfassung

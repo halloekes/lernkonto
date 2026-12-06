@@ -100,6 +100,15 @@ interface TaskRow {
   comment_2: string | null;
 }
 
+interface ParentHelp {
+  task_idx: number;
+  topic: string;
+  reason: string;
+  status: "explaining" | "checking" | "understood" | "parents";
+  explanations: { text: string }[];
+  checks: { question: string; answer: string; correct: boolean }[];
+}
+
 interface Photo {
   id: string;
   kind: string;
@@ -115,16 +124,19 @@ function SessionDetail({ children, myId }: { children: Child[]; myId: string }) 
   const [tasks, setTasks] = useState<TaskRow[]>([]);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [big, setBig] = useState<string | null>(null);
+  const [helps, setHelps] = useState<ParentHelp[]>([]);
 
   useEffect(() => {
     if (!id) return;
     (async () => {
-      const [{ data: sess }, { data: msgs }, { data: t }, { data: ph }] = await Promise.all([
+      const [{ data: sess }, { data: msgs }, { data: t }, { data: ph }, { data: hl }] = await Promise.all([
         supabase.from("sessions").select("*").eq("id", id).maybeSingle(),
         supabase.from("session_messages").select("role, content").eq("session_id", id).order("created_at"),
         supabase.rpc("parent_session_tasks", { p_session: id }),
         supabase.from("session_photos").select("id, kind, round, storage_path").eq("session_id", id).order("created_at"),
+        supabase.from("task_help").select("task_idx, topic, reason, status, explanations, checks").eq("session_id", id),
       ]);
+      setHelps((hl ?? []) as ParentHelp[]);
       setS(sess as SessionRow);
       setMessages(msgs ?? []);
       setTasks((t ?? []) as TaskRow[]);
@@ -176,6 +188,7 @@ function SessionDetail({ children, myId }: { children: Child[]; myId: string }) 
               {t.answer_2 && <div className="small">2. Versuch: {t.answer_2} {t.correct_2 ? "✓" : "✗"}</div>}
               {t.comment_2 && <div className="hand">{t.comment_2}</div>}
               <div className="small muted">Lösung: {t.solution}</div>
+              {helps.filter((h) => h.task_idx === t.idx).map((h) => <HelpDetails key={h.task_idx} help={h} />)}
             </div>
           );
         })}
@@ -207,5 +220,20 @@ function PhotoRow({ photos, onOpen }: { photos: Photo[]; onOpen: (u: string) => 
         </button>
       ))}
     </div>
+  );
+}
+
+/** Ausführliche Hilfe zu einer Aufgabe: Erklärungen, Prüfaufgaben und Ergebnis (nur Elternansicht). */
+function HelpDetails({ help }: { help: ParentHelp }) {
+  const why = { button: "„Versteh ich nicht“ getippt", stuck: "„keine Ahnung“ o. Ä. geantwortet", wrong_twice: "zweimal falsch" }[help.reason] ?? help.reason;
+  const result = { understood: "am Ende verstanden ✓", parents: "noch nicht verstanden – für dich markiert", explaining: "Erklärung noch offen", checking: "Prüfaufgabe noch offen" }[help.status];
+  return (
+    <details className="help-old" style={{ marginTop: 6 }}>
+      <summary>Ausführliche Hilfe{help.topic ? ` zu „${help.topic}“` : ""}: {help.explanations.length} Erklärung(en), {result} <span className="muted">({why})</span></summary>
+      {help.explanations.map((e, i) => <div key={i} className="explanation" style={{ margin: "6px 0" }}><strong>Erklärung {i + 1}:</strong>{"\n"}{e.text}</div>)}
+      {help.checks.map((c, i) => (
+        <div key={i} className="small">Prüfaufgabe: {c.question} – Antwort: {c.answer || "–"} {c.correct ? "✓" : "✗"}</div>
+      ))}
+    </details>
   );
 }

@@ -523,6 +523,79 @@ try {
     check("KI-Kosten: Abschnitt nur fürs Hauptkonto", !(await page.innerText("body")).includes("KI-Kosten"));
     await ctx.close();
   }
+
+  // 15) Ausführliche Hilfe: „Versteh ich nicht“, nochmal ausführlicher, Prüfaufgabe; Frust-Antwort; Abbruch nach drei Erklärungen
+  {
+    execFileSync("psql", [DB_URL, "-c", "update public.family_settings set daily_ai_call_limit = 500"]);
+    const { ctx, page } = await session(mail.child, phone);
+    current = page;
+    await page.goto(BASE + "#/einheit/neu?fach=Biologie");
+    await page.fill("#struggle", "Ich verstehe Plusrechnen nicht ganz");
+    await page.setInputFiles("#photos", await photo(page));
+    await page.waitForTimeout(500);
+    await page.click("button:has-text('Erklär’s mir')");
+    await page.click("button:has-text('Ich probier die Aufgaben')", { timeout: 30000 });
+    await page.locator("input[placeholder='Deine Antwort']").first().waitFor();
+    check("Hilfe: an jeder Aufgabe „Versteh ich nicht“", (await page.locator("button:has-text('Versteh ich nicht')").count()) === 4);
+    await page.locator("button:has-text('Versteh ich nicht')").first().click();
+    await page.waitForSelector("button:has-text('Jetzt hab ich’s 💡')", { timeout: 30000 });
+    await shot(page, "50-hilfe-erklaerung");
+    const t1 = await text(page);
+    check("Hilfe: ausführliche Erklärung mit Beispiel und beiden Knöpfen, Abgeben solange gesperrt",
+      t1.includes("Lass uns das in Ruhe anschauen") && t1.includes("6 + 2") && t1.includes("Erklär’s mir bitte nochmal ausführlicher") &&
+      (await page.locator("button:has-text('Abgeben')").count()) === 0 && t1.includes("Schau dir erst die Erklärung an"), t1);
+    const box1 = page.locator(".task").nth(0);
+    await page.click("button:has-text('Erklär’s mir bitte nochmal ausführlicher')");
+    await box1.locator("text=Erklärung 2 von höchstens 3").waitFor({ timeout: 30000 });
+    check("Hilfe: zweite Erklärung mit anderen Worten, die erste eingeklappt", (await box1.locator("details.help-old").count()) === 1);
+    await page.click("button:has-text('Jetzt hab ich’s 💡')");
+    await page.waitForSelector("text=Prüfaufgabe: Was ist 4 + 4?", { timeout: 30000 });
+    await shot(page, "51-hilfe-pruefaufgabe");
+    await page.fill("input[id^='check-']", "8");
+    await page.click("button:has-text('Prüfen')");
+    await page.waitForSelector("text=Super, jetzt hast du’s!", { timeout: 30000 });
+    await page.locator("button:has-text('Abgeben')").waitFor();
+    await shot(page, "52-hilfe-verstanden");
+    check("Hilfe: Prüfaufgabe richtig → Lob und Haken, weiter mit den restlichen Aufgaben",
+      (await box1.locator(".mark").innerText()) === "✓" && (await page.locator("input[placeholder='Deine Antwort']").count()) === 3);
+    const inputs = page.locator("input[placeholder='Deine Antwort']");
+    await inputs.nth(0).fill("GRRR keine Ahnung");
+    await inputs.nth(1).fill("5");
+    await inputs.nth(2).fill("5");
+    await page.click("button:has-text('Abgeben')");
+    const box2 = page.locator(".task").nth(1);
+    await box2.locator("button:has-text('Erklär’s mir bitte nochmal ausführlicher')").waitFor({ timeout: 30000 });
+    await shot(page, "53-hilfe-frust");
+    check("Hilfe: Frust-Antwort wird ernst genommen und startet die Erklärung von selbst", (await box2.innerText()).includes("Verstehe, das nervt."));
+    await box2.locator("button:has-text('Erklär’s mir bitte nochmal ausführlicher')").click();
+    await box2.locator("text=Erklärung 2 von höchstens 3").waitFor({ timeout: 30000 });
+    await box2.locator("button:has-text('Erklär’s mir bitte nochmal ausführlicher')").click();
+    await box2.locator("text=Erklärung 3 von höchstens 3").waitFor({ timeout: 30000 });
+    await box2.locator("button:has-text('Erklär’s mir bitte nochmal ausführlicher')").click();
+    await box2.locator("text=Mama oder Papa").waitFor({ timeout: 30000 });
+    await page.locator("button:has-text('Weiter zur Zusammenfassung')").waitFor({ timeout: 30000 });
+    await shot(page, "54-hilfe-eltern");
+    const b2 = await box2.innerText();
+    check("Hilfe: nach drei Erklärungen freundlich an die Eltern, ohne „f“, weiter geht’s", b2.includes("Das schauen wir uns am besten mit Mama oder Papa an") && (await box2.locator(".mark").innerText()) === "💬", b2);
+    await page.click("button:has-text('Weiter zur Zusammenfassung')");
+    await page.fill("#summary", "Ich habe gelernt, wie man beim Plusrechnen einfach weiterzählt.");
+    await page.click("button:has-text('Fertig')");
+    await page.waitForSelector("text=Geschafft", { timeout: 30000 });
+    check("Hilfe: Einheit mit Hilfe ganz normal geschafft", (await text(page)).includes("Geschafft"));
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await session(mail.parent, desk);
+    await page.waitForSelector("text=Hier hängt’s gerade", { timeout: 15000 });
+    await shot(page, "55-eltern-hier-haengts");
+    const o = await text(page);
+    check("Eltern: „Hier hängt’s gerade“ mit Fach, Thema, wie oft und Ergebnis", o.includes("Biologie: Plusrechnen") && o.includes("2× Hilfe") && o.includes("noch nicht verstanden – am besten mit dir anschauen"), o);
+    await page.click("text=Biologie: Plusrechnen");
+    await page.waitForSelector("text=Ausführliche Hilfe zu „Plusrechnen“");
+    await shot(page, "56-eltern-einheit-hilfe");
+    check("Eltern: Einheit zeigt die Hilfe-Verläufe", (await page.locator("text=Ausführliche Hilfe zu „Plusrechnen“").count()) === 2);
+    await ctx.close();
+  }
 } catch (e) {
   failed++;
   if (current) await shot(current, "99-fehler").catch(() => {});

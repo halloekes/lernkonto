@@ -18,6 +18,7 @@ import schoolAdmin from "./routes/school_admin.ts";
 import { blitzFinish, blitzStart } from "./routes/blitz.ts";
 import setLook from "./routes/set_look.ts";
 import aiUsage from "./routes/ai_usage.ts";
+import help from "./routes/help.ts";
 
 type Handler = (req: Request, body: Record<string, unknown>) => Promise<Response>;
 
@@ -37,6 +38,7 @@ const routes: Record<string, Handler> = {
   blitz_finish: blitzFinish,
   set_look: setLook,
   ai_usage: aiUsage,
+  help,
 };
 
 serve((req, body) => {

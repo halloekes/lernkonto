@@ -4,6 +4,7 @@
 import { db } from "./db.ts";
 import { addDays } from "./dates.ts";
 import { kindText } from "./ai.ts";
+import { persistentTopics } from "./help.ts";
 
 export const MEMORY_WEEKS = 8;
 export const MEMORY_MAX_PHOTOS = 6;
@@ -87,4 +88,23 @@ export async function loadExamMemory(childId: string, subject: string, today: st
     photos: (photos ?? []).filter((p) => p.session_id === s.id).map((p) => p.storage_path),
   }));
   return buildMemory(past);
+}
+
+/**
+ * Themen, bei denen das Kind in diesem Fach in mehreren Einheiten der letzten 8 Wochen festgesteckt hat
+ * (task_help, docs/DECISIONS.md 91). Die aktuelle Einheit zählt nicht mit.
+ */
+export async function loadPersistentTopics(childId: string, subject: string, today: string, excludeSessionId: string, minSessions = 2): Promise<string[]> {
+  const { data, error } = await db().from("task_help").select("session_id, subject, topic, created_at")
+    .eq("child_id", childId).gte("date", addDays(today, -7 * MEMORY_WEEKS)).neq("session_id", excludeSessionId);
+  if (error) return [];
+  const key = subjectKey(subject);
+  const rows = (data ?? []).filter((r) => subjectKey(r.subject as string) === key) as { session_id: string; topic: string; created_at: string }[];
+  return persistentTopics(rows, minSessions);
+}
+
+/** Zusatz für Erklärung und Aufgaben, wenn das Kind bei Themen dieses Fachs wiederholt festgesteckt hat. */
+export function persistentRules(topics: string[]): string {
+  if (!topics.length) return "";
+  return `\nWiederholte Schwierigkeiten: Das Kind hat in früheren Einheiten in diesem Fach mehrmals festgesteckt bei: ${topics.map((t) => `„${t}“`).join(", ")}. Wenn der heutige Stoff dazu gehört, erkläre gleich ausführlich, Schritt für Schritt, mit einem komplett vorgerechneten bzw. durchgearbeiteten Beispiel, und übe genau diese Punkte besonders.`;
 }

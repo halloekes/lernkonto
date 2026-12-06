@@ -21,6 +21,16 @@ function systemText(r: Req): string {
 function answerJson(r: Req): unknown {
   const props = r.output_config?.format?.schema?.properties ?? {};
   const all = systemText(r) + "\n" + text(r.messages);
+  // Ausführliche Hilfe: Erklärung Nr. n, Prüfaufgabe (Lösung 8), Auswertung (richtig nur bei „8“)
+  if ("erklaerung" in props) {
+    const n = Number(/Erklärung Nr\. (\d)/.exec(systemText(r))?.[1] ?? 1);
+    return { thema: "Plusrechnen", sorge: false, erklaerung: `Erklärung ${n}: Verstehe, das nervt. Ich erklär’s dir in Ruhe. Beim Plusrechnen zählst du weiter. Beispiel: 6 + 2 – du startest bei 6 und zählst zwei weiter: 7, 8. Also ist 6 + 2 = 8.` };
+  }
+  if ("loesung" in props && "frage" in props) return { frage: "Prüfaufgabe: Was ist 4 + 4?", loesung: "8" };
+  if ("richtig" in props && !("ergebnisse" in props)) {
+    const ans = /Antwort des Kindes: <kind>([^<]*)<\/kind>/.exec(r.messages?.map((m) => String(m.content)).join("\n") ?? "")?.[1]?.trim();
+    return { richtig: ans === "8" };
+  }
   if ("aufgaben" in props) {
     const n = Number(/genau (\d+) Übungsaufgaben/.exec(systemText(r))?.[1] ?? 4);
     return {

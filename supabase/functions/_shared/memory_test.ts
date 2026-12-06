@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { buildMemory, MEMORY_MAX_PHOTOS, type PastSession, subjectKey } from "./memory.ts";
+import { buildMemory, MEMORY_MAX_PHOTOS, type PastSession, subjectKey, persistentRules } from "./memory.ts";
 
 const s = (id: string, wrong: number, photos: number): PastSession => ({
   id,
@@ -36,4 +36,10 @@ Deno.test("Fachnamen: Schreibweisen aus beste.schule und freier Wahl passen zusa
   assertEquals(subjectKey("Geographie"), subjectKey("Geografie"));
   assertEquals(subjectKey("Mathe"), subjectKey("Mathematik"));
   assertEquals(subjectKey(" Physik "), subjectKey("physik"));
+});
+
+Deno.test("Wiederholte Schwierigkeiten: Zusatz für Erklärung und Aufgaben nur mit Themen", () => {
+  assertEquals(persistentRules([]), "");
+  const r = persistentRules(["Brüche kürzen", "Simple Past"]);
+  assert(r.includes("„Brüche kürzen“") && r.includes("„Simple Past“") && r.includes("vorgerechneten"));
 });

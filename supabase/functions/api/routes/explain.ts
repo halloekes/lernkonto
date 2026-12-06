@@ -3,7 +3,7 @@ import type Anthropic from "npm:@anthropic-ai/sdk@1.14.0";
 import { db, loadOwnSession, loadSettings, requireChild, requireStatus, setFlagged } from "../../_shared/db.ts";
 import { corsHeaders, HttpError, str, uuid } from "../../_shared/http.ts";
 import { checkDailyLimit, kindText, photoBlocks, SORGE_MARKER, streamText, systemPrompt } from "../../_shared/ai.ts";
-import { loadExamMemory, MEMORY_RULES } from "../../_shared/memory.ts";
+import { loadExamMemory, loadPersistentTopics, MEMORY_RULES, persistentRules } from "../../_shared/memory.ts";
 import { classbookContext } from "../../_shared/schoolday.ts";
 
 const MAX_FOLLOW_UPS = 5;
@@ -76,6 +76,9 @@ export default async function handler(req: Request, body: Record<string, unknown
     const text = memory.text ? `${intro}\n\nFrühere Einheiten in diesem Fach:\n${memory.text}` : intro;
     messages.push({ role: "user", content: [...images, { type: "text", text }] });
     systemExtra = memory.text ? `${EXPLAIN_RULES}\n${MEMORY_RULES} Erkläre vor allem die Punkte, an denen das Kind früher schon gehangen hat und die für die Klassenarbeit wichtig sind.` : EXPLAIN_RULES;
+    // Wiederholt festgesteckt (über mehrere Einheiten): gleich ausführlich erklären
+    const stuckTopics = await loadPersistentTopics(caller.userId, session.subject, session.date, session.id).catch(() => [] as string[]);
+    systemExtra += persistentRules(stuckTopics);
   } else {
     // Bilder nur im ersten Aufruf; danach trägt die gespeicherte Erklärung den Kontext.
     for (const m of history ?? []) {
