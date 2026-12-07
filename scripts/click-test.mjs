@@ -658,6 +658,59 @@ try {
     check("Eltern: Einheit zeigt die Hilfe-Verläufe", (await page.locator("text=Ausführliche Hilfe zu „Plusrechnen“").count()) === 2);
     await ctx.close();
   }
+  // 16) Anders gelernt: eigenes Kind (Tage noch frei), Knopf unter den Einheiten, Nachhilfe eintragen; Eltern sehen
+  // den Eintrag in Übersicht und Einheiten-Liste und nehmen ihn zurück
+  {
+    const olMail = `ct-kind-ol-${stamp}@example.com`;
+    const olKid = await api("family_admin", { action: "create_child", display_name: "Kind Zwei", grade: 7, email: olMail, password: pw }, pTok);
+    check("Anders gelernt: zweites Kind angelegt", olKid.status === 200, JSON.stringify(olKid));
+    {
+      const { ctx, page } = await session(olMail, phone);
+      await page.waitForSelector("[data-testid=today-state]");
+      const btn = page.locator("button:has-text('Ich hab heute anders gelernt')");
+      check("Anders gelernt: Knopf unter dem Einheiten-Bereich", (await btn.count()) === 1);
+      await btn.click();
+      await page.click("label:has-text('Nachhilfe')");
+      await page.fill("#other-note", "Nachhilfe gehabt");
+      await page.click("button:has-text('Eintragen')");
+      await page.waitForSelector("text=Schreib kurz in ein paar Wörtern");
+      check("Anders gelernt: 2 Wörter reichen nicht (ohne KI)", true);
+      await page.fill("#other-note", "Brüche multiplizieren geübt");
+      check("Anders gelernt: mitwachsendes Feld mit Mikrofon", (await page.locator("#other-note.auto-grow").count()) === 1);
+      await shot(page, "57-kind-anders-gelernt");
+      await page.click("button:has-text('Eintragen')");
+      await page.waitForSelector("text=der Tag zählt", { timeout: 15000 });
+      await page.waitForSelector("[data-testid=today-state][data-state=done]", { timeout: 15000 });
+      const t = await text(page);
+      check("Anders gelernt: Tag zählt sofort (Heute geschafft, Serie 1), Eintrag sichtbar",
+        t.includes("Serie: 1 Tag") && t.includes("Nachhilfe – ‚Brüche multiplizieren geübt‘"), t);
+      await shot(page, "58-kind-anders-gelernt-fertig");
+      await ctx.close();
+    }
+    {
+      const { ctx, page } = await session(mail.parent, desk);
+      const line = page.locator("[data-testid=parent-other-entry]", { hasText: "Nachhilfe – ‚Brüche multiplizieren geübt‘" });
+      await line.first().waitFor({ timeout: 15000 });
+      check("Anders gelernt: Eltern sehen den Eintrag in der Übersicht", (await line.count()) === 1);
+      await shot(page, "59-eltern-anders-gelernt");
+      page.once("dialog", (d) => d.accept());
+      await line.locator("button:has-text('Zurücknehmen')").click();
+      await page.waitForSelector("[data-testid=parent-other-entry][data-status=revoked]", { timeout: 15000 });
+      check("Anders gelernt: zurückgenommen, bleibt durchgestrichen sichtbar", (await page.locator("text=zurückgenommen").count()) >= 1);
+      await page.goto(BASE + "#/eltern/einheiten");
+      await page.waitForSelector("[data-testid=parent-other-entry]", { timeout: 15000 });
+      check("Anders gelernt: Eintrag in der Einheiten-Liste", (await text(page)).includes("Kind Zwei · "));
+      await shot(page, "60-eltern-einheiten-anders-gelernt");
+      await ctx.close();
+    }
+    {
+      const { ctx, page } = await session(olMail, phone);
+      await page.waitForSelector("[data-testid=today-state]");
+      const st = await page.getAttribute("[data-testid=today-state]", "data-state");
+      check("Anders gelernt: nach dem Zurücknehmen zählt der Tag nicht mehr", st === "none" || st === "free", st);
+      await ctx.close();
+    }
+  }
 } catch (e) {
   failed++;
   if (current) await shot(current, "99-fehler").catch(() => {});

@@ -5,6 +5,7 @@ import { supabase } from "../../lib/supabase";
 import { shortDate } from "../../lib/format";
 import type { Child } from "./Parent";
 import { ReactionPicker } from "../../components/Reactions";
+import { OtherEntryLine, type OtherRow } from "../../components/OtherEntries";
 
 interface SessionRow {
   id: string;
@@ -45,12 +46,24 @@ function SessionList({ children }: { children: Child[] }) {
   const kid = params.get("kind") ?? "";
   const [rows, setRows] = useState<SessionRow[] | null>(null);
   const [limit, setLimit] = useState(30);
+  const [others, setOthers] = useState<OtherRow[]>([]);
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
     let q = supabase.from("sessions").select("*").order("created_at", { ascending: false }).limit(limit);
     if (kid) q = q.eq("child_id", kid);
     q.then(({ data }) => setRows((data ?? []) as SessionRow[]));
-  }, [kid, limit]);
+    // „Anders gelernt“-Einträge erscheinen in derselben Liste (nach Datum einsortiert)
+    let o = supabase.from("other_learning").select("id, child_id, date, kind, note, status").order("date", { ascending: false }).limit(limit);
+    if (kid) o = o.eq("child_id", kid);
+    o.then(({ data }) => setOthers((data ?? []) as OtherRow[]));
+  }, [kid, limit, tick]);
+
+  const manages = (id: string) => children.find((c) => c.id === id)?.manages ?? false;
+  // Einträge vor den Einheiten desselben Tags bzw. zwischen die Tage einsortieren
+  const oldest = rows?.length && rows.length >= limit ? rows[rows.length - 1].date : "";
+  const othersShown = others.filter((o) => o.date >= oldest);
+  const othersBefore = (date: string, next: string | null) => othersShown.filter((o) => o.date >= date && (next === null || o.date < next));
 
   const name = (id: string) => children.find((c) => c.id === id)?.display_name ?? "";
 
@@ -64,9 +77,14 @@ function SessionList({ children }: { children: Child[] }) {
         </select>
       </div>
       {rows === null && <p className="muted">Lädt …</p>}
-      {rows?.length === 0 && <p className="muted">Noch keine Einheiten.</p>}
-      {rows?.map((s) => (
-        <Link key={s.id} to={`/eltern/einheiten/${s.id}`} className="card" style={{ display: "block", color: "inherit", textDecoration: "none" }}>
+      {rows?.length === 0 && othersShown.length === 0 && <p className="muted">Noch keine Einheiten.</p>}
+      {rows?.length === 0 && othersShown.map((o) => <OtherCard key={o.id} row={o} name={name(o.child_id)} canRevoke={manages(o.child_id)} onChanged={() => setTick((t) => t + 1)} />)}
+      {rows?.map((s, i) => (
+        <div key={s.id}>
+        {othersBefore(s.date, i === 0 ? null : rows[i - 1].date).map((o) => (
+          <OtherCard key={o.id} row={o} name={name(o.child_id)} canRevoke={manages(o.child_id)} onChanged={() => setTick((t) => t + 1)} />
+        ))}
+        <Link to={`/eltern/einheiten/${s.id}`} className="card" style={{ display: "block", color: "inherit", textDecoration: "none" }}>
           <div className="row">
             <strong>{name(s.child_id)} · {s.subject}</strong>
             {s.mode === "exam_prep" && <span className="muted small">Klassenarbeit</span>}
@@ -81,6 +99,10 @@ function SessionList({ children }: { children: Child[] }) {
             {` · Tipps ${s.hints_used} · Nachfragen ${s.follow_ups}`}
           </div>
         </Link>
+        </div>
+      ))}
+      {rows && rows.length > 0 && othersShown.filter((o) => o.date < rows[rows.length - 1].date).map((o) => (
+        <OtherCard key={o.id} row={o} name={name(o.child_id)} canRevoke={manages(o.child_id)} onChanged={() => setTick((t) => t + 1)} />
       ))}
       {rows && rows.length >= limit && <button className="secondary block" onClick={() => setLimit(limit + 30)}>Ältere laden</button>}
     </>
@@ -235,5 +257,14 @@ function HelpDetails({ help }: { help: ParentHelp }) {
         <div key={i} className="small">Prüfaufgabe: {c.question} – Antwort: {c.answer || "–"} {c.correct ? "✓" : "✗"}</div>
       ))}
     </details>
+  );
+}
+
+/** „Anders gelernt“ in der Einheiten-Liste (docs/DECISIONS.md 104). */
+function OtherCard({ row, name, canRevoke, onChanged }: { row: OtherRow; name: string; canRevoke: boolean; onChanged: () => void }) {
+  return (
+    <div className="card other-card">
+      <OtherEntryLine row={row} canRevoke={canRevoke} onChanged={onChanged} prefix={`${name} · `} />
+    </div>
   );
 }

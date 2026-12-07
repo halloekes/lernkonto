@@ -616,6 +616,63 @@ try {
     }
   }
 
+  // --- Anders gelernt (docs/DECISIONS.md 104): eigenes Kind, damit die Tage frei sind ---
+  {
+    const olMail = `it-ol-${stamp}@example.com`;
+    const olCreated = await call("family_admin", { action: "create_child", display_name: "Kind OL", grade: 7, email: olMail, password: pw }, parent.token);
+    const olId = String(olCreated.data.id);
+    const ol = await signIn(olMail, pw);
+    await parent.client.from("child_settings").update({ stars_enabled: true }).eq("child_id", olId);
+    await sql`update public.family_settings set week_goal_days = 1, stars_other = null where family_id = ${familyId}`;
+    const t0 = await call("today", {}, ol.token);
+    const opt0 = t0.data.other_options as { today: boolean; yesterday: boolean } | undefined;
+    check("Anders gelernt: heute und gestern möglich", opt0?.today === true && opt0?.yesterday === true, t0.data.other_options);
+    const short = await call("other_learning", { kind: "tutoring", day: "today", note: "Nachhilfe gehabt" }, ol.token);
+    check("Anders gelernt: Pflichtsatz unter 3 Wörtern abgelehnt, nichts gespeichert", short.status === 200 && short.data.ok === false &&
+      Number((await sql`select count(*)::int as n from public.other_learning where child_id = ${olId}`)[0].n) === 0, short.data);
+    const before = await call("other_learning", { kind: "tutoring", day: "vorgestern", note: "Brüche multiplizieren geübt" }, ol.token);
+    check("Anders gelernt: vorgestern nicht möglich", before.status === 400, before);
+    const asParent = await call("other_learning", { kind: "tutoring", day: "today", note: "Brüche multiplizieren geübt" }, parent.token);
+    check("Anders gelernt: nur mit Kinderkonto", asParent.status === 403, asParent);
+    const direct = await ol.client.from("other_learning").insert({ child_id: olId, date: "2026-01-01", kind: "other", note: "direkt in die Tabelle" }).select("id");
+    check("Anders gelernt: Kind kann nicht direkt in die Tabelle schreiben", !!direct.error, direct.data);
+
+    const a = await call("other_learning", { kind: "tutoring", day: "today", note: "Brüche multiplizieren geübt" }, ol.token);
+    const sa = a.data.stars as { balance: number; credited: { other?: number; week_goal?: number } } | undefined;
+    check("Anders gelernt: Tag zählt sofort (Serie 1, heute geschafft), Aura wie eine Einheit plus Wochenziel",
+      a.data.ok === true && a.data.streak === 1 && a.data.done_today === true && a.data.today_state === "done" &&
+      sa?.credited?.other === 10 && sa?.credited?.week_goal === 20 && sa?.balance === 30, a.data);
+    check("Anders gelernt: Aura-Form zählt den Tag", typeof a.data.aura_form === "number" && (t0.data.today_state !== "none" || (a.data.aura_form as number) > 0), { t0: t0.data.today_state, form: a.data.aura_form });
+    const again = await call("other_learning", { kind: "parents", day: "today", note: "Noch einmal mit Papa geübt" }, ol.token);
+    check("Anders gelernt: höchstens ein Eintrag pro Tag", again.data.ok === false && Number((await sql`select count(*)::int as n from public.other_learning where child_id = ${olId}`)[0].n) === 1, again.data);
+    const y = await call("other_learning", { kind: "exam", day: "yesterday", note: "Für die Mathearbeit Vokabeln gelernt" }, ol.token);
+    check("Anders gelernt: gestern nachtragen hält die Serie (Serie 2)", y.data.ok === true && y.data.streak === 2 &&
+      (y.data.stars as { credited: { other?: number } })?.credited?.other === 10, y.data);
+    const t1 = await call("today", {}, ol.token);
+    const opt1 = t1.data.other_options as { today: boolean; yesterday: boolean } | undefined;
+    const entries1 = (t1.data.other_entries ?? []) as { kind: string; note: string }[];
+    check("Anders gelernt: danach für heute und gestern nichts mehr möglich, beide Einträge auf der Startseite",
+      opt1?.today === false && opt1?.yesterday === false && entries1.length === 2, { opt1, entries1 });
+    const balanceBefore = (t1.data.stars as { balance: number }).balance;
+
+    // Eltern sehen die Einträge und nehmen den heutigen zurück: Tag zählt nicht mehr, Gegenbuchung
+    const seen = await parent.client.from("other_learning").select("id, date, kind, note, status").eq("child_id", olId).order("date", { ascending: false });
+    check("Anders gelernt: Eltern sehen beide Einträge", (seen.data ?? []).length === 2 && seen.data?.[0].note === "Brüche multiplizieren geübt", seen);
+    const rev = await parent.client.rpc("revoke_other_learning", { p_id: seen.data?.[0].id });
+    const kidRev = await ol.client.rpc("revoke_other_learning", { p_id: seen.data?.[1].id });
+    check("Anders gelernt: Kind kann nicht zurücknehmen", !!kidRev.error, kidRev.data);
+    const t2 = await call("today", {}, ol.token);
+    const [revRow] = await sql`select status, revoked_by from public.other_learning where id = ${String(seen.data?.[0].id)}`;
+    const [revSum] = await sql`select coalesce(sum(stars), 0)::int as n from public.star_ledger where other_learning_id = ${String(seen.data?.[0].id)}`;
+    check("Anders gelernt: Zurücknehmen – Tag zählt nicht mehr, Aura per Gegenbuchung ausgeglichen, nichts gelöscht",
+      rev.data === "revoked" && t2.data.done_today === false && t2.data.streak === 1 && revRow?.status === "revoked" && revSum.n === 0 &&
+      (t2.data.stars as { balance: number }).balance === balanceBefore - 30 && (t2.data.other_options as { today: boolean }).today === false,
+      { rev, t2: t2.data, revRow, revSum });
+    const { data: olDump } = await admin.rpc("backup_dump");
+    check("Anders gelernt: in der Sicherung enthalten", ((olDump?.other_learning ?? []) as { child_id: string }[]).filter((r) => r.child_id === olId).length === 2);
+    await sql`update public.family_settings set week_goal_days = 5 where family_id = ${familyId}`;
+  }
+
   // Eigenes Passwort ändern (Elternkonto)
   const newPw = pw + "-neu";
   const wrongOld = await call("family_admin", { action: "change_own_password", old_password: "falsch-falsch", password: newPw }, parent.token);

@@ -11,3 +11,8 @@ export const HELP_CHECK_WRONG = "Noch nicht ganz – kein Problem. Ich erklär�
 export const SUMMARY_ACCEPTED = "Danke dir – schön, dass du’s in eigenen Worten aufgeschrieben hast! ✓";
 export const SUMMARY_SHORT = "Schreib noch ein paar Wörter dazu: Was hast du heute verstanden?";
 export const SUMMARY_EXCUSE = "Ein, zwei eigene Sätze reichen – egal wie holprig. Was ist dir heute klarer geworden?";
+
+// Anders gelernt (docs/DECISIONS.md 104)
+export const OTHER_SAVED = "Stark, dass du drangeblieben bist – der Tag zählt! ✓";
+export const OTHER_NOTE_SHORT = "Schreib kurz in ein paar Wörtern, was du gemacht hast.";
+export const OTHER_DAY_TAKEN = "Für diesen Tag ist schon etwas eingetragen – der Tag zählt schon.";

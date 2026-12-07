@@ -34,6 +34,8 @@ export interface FamilySettings {
   daily_ai_call_limit: number;
   school_state: string;
   stars_per_unit: number;
+  /** Aura für „anders gelernt“; null = wie stars_per_unit */
+  stars_other: number | null;
   stars_exam_bonus: number;
   stars_week_goal: number;
   stars_blitz_per_correct: number;

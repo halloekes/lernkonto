@@ -13,6 +13,7 @@ import { TeamCard } from "../../components/TeamCard";
 import { GoalPath, LevelBar, StickerShelf, WeekStrip } from "../../components/ProgressBits";
 import { Logo } from "../../components/Brand";
 import { AuraForm } from "../../components/AuraForm";
+import { OtherLearning, type OtherEntry } from "../../components/OtherLearning";
 import { AURA_SYSTEM, aura, auraBadge, AURA_ICON, TODAY_CHILD, type TodayState } from "../../lib/wording";
 
 interface Exam {
@@ -36,6 +37,8 @@ interface TodayStatus {
   open_session_id?: string | null;
   after_15: boolean;
   open_session: { id: string; subject: string; status: string } | null;
+  other_options?: { today: boolean; yesterday: boolean };
+  other_entries?: OtherEntry[];
   nickname?: string | null;
   progress?: Progress | null;
   school?: {
@@ -63,12 +66,13 @@ export default function Today({ profile }: { profile: Profile }) {
   const [showAll, setShowAll] = useState(false);
   const navigate = useNavigate();
 
+  const [reload, setReload] = useState(0);
   useEffect(() => {
     api<TodayStatus>("today").then((s) => {
       setStatus(s);
       if (s.progress) primeStickers(s.progress.stickers.filter((x) => x.earned).map((x) => x.id), `stickers:${profile.id}`);
     }).catch((e) => setError(e.message));
-  }, [profile.id]);
+  }, [profile.id, reload]);
 
   function start(subject: string, topic?: string | null) {
     const q = new URLSearchParams({ fach: subject });
@@ -200,6 +204,10 @@ export default function Today({ profile }: { profile: Profile }) {
           <input id="other" type="text" placeholder="Anderes Fach …" value={other} onChange={(e) => setOther(e.target.value)} style={{ flex: 1 }} maxLength={60} />
           <button type="submit" className="secondary" disabled={!other.trim()}>Los</button>
         </form>
+        {status?.other_options && (
+          <OtherLearning today={status.today} options={status.other_options} entries={status.other_entries ?? []}
+            onSaved={() => setReload((n) => n + 1)} />
+        )}
       </section>
 
       {progress && (

@@ -26,6 +26,8 @@ declare
   s_open uuid := gen_random_uuid();
   re_pa uuid := gen_random_uuid();
   r2 uuid;
+  ol1 uuid;
+  jb jsonb;
   checks int := 0;
   ok boolean;
   txt text;
@@ -996,6 +998,95 @@ begin
   if has_table_privilege('authenticated', 'vault.decrypted_secrets', 'select') or has_table_privilege('anon', 'vault.decrypted_secrets', 'select') then
     raise exception 'FAIL: Vault für Nutzer lesbar';
   end if; checks := checks + 1;
+
+  -- ================================================================ Anders gelernt (other_learning)
+  -- Buchen nur über book_other_learning (service_role), höchstens ein Eintrag pro Tag, nicht an einem Tag mit Einheit
+  if has_function_privilege('authenticated', 'public.book_other_learning(uuid, date, text, text, int, date, int)', 'execute')
+     or has_function_privilege('anon', 'public.book_other_learning(uuid, date, text, text, int, date, int)', 'execute') then
+    raise exception 'FAIL: book_other_learning für Nutzer ausführbar';
+  end if; checks := checks + 1;
+  jb := public.book_other_learning(c1, current_date - 30, 'tutoring', 'Brüche multiplizieren geübt', 10, current_date - 30, 20);
+  ol1 := (jb ->> 'id')::uuid;
+  if ol1 is null or (jb ->> 'other')::int <> 10 or (jb ->> 'week_goal')::int <> 20 then
+    raise exception 'FAIL: Eintrag nicht gebucht (%)', jb;
+  end if; checks := checks + 1;
+  begin
+    perform public.book_other_learning(c1, current_date - 30, 'parents', 'Noch ein Eintrag heute', 10, current_date - 30, 0);
+    raise exception 'FAIL: zweiter Eintrag am selben Tag';
+  exception when sqlstate 'P0002' then checks := checks + 1;
+  end;
+  insert into public.sessions (child_id, date, subject, struggle, status) values (c1, current_date - 31, 'Deutsch', 'Kommas', 'completed');
+  begin
+    perform public.book_other_learning(c1, current_date - 31, 'exam', 'Für die Arbeit gelernt', 10, current_date - 31, 0);
+    raise exception 'FAIL: Eintrag an einem Tag mit abgeschlossener Einheit';
+  exception when sqlstate 'P0003' then checks := checks + 1;
+  end;
+  -- keine zweite Tagesbuchung (Einheit) an einem Tag mit „anders gelernt“
+  begin
+    insert into public.star_ledger (child_id, date, stars, kind) values (c1, current_date - 30, 10, 'unit');
+    raise exception 'FAIL: doppelte Tagesbuchung';
+  exception when unique_violation then checks := checks + 1;
+  end;
+
+  -- Kind 1: sieht den eigenen Eintrag, kann nichts direkt schreiben, ändern oder zurücknehmen
+  perform set_config('request.jwt.claims', json_build_object('sub', c1, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.other_learning;
+  if n <> 1 then raise exception 'FAIL: Kind sieht % eigene Einträge statt 1', n; end if; checks := checks + 1;
+  begin
+    insert into public.other_learning (child_id, date, kind, note) values (c1, current_date, 'other', 'Selbst eingetragen ohne Server');
+    raise exception 'FAIL: Kind schreibt direkt in other_learning';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  begin
+    update public.other_learning set note = 'geändert vom Kind' where id = ol1;
+    raise exception 'FAIL: Kind ändert Eintrag';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  begin
+    delete from public.other_learning where id = ol1;
+    raise exception 'FAIL: Kind löscht Eintrag';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  begin
+    perform public.revoke_other_learning(ol1);
+    raise exception 'FAIL: Kind nimmt Eintrag zurück';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  execute 'reset role';
+
+  -- Geschwisterkind und fremde Familie sehen nichts; fremde Eltern können nicht zurücknehmen
+  perform set_config('request.jwt.claims', json_build_object('sub', c2, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.other_learning;
+  if n <> 0 then raise exception 'FAIL: Geschwisterkind sieht fremde Einträge'; end if; checks := checks + 1;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', p_b, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.other_learning;
+  if n <> 0 then raise exception 'FAIL: fremde Familie sieht Einträge'; end if; checks := checks + 1;
+  begin
+    perform public.revoke_other_learning(ol1);
+    raise exception 'FAIL: fremde Familie nimmt zurück';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  execute 'reset role';
+
+  -- Verwaltendes Elternteil nimmt zurück: Status revoked, Gegenbuchung über Tag + Wochenziel, idempotent
+  perform set_config('request.jwt.claims', json_build_object('sub', p_a2, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.other_learning where child_id = c1;
+  if n <> 1 then raise exception 'FAIL: Eltern sehen den Eintrag nicht'; end if; checks := checks + 1;
+  txt := public.revoke_other_learning(ol1);
+  txt := public.revoke_other_learning(ol1);
+  if txt <> 'revoked' then raise exception 'FAIL: Zurücknehmen (%)', txt; end if; checks := checks + 1;
+  execute 'reset role';
+  select coalesce(sum(stars), 0) into n from public.star_ledger where other_learning_id = ol1;
+  if n <> 0 then raise exception 'FAIL: nach Zurücknehmen bleiben % Aura', n; end if; checks := checks + 1;
+  select count(*) into n from public.star_ledger where other_learning_id = ol1 and kind = 'other_revoke' and stars = -30;
+  if n <> 1 then raise exception 'FAIL: % Gegenbuchungen statt 1', n; end if; checks := checks + 1;
+  select count(*) into n from public.other_learning where id = ol1 and status = 'revoked' and revoked_by = p_a2;
+  if n <> 1 then raise exception 'FAIL: Eintrag nicht als zurückgenommen markiert (nichts gelöscht)'; end if; checks := checks + 1;
 
   -- Jede Tabelle in public hat RLS an
   select count(*) into n from pg_class c join pg_namespace ns on ns.oid = c.relnamespace

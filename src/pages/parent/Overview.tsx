@@ -7,6 +7,7 @@ import type { Child } from "./Parent";
 import { TeamCard, type Team } from "../../components/TeamCard";
 import { AURA, AURA_SYSTEM, aura, auraBadge, STUCK_TITLE, TODAY_PARENT, type TodayState } from "../../lib/wording";
 import { AuraForm } from "../../components/AuraForm";
+import { OtherEntryLine, type OtherRow } from "../../components/OtherEntries";
 import { STUCK_DAYS, stuckSummary, type HelpRow, type StuckTopic } from "../../lib/help";
 import { CONSOLE_USAGE_URL, monthName, percent, usd, type AiUsage } from "../../lib/aiUsage";
 
@@ -53,6 +54,7 @@ export default function Overview({ children }: { children: Child[] }) {
   const [team, setTeam] = useState<Team | null>(null);
   const [aiUsage, setAiUsage] = useState<AiUsage | null>(null);
   const [aiError, setAiError] = useState("");
+  const [otherRows, setOtherRows] = useState<OtherRow[]>([]);
 
   const load = useCallback(async () => {
     try {
@@ -73,6 +75,11 @@ export default function Overview({ children }: { children: Child[] }) {
     const counts: Record<string, number> = {};
     for (const s of week ?? []) counts[s.child_id] = (counts[s.child_id] ?? 0) + 1;
     setWeekCounts(counts);
+    // Anders gelernt: Einträge der letzten 14 Tage (RLS: nur Eltern der Familie)
+    const since14 = new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10);
+    const { data: ol } = await supabase.from("other_learning").select("id, child_id, date, kind, note, status")
+      .gte("date", since14).order("date", { ascending: false });
+    setOtherRows((ol ?? []) as OtherRow[]);
     // Hier hängt’s gerade: Hilfe-Verläufe der letzten 14 Tage (RLS: nur Eltern der Familie)
     const since = new Date(Date.now() - STUCK_DAYS * 86400000).toISOString().slice(0, 10);
     const { data: hr } = await supabase.from("task_help").select("child_id, session_id, date, subject, topic, status, created_at").gte("date", since);
@@ -157,6 +164,9 @@ export default function Overview({ children }: { children: Child[] }) {
               <Link to="/eltern/einstellungen">Einstellungen</Link>
             </p>
           )}
+          {otherRows.filter((o) => o.child_id === c.id).map((o) => (
+            <OtherEntryLine key={o.id} row={o} canRevoke={c.manages} onChanged={load} />
+          ))}
           {(stuck[c.id] ?? []).length > 0 && <StuckList topics={stuck[c.id]} />}
           {c.exams && c.exams.length > 0 && (
             <div className="small">

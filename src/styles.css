@@ -466,3 +466,12 @@ textarea.auto-grow[rows="1"] { min-height: 46px; }
 .stuck a { color: inherit; }
 .stuck .success { color: inherit; }
 .warn-text { font-weight: 700; }
+
+/* Anders gelernt (docs/DECISIONS.md 104): unauffällig unter den Einheiten */
+.other-learning { margin: 6px 0 0; }
+.other-learning fieldset { border: 0; padding: 0; margin: 8px 0; }
+.other-learning legend { font-weight: 700; margin-bottom: 4px; }
+label.radio { display: flex; align-items: center; gap: 8px; font-weight: 400; margin: 6px 0; min-height: 36px; }
+label.radio input[type="radio"] { width: 20px; height: 20px; margin: 0; flex: none; }
+.other-entry { gap: 8px; flex-wrap: wrap; margin: 4px 0; }
+.other-card { padding-top: 10px; padding-bottom: 10px; }

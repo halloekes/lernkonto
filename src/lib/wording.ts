@@ -88,3 +88,40 @@ export const STUCK_TITLE = "Hier hängt’s gerade";
 export const SUMMARY_ACCEPTED = "Danke dir – schön, dass du’s in eigenen Worten aufgeschrieben hast! ✓";
 export const SUMMARY_SHORT = "Schreib noch ein paar Wörter dazu: Was hast du heute verstanden?";
 export const SUMMARY_EXCUSE = "Ein, zwei eigene Sätze reichen – egal wie holprig. Was ist dir heute klarer geworden?";
+
+// ---------------------------------------------------------------- Anders gelernt (docs/DECISIONS.md 104)
+export type OtherKind = "tutoring" | "parents" | "exam" | "other";
+export const OTHER_BUTTON = "Ich hab heute anders gelernt";
+export const OTHER_TITLE = "Anders gelernt";
+export const OTHER_INTRO = "Nachhilfe, mit Mama oder Papa, für eine Arbeit? Das zählt auch als Lerntag.";
+/** Auswahl für das Kind (lang) */
+export const OTHER_KIND_CHILD: Record<OtherKind, string> = {
+  tutoring: "Nachhilfe",
+  parents: "mit Mama oder Papa gelernt",
+  exam: "selbst für eine Arbeit gelernt",
+  other: "Sonstiges",
+};
+/** Kurzname für die Eltern */
+export const OTHER_KIND_PARENT: Record<OtherKind, string> = {
+  tutoring: "Nachhilfe",
+  parents: "Mit Eltern gelernt",
+  exam: "Für eine Arbeit gelernt",
+  other: "Anders gelernt",
+};
+export const OTHER_DAY_LABEL = "Wann?";
+export const OTHER_TODAY = "heute";
+export const OTHER_YESTERDAY = "gestern (vergessen einzutragen)";
+export const OTHER_NOTE_LABEL = "Was hast du gemacht? (ein kurzer Satz)";
+export const OTHER_NOTE_PLACEHOLDER = "z. B. Brüche multiplizieren geübt";
+export const OTHER_SUBMIT = "Eintragen";
+export const OTHER_CANCEL = "Abbrechen";
+export const OTHER_NONE_LEFT = "Heute und gestern zählen schon – mehr geht nicht.";
+/** Elternzeile: „Nachhilfe – ‚Brüche multiplizieren geübt‘“ */
+export const otherLine = (kind: OtherKind, note: string): string => `${OTHER_KIND_PARENT[kind]} – ‚${note}‘`;
+export const OTHER_REVOKE = "Zurücknehmen";
+export const OTHER_REVOKE_CONFIRM = "Eintrag zurücknehmen? Der Tag zählt dann nicht mehr, die Aura dafür wird wieder abgezogen.";
+export const OTHER_REVOKED = "zurückgenommen";
+// Server
+export const OTHER_SAVED = "Stark, dass du drangeblieben bist – der Tag zählt! ✓";
+export const OTHER_NOTE_SHORT = "Schreib kurz in ein paar Wörtern, was du gemacht hast.";
+export const OTHER_DAY_TAKEN = "Für diesen Tag ist schon etwas eingetragen – der Tag zählt schon.";

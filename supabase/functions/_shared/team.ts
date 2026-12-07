@@ -23,10 +23,14 @@ export async function teamStatus(familyId: string, settings: FamilySettings, tod
   if (error) throw new HttpError(500, "Das Teamziel konnte nicht geladen werden.", error.message);
   const ids = (kids ?? []).map((k) => k.id as string);
   if (!ids.length) return { units: 0, of: settings.team_goal_units, reward: settings.team_goal_reward, reached: false, count: 0 };
-  const { data: rows, error: e2 } = await db().from("sessions").select("child_id, date").in("child_id", ids)
-    .eq("status", "completed").gte("date", weekStart(today)).lte("date", addDays(weekStart(today), 6));
-  if (e2) throw new HttpError(500, "Das Teamziel konnte nicht geladen werden.", e2.message);
-  const units = teamUnits((rows ?? []) as { child_id: string; date: string }[], today);
+  const from = weekStart(today), to = addDays(weekStart(today), 6);
+  // Lerntage: abgeschlossene Einheiten und gültige „anders gelernt“-Einträge (docs/DECISIONS.md 104)
+  const [{ data: rows, error: e2 }, other] = await Promise.all([
+    db().from("sessions").select("child_id, date").in("child_id", ids).eq("status", "completed").gte("date", from).lte("date", to),
+    db().from("other_learning").select("child_id, date").in("child_id", ids).eq("status", "active").gte("date", from).lte("date", to),
+  ]);
+  if (e2 || other.error) throw new HttpError(500, "Das Teamziel konnte nicht geladen werden.", (e2 ?? other.error)?.message);
+  const units = teamUnits([...(rows ?? []), ...(other.data ?? [])] as { child_id: string; date: string }[], today);
   return { units: Math.min(units, settings.team_goal_units), of: settings.team_goal_units, reward: settings.team_goal_reward, reached: units >= settings.team_goal_units, count: units };
 }
 

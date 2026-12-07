@@ -13,6 +13,7 @@ interface S {
   photo_required_subjects: string[];
   daily_ai_call_limit: number;
   stars_per_unit: number;
+  stars_other: number | null;
   stars_exam_bonus: number;
   stars_week_goal: number;
   stars_blitz_per_correct: number;
@@ -102,6 +103,8 @@ function FamilySettings({ profile }: { profile: Profile }) {
         photo_required_subjects: d.photo_required_subjects.join(", "),
         ...Object.fromEntries(STAR_FIELDS.map((k) => [k, String(d[k])])),
         team_goal_units: String(d.team_goal_units),
+        // leer = wie eine Einheit
+        stars_other: d.stars_other === null ? "" : String(d.stars_other),
         team_goal_reward: d.team_goal_reward ?? "",
       });
       setTeamOn(d.team_goal_enabled);
@@ -119,6 +122,11 @@ function FamilySettings({ profile }: { profile: Profile }) {
       return setError("Bitte prüf die Eingaben: nur ganze Zahlen.");
     }
     if (stars[4] < 1 || stars[4] > 7) return setError("Das Wochenziel liegt zwischen 1 und 7 Lerntagen.");
+    const otherRaw = (form.stars_other ?? "").trim();
+    const starsOther = otherRaw === "" ? null : Number(otherRaw);
+    if (starsOther !== null && (!Number.isInteger(starsOther) || starsOther < 0 || starsOther > 1000)) {
+      return setError("Bitte prüf die Eingaben: nur ganze Zahlen.");
+    }
     const teamUnits = Number(form.team_goal_units);
     if (!Number.isInteger(teamUnits) || teamUnits < 1 || teamUnits > 50) return setError("Das Teamziel liegt zwischen 1 und 50 Einheiten pro Woche.");
     if ((form.team_goal_reward ?? "").trim().length > 80) return setError("Die Teamziel-Belohnung hat höchstens 80 Zeichen.");
@@ -127,6 +135,7 @@ function FamilySettings({ profile }: { profile: Profile }) {
       daily_ai_call_limit: ints[1],
       photo_required_subjects: form.photo_required_subjects.split(",").map((x) => x.trim()).filter(Boolean),
       ...Object.fromEntries(STAR_FIELDS.map((k, i) => [k, stars[i]])),
+      stars_other: starsOther,
       team_goal_enabled: teamOn,
       team_goal_units: teamUnits,
       team_goal_reward: (form.team_goal_reward ?? "").trim() || null,
@@ -152,6 +161,7 @@ function FamilySettings({ profile }: { profile: Profile }) {
       <h3>{AURA_SYSTEM}</h3>
       {field("week_goal_days", "Wochenziel: Lerntage pro Woche (Mo–So)")}
       {field("stars_per_unit", `${AURA} pro Lerntag`)}
+      {field("stars_other", `${AURA} fürs „anders gelernt“ (Nachhilfe u. Ä.)`, "(leer = wie ein Lerntag mit Einheit)")}
       {field("stars_exam_bonus", `Zusätzliche ${AURA} fürs Üben auf eine Klassenarbeit`)}
       {field("stars_week_goal", `${AURA} fürs erreichte Wochenziel`)}
       {field("stars_blitz_per_correct", `${AURA} pro richtiger Antwort in der Blitzrunde`, "(höchstens einmal pro Tag)")}

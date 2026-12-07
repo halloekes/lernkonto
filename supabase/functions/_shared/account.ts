@@ -35,17 +35,17 @@ export async function loadHolidays(state: string, today: string, childId?: strin
   return [...new Set([...(data ?? []), ...(child.data ?? [])].map((r) => r.date as string))];
 }
 
-/** Tage mit mindestens einer abgeschlossenen Einheit. */
+/** Lerntage: Tage mit mindestens einer abgeschlossenen Einheit oder einem gültigen „anders gelernt“-Eintrag
+ *  (docs/DECISIONS.md 104). Zurückgenommene Einträge zählen nicht. */
 export async function loadLearnedDays(childId: string, today: string): Promise<string[]> {
-  const { data, error } = await db()
-    .from("sessions")
-    .select("date")
-    .eq("child_id", childId)
-    .eq("status", "completed")
-    .gte("date", addDays(today, -410))
-    .lte("date", today);
-  if (error) throw new HttpError(500, "Die Einheiten konnten nicht geladen werden.", error.message);
-  return [...new Set((data ?? []).map((r) => r.date as string))];
+  const [{ data, error }, other] = await Promise.all([
+    db().from("sessions").select("date").eq("child_id", childId).eq("status", "completed")
+      .gte("date", addDays(today, -410)).lte("date", today),
+    db().from("other_learning").select("date").eq("child_id", childId).eq("status", "active")
+      .gte("date", addDays(today, -410)).lte("date", today),
+  ]);
+  if (error || other.error) throw new HttpError(500, "Die Einheiten konnten nicht geladen werden.", (error ?? other.error)?.message);
+  return [...new Set([...(data ?? []), ...(other.data ?? [])].map((r) => r.date as string))];
 }
 
 /** Lerntage für die Serien-Logik: abgeschlossene Einheiten plus historische Tagesbuchungen. */

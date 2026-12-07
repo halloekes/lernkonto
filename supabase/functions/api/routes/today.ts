@@ -2,13 +2,14 @@
 // Serie wird mit derselben getesteten Logik berechnet wie die Gutschrift.
 import { db, getCaller, loadChildSettings, loadSettings } from "../../_shared/db.ts";
 import { HttpError, json } from "../../_shared/http.ts";
-import { accountStatus, withoutAuraForm } from "../../_shared/account.ts";
+import { accountStatus, loadLearnedDays, withoutAuraForm } from "../../_shared/account.ts";
 import { addDays, berlinHour, berlinToday } from "../../_shared/dates.ts";
 import { schoolDay } from "../../_shared/schoolday.ts";
 import { childProgress } from "../../_shared/progress.ts";
 import { starStatus } from "../../_shared/stars.ts";
 import { blitzInfo } from "../../_shared/blitz.ts";
 import { teamStatus, withoutCount } from "../../_shared/team.ts";
+import { otherOptions } from "../../_shared/other_learning.ts";
 
 export default async function handler(req: Request, body: Record<string, unknown>): Promise<Response> {
   const caller = await getCaller(req);
@@ -59,6 +60,8 @@ export default async function handler(req: Request, body: Record<string, unknown
       }),
       after_15: hour >= 15,
       open_session: open ?? null,
+      // „Anders gelernt“: für welche Tage noch möglich, und was heute/gestern eingetragen ist
+      ...(await otherInfo(caller.userId, status.today)),
       photo_required_subjects: settings.photo_required_subjects,
       school,
     });
@@ -92,4 +95,18 @@ export default async function handler(req: Request, body: Record<string, unknown
   }));
   void body;
   return json({ is_owner: caller.profile.is_owner, team: await teamStatus(caller.profile.family_id, settings, today).then(withoutCount).catch(() => null), children });
+}
+
+/** „Anders gelernt“ für den Heute-Screen: welche Tage noch frei sind und die Einträge von heute und gestern. */
+async function otherInfo(childId: string, today: string) {
+  const [learned, { data }] = await Promise.all([
+    loadLearnedDays(childId, today),
+    db().from("other_learning").select("id, date, kind, note, status").eq("child_id", childId)
+      .gte("date", addDays(today, -1)).lte("date", today).order("date", { ascending: false }),
+  ]);
+  const rows = data ?? [];
+  return {
+    other_options: otherOptions(today, learned, rows.map((r) => r.date as string)),
+    other_entries: rows.filter((r) => r.status === "active"),
+  };
 }

@@ -23,9 +23,10 @@ export function starsForUnit(settings: FamilySettings, isExam: boolean, weekCoun
   };
 }
 
-const EARNED_KINDS = new Set(["unit", "exam_bonus", "week_goal", "blitz"]);
+// other = „anders gelernt“, other_revoke = dessen Rücknahme durch die Eltern (negativ, gleicht aus)
+const EARNED_KINDS = new Set(["unit", "exam_bonus", "week_goal", "blitz", "other", "other_revoke"]);
 
-/** Gutschriften dieser Woche (Mo–So): Einheiten, Prüfungsbonus, Wochenziel, Blitzrunde. Einlösungen,
+/** Gutschriften dieser Woche (Mo–So): Einheiten, anders gelernt, Prüfungsbonus, Wochenziel, Blitzrunde. Einlösungen,
  *  Rückgaben und Korrekturen zählen nicht – „+X Aura diese Woche“ zeigt nur Verdientes. */
 export function auraThisWeek(today: string, rows: { date: string; kind: string; stars: number }[]): number {
   const monday = weekStart(today);
