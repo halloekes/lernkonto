@@ -16,6 +16,8 @@ create index session_photos_task_idx on public.session_photos (session_id, kind,
 
 -- „Tipp zeigen“ pro Aufgabe merken (für hints_used der Einheit, auch nach Neuladen)
 alter table public.session_tasks add column hint_shown boolean not null default false;
+-- lesbar wie die anderen öffentlichen Spalten (Spalten-Grant, die Musterlösung bleibt ausgenommen)
+grant select (hint_shown) on public.session_tasks to authenticated;
 
 create or replace view public.session_tasks_public with (security_invoker = true) as
   select id, session_id, idx, question, hint,
