@@ -708,6 +708,9 @@ try {
     check("Notizblock: Rückgängig nimmt den letzten Strich weg", inkUndo < inkBefore && inkUndo > 0, { inkBefore, inkUndo });
     await shot(page, "56a-notizblock");
     // Höhe aufziehen
+    // Griff erst in den sichtbaren Bereich holen (auf dem iPhone liegt er unter dem Rand)
+    await page.locator(".scratch-grip").scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.scrollBy(0, 150));
     const h0 = (await page.locator(".scratch-paper").boundingBox()).height;
     const grip = await page.locator(".scratch-grip").boundingBox();
     await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
@@ -715,7 +718,7 @@ try {
     await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 + 120, { steps: 5 });
     await page.mouse.up();
     const h1 = (await page.locator(".scratch-paper").boundingBox()).height;
-    check("Notizblock: Höhe lässt sich aufziehen", h1 > h0 + 60, { h0, h1 });
+    check("Notizblock: Höhe lässt sich aufziehen", h1 > h0 + 60, JSON.stringify({ h0, h1, grip }));
     // Vollbild
     await page.click("button:has-text('Vollbild')");
     const full = await page.locator(".scratchpad.full").boundingBox();
