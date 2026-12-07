@@ -1,9 +1,10 @@
+// Alte Sammel-Korrektur (alle Aufgaben auf einmal), bleibt für ältere App-Stände. Neu: routes/task.ts (eine Aufgabe nach der anderen).
 // Korrektur (SPEC 5.2 Schritt 4). Runde 1: alle Aufgaben, bei Fehler nur Hinweis.
 // Runde 2: nur die falschen, danach Lösung + kurzer Weg. Musterlösung verlässt den Server erst nach Runde 2.
 // Steckt das Kind fest („keine Ahnung“, „?“, Frust) oder liegt es zweimal falsch, startet die ausführliche Hilfe
 // (routes/help.ts). Aufgaben, die schon über die Hilfe erledigt sind, werden hier nicht mehr bewertet.
 import type Anthropic from "npm:@anthropic-ai/sdk@1.14.0";
-import { db, loadOwnSession, loadSettings, requireChild, requireStatus, setFlagged, subjectNeedsPhoto } from "../../_shared/db.ts";
+import { db, loadOwnSession, loadSettings, requireChild, requireStatus, setFlagged } from "../../_shared/db.ts";
 import { HttpError, json, uuid } from "../../_shared/http.ts";
 import { callJson, checkDailyLimit, kindText, photoBlocks, systemPrompt } from "../../_shared/ai.ts";
 import { isResolved, isStuckAnswer } from "../../_shared/help.ts";
@@ -94,10 +95,9 @@ export default async function handler(req: Request, body: Record<string, unknown
     .eq("session_id", session.id)
     .eq("kind", "solution")
     .eq("round", round)
+    .is("task_idx", null)
     .order("created_at");
-  if (graded.length && subjectNeedsPhoto(settings, session.subject) && !(solPhotos ?? []).length) {
-    throw new HttpError(400, "In diesem Fach brauchst du ein Foto von deinem Rechenweg.");
-  }
+  // Rechenweg-Foto ist seit 7.12.2026 nirgends mehr Pflicht (docs/DECISIONS.md 110)
   if (graded.length) await checkDailyLimit(caller.userId, settings);
 
   const rules = round === 1

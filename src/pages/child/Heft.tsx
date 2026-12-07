@@ -118,6 +118,7 @@ function HeftEntry() {
   if (!s) return <p className="muted">Lädt …</p>;
   const material = photos.filter((p) => p.kind === "material");
   const solution = photos.filter((p) => p.kind === "solution");
+  const scratch = photos.filter((p) => p.kind === "scratch");
   const shownMessages = messages.filter((m, i) => !(i === 0 && m.role === "user"));
   const explanation = shownMessages.filter((m) => m.role === "assistant").map((m) => m.content).join("\n\n");
 
@@ -165,6 +166,7 @@ function HeftEntry() {
         })}
 
         {solution.length > 0 && <><h3>Mein Rechenweg</h3><Thumbs urls={solution.map((p) => p.url)} onOpen={setBig} /></>}
+        {scratch.length > 0 && <><h3>Mein Notizblock</h3><Thumbs urls={scratch.map((p) => p.url)} onOpen={setBig} /></>}
 
         {s.reflection && <><h3>Meine Zusammenfassung</h3><p>{s.reflection}</p></>}
         <HeftReactions sessionId={s.id} />

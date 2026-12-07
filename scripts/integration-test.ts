@@ -612,6 +612,77 @@ try {
       check("Gedächtnis: anderes Fach bleibt bei 4 Aufgaben", other.tasks.length === 4, other.tasks.length);
       await call("session", { action: "abandon", session_id: hs3.id }, child.token);
       await call("session", { action: "abandon", session_id: other.id }, child.token);
+      // --- Aufgaben nacheinander (DECISIONS 109 ff.): prüfen pro Aufgabe, Fortsetzen, Lösung erst nach dem letzten Versuch ---
+      {
+        const st = await call("session", { action: "start", subject: "Physik", struggle: "Ich verstehe Plusrechnen nicht ganz" }, child.token);
+        const sid = (st.data.session as { id: string }).id;
+        const up = async (kind: string, round: number | undefined, taskIdx: number | undefined, blob: Blob) => {
+          const s = await call("upload_url", { action: "sign", session_id: sid, kind, round, task_idx: taskIdx }, child.token);
+          if (s.status !== 200) return s;
+          const u = await child.client.storage.from("photos").uploadToSignedUrl(String(s.data.path), String(s.data.token), blob, { contentType: "image/jpeg" });
+          if (u.error) return { status: 500, data: { error: u.error.message } };
+          const c = await call("upload_url", { action: "confirm", session_id: sid, kind, round, task_idx: taskIdx, path: s.data.path }, child.token);
+          return { ...c, path: String(s.data.path) };
+        };
+        const mat = await up("material", undefined, undefined, jpeg());
+        await call("explain", { session_id: sid }, child.token);
+        await call("generate_tasks", { session_id: sid }, child.token);
+        type T = { idx: number; correct_1: boolean | null; correct_2: boolean | null; solution?: string; needs_help?: boolean };
+        const task = (action: string, extra: Record<string, unknown> = {}) => call("task", { action, session_id: sid, ...extra }, child.token);
+        const s0 = await task("state");
+        const t0 = s0.data.tasks as T[];
+        check("Aufgaben: Zwischenstand – 4 Aufgaben, aktuelle ist die erste, keine Lösung", s0.status === 200 && t0.length === 4 && s0.data.current === 1 &&
+          t0.every((t) => t.solution === undefined) && !JSON.stringify(s0.data).includes("solution\":\""), s0.data);
+        const c1 = await task("check", { idx: 1, answer: "5" });
+        check("Aufgaben: richtig → sofort Rückmeldung, weiter zur nächsten", c1.data.correct === true && c1.data.next === "next" && c1.data.current === 2, c1.data);
+        const c2a = await task("check", { idx: 2, answer: "1" });
+        const t2a = (c2a.data.tasks as T[]).find((t) => t.idx === 2);
+        check("Aufgaben: erster Versuch falsch → Hinweis, zweiter Versuch in derselben Aufgabe, Lösung noch nicht",
+          c2a.data.correct === false && c2a.data.next === "retry" && t2a?.correct_1 === false && t2a.solution === undefined && String(c2a.data.comment).length > 0, c2a.data);
+        const s1 = await task("state");
+        check("Aufgaben: Fortsetzen nach Neuladen bei der offenen Aufgabe (2, zweiter Versuch)", s1.data.current === 2 &&
+          (s1.data.tasks as T[])[1].correct_1 === false && (s1.data.tasks as T[])[1].correct_2 === null, s1.data);
+        const c2b = await task("check", { idx: 2, answer: "2" });
+        const t2b = (c2b.data.tasks as T[]).find((t) => t.idx === 2);
+        check("Aufgaben: zweiter Versuch falsch → Hilfe an dieser Aufgabe, Lösung erst danach", c2b.data.next === "help" && t2b?.needs_help === true && t2b.solution === undefined, c2b.data);
+        const blocked = await task("check", { idx: 3, answer: "9" });
+        check("Aufgaben: nächste Aufgabe darf schon geprüft werden (Server), Einheit noch nicht fertig", blocked.status === 200 && blocked.data.done === false, blocked.data);
+        await call("help", { action: "start", session_id: sid, idx: 2 }, child.token);
+        const s2 = await task("state");
+        check("Aufgaben: während der Hilfe keine Lösung", (s2.data.tasks as T[])[1].solution === undefined && (s2.data.tasks as T[])[1].needs_help === true, s2.data);
+        await call("help", { action: "got_it", session_id: sid, idx: 2 }, child.token);
+        await call("help", { action: "answer", session_id: sid, idx: 2, answer: "8" }, child.token);
+        const s3 = await task("state");
+        check("Aufgaben: nach der Hilfe Lösung mit kurzem Weg", (s3.data.tasks as T[])[1].solution === "7" && (s3.data.tasks as T[])[1].needs_help === false, s3.data);
+
+        // Notizblock zu Aufgabe 4 (mit Exif wie aus WebKit) → ohne Metadaten gespeichert, KI sieht den Weg
+        const sc = await up("scratch", 1, 4, jpeg([EXIF_GPS]));
+        const { data: scBlob } = await admin.storage.from("photos").download(String((sc as { path: string }).path));
+        const scText = new TextDecoder("latin1").decode(new Uint8Array(await scBlob!.arrayBuffer()));
+        const [scRow] = await sql`select kind, round, task_idx from public.session_photos where storage_path = ${String((sc as { path: string }).path)}`;
+        check("Notizblock: Upload ohne Metadaten, gehört zu Aufgabe 4 / Versuch 1", sc.status === 200 && !scText.includes("Exif") && scRow?.kind === "scratch" && scRow.task_idx === 4 && scRow.round === 1, { sc, scRow });
+        // Foto-Grenzen pro Zweck: Stoff-Foto zählt nicht mit, 4 Rechenweg-Fotos zu Aufgabe 4 gehen, das 5. nicht (mit Zahl)
+        const sols = [];
+        for (let i = 0; i < 4; i++) sols.push(await up("solution", 1, 4, jpeg()));
+        const fifth = await call("upload_url", { action: "sign", session_id: sid, kind: "solution", round: 1, task_idx: 4 }, child.token);
+        check("Fotos: Grenze pro Zweck – 1 Stoff-Foto + 4 Rechenweg-Fotos gehen, das 5. nicht, Meldung nennt die Zahl",
+          mat.status === 200 && sols.every((r) => r.status === 200) && fifth.status === 409 && String(fifth.data.error).includes("schon 4 Fotos") && String(fifth.data.error).includes("Aufgabe 4"),
+          { sols: sols.map((r) => r.status), fifth: fifth.data });
+        const other = await call("upload_url", { action: "sign", session_id: sid, kind: "solution", round: 1, task_idx: 3 }, child.token);
+        check("Fotos: andere Aufgabe hat ihre eigene Grenze", other.status === 200, other.data);
+        await task("hint", { idx: 4 });
+        const c4 = await task("check", { idx: 4, answer: "11" });
+        check("Notizblock: KI bezieht den Weg ein, bewertet das Ergebnis", c4.data.correct === true && String(c4.data.comment).includes("Notizblock"), c4.data);
+        const asParent = await call("task", { action: "check", session_id: sid, idx: 4, answer: "11" }, parent.token);
+        check("Aufgaben: nur das Kind selbst prüft", asParent.status === 403, asParent);
+        const [ss] = await sql`select status, first_correct, task_count, hints_used from public.sessions where id = ${sid}`;
+        const s4 = await task("state");
+        check("Aufgaben: alle erledigt → Zusammenfassung, Kennzahlen gespeichert", s4.data.done === true && ss.status === "tasks_done" && ss.first_correct === 3 && ss.task_count === 4 && ss.hints_used === 1, { ss, s4: s4.data });
+        const doneSum = await call("complete", { session_id: sid, summary: "Ich habe gelernt, wie man beim Plusrechnen weiterzählt." }, child.token);
+        check("Aufgaben: Abschluss wie bisher", doneSum.data.ok === true, doneSum.data);
+        const parentPhotos = await parent.client.from("session_photos").select("kind, task_idx").eq("session_id", sid).eq("kind", "scratch");
+        check("Notizblock: im Elternbereich lesbar", (parentPhotos.data ?? []).length === 1 && parentPhotos.data?.[0].task_idx === 4, parentPhotos);
+      }
       await parent.client.from("family_settings").update({ monthly_ai_budget_usd: 20, ai_price_table: table }).eq("family_id", familyId);
     }
   }

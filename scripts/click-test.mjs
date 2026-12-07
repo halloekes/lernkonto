@@ -135,13 +135,28 @@ async function unit(page, label) {
   await page.waitForFunction(() => window.__exifInjected > 0);
   await page.click("button:has-text('Erklär’s mir')");
   await page.click("button:has-text('Ich probier die Aufgaben')", { timeout: 30000 });
-  const inputs = page.locator("[placeholder='Deine Antwort']");
-  await inputs.first().waitFor();
-  for (let i = 0; i < (await inputs.count()); i++) await inputs.nth(i).fill("5");
-  check("Kein Mikrofon bei den Antworten zu Übungsaufgaben", (await page.locator(".dictate [placeholder='Deine Antwort']").count()) === 0);
-  await shot(page, `${label}-1-aufgaben`);
-  await page.click("button:has-text('Abgeben')");
-  await page.click("button:has-text('Weiter zur Zusammenfassung')", { timeout: 30000 });
+  // Aufgaben nacheinander: jede einzeln prüfen, Rückmeldung abwarten, weiter
+  let n = 0;
+  for (;;) {
+    const cur = page.locator("[data-testid=current-task]");
+    await cur.waitFor({ timeout: 30000 });
+    const q = await cur.locator(".task-q").innerText();
+    const [, a, b] = /(\d+) \+ (\d+)/.exec(q) ?? [];
+    await page.fill("[placeholder='Deine Antwort']", String(Number(a) + Number(b)));
+    if (n === 0) {
+      check("Aufgaben nacheinander: nur die aktuelle Aufgabe hat ein Antwortfeld", (await page.locator("[placeholder='Deine Antwort']").count()) === 1);
+      check("Kein Mikrofon bei den Antworten zu Übungsaufgaben", (await page.locator(".dictate [placeholder='Deine Antwort']").count()) === 0);
+      await shot(page, `${label}-1-aufgaben`);
+    }
+    await page.click("button:has-text('Prüfen')");
+    await page.locator("[data-testid=task-feedback].right").waitFor({ timeout: 30000 });
+    n++;
+    const last = page.locator("button:has-text('Weiter zur Zusammenfassung')");
+    if (await last.count()) { await last.click(); break; }
+    const was = await cur.getAttribute("data-idx");
+    await page.click("button:text-is('Weiter')");
+    await page.waitForFunction((w) => document.querySelector("[data-testid=current-task]")?.getAttribute("data-idx") !== w, was);
+  }
   await page.fill("#summary", "Ich habe gelernt, wie man beim Plusrechnen einfach weiterzählt.");
   await page.click("button:has-text('Fertig')");
   await page.waitForSelector("text=Geschafft", { timeout: 30000 });
@@ -586,7 +601,9 @@ try {
     await ctx.close();
   }
 
-  // 15) Ausführliche Hilfe: „Versteh ich nicht“, nochmal ausführlicher, Prüfaufgabe; Frust-Antwort; Abbruch nach drei Erklärungen
+  // 15) Aufgaben nacheinander mit Hilfe und Notizblock (iPhone-Größe): „Versteh ich nicht“ an der aktuellen Aufgabe,
+  // Prüfaufgabe, Lösung, weiter; Frust-Antwort → Hilfe bis zu den Eltern; erster Versuch falsch → Hinweis, zweiter
+  // Versuch; Notizblock zeichnen, nach Neuladen noch da, wird beim Prüfen mitgeschickt
   {
     execFileSync("psql", [DB_URL, "-c", "update public.family_settings set daily_ai_call_limit = 500"]);
     const { ctx, page } = await session(mail.child, phone);
@@ -597,16 +614,19 @@ try {
     await page.waitForTimeout(500);
     await page.click("button:has-text('Erklär’s mir')");
     await page.click("button:has-text('Ich probier die Aufgaben')", { timeout: 30000 });
-    await page.locator("[placeholder='Deine Antwort']").first().waitFor();
-    check("Hilfe: an jeder Aufgabe „Versteh ich nicht“", (await page.locator("button:has-text('Versteh ich nicht')").count()) === 4);
-    await page.locator("button:has-text('Versteh ich nicht')").first().click();
+    await page.locator("[data-testid=current-task][data-idx='1']").waitFor({ timeout: 30000 });
+    const progress = await page.innerText("[data-testid=task-progress]");
+    check("Aufgaben: Fortschritt „Aufgabe 1 von 4“, nur eine Aufgabe sichtbar, kein Pflichtfoto",
+      progress === "Aufgabe 1 von 4" && (await page.locator(".task-progress .dots li").count()) === 4 && (await page.locator("button:has-text('Versteh ich nicht')").count()) === 1 &&
+        !(await text(page)).includes("Pflicht"), progress);
+    await page.locator("button:has-text('Versteh ich nicht')").click();
     await page.waitForSelector("button:has-text('Jetzt hab ich’s 💡')", { timeout: 30000 });
     await shot(page, "50-hilfe-erklaerung");
     const t1 = await text(page);
-    check("Hilfe: ausführliche Erklärung mit Beispiel und beiden Knöpfen, Abgeben solange gesperrt",
+    check("Hilfe: ausführliche Erklärung direkt an der Aufgabe, Antwortfeld solange weg",
       t1.includes("Lass uns das in Ruhe anschauen") && t1.includes("6 + 2") && t1.includes("Erklär’s mir bitte nochmal ausführlicher") &&
-      (await page.locator("button:has-text('Abgeben')").count()) === 0 && t1.includes("Schau dir erst die Erklärung an"), t1);
-    const box1 = page.locator(".task").nth(0);
+      (await page.locator("[placeholder='Deine Antwort']").count()) === 0, t1);
+    const box1 = page.locator("[data-testid=current-task]");
     await page.click("button:has-text('Erklär’s mir bitte nochmal ausführlicher')");
     await box1.locator("text=Erklärung 2 von höchstens 3").waitFor({ timeout: 30000 });
     check("Hilfe: zweite Erklärung mit anderen Worten, die erste eingeklappt", (await box1.locator("details.help-old").count()) === 1);
@@ -616,29 +636,106 @@ try {
     await page.fill("textarea[id^='check-']", "8");
     await page.click("button:has-text('Prüfen')");
     await page.waitForSelector("text=Super, jetzt hast du’s!", { timeout: 30000 });
-    await page.locator("button:has-text('Abgeben')").waitFor();
     await shot(page, "52-hilfe-verstanden");
-    check("Hilfe: Prüfaufgabe richtig → Lob und Haken, weiter mit den restlichen Aufgaben",
-      (await box1.locator(".mark").innerText()) === "✓" && (await page.locator("[placeholder='Deine Antwort']").count()) === 3);
-    const inputs = page.locator("[placeholder='Deine Antwort']");
-    await inputs.nth(0).fill("GRRR keine Ahnung");
-    await inputs.nth(1).fill("5");
-    await inputs.nth(2).fill("5");
-    await page.click("button:has-text('Abgeben')");
-    const box2 = page.locator(".task").nth(1);
+    check("Hilfe: verstanden → danach Lösung mit kurzem Weg und „Weiter“",
+      (await page.locator(".solution-box").innerText()).includes("5") && (await page.locator("button:text-is('Weiter')").count()) === 1);
+    await page.click("button:text-is('Weiter')");
+
+    // Aufgabe 2: Frust-Antwort → Hilfe startet von selbst, nach drei Erklärungen an die Eltern
+    await page.locator("[data-testid=current-task][data-idx='2']").waitFor();
+    check("Aufgaben: erledigte Aufgabe bleibt eingeklappt sichtbar („mit Hilfe“), Fortschritt 2 von 4",
+      (await page.locator("[data-testid=done-task]").count()) === 1 && (await page.innerText("[data-testid=done-task] summary")).includes("mit Hilfe") &&
+        (await page.innerText("[data-testid=task-progress]")) === "Aufgabe 2 von 4");
+    await page.fill("[placeholder='Deine Antwort']", "GRRR keine Ahnung");
+    await page.click("button:has-text('Prüfen')");
+    const box2 = page.locator("[data-testid=current-task]");
     await box2.locator("button:has-text('Erklär’s mir bitte nochmal ausführlicher')").waitFor({ timeout: 30000 });
     await shot(page, "53-hilfe-frust");
     check("Hilfe: Frust-Antwort wird ernst genommen und startet die Erklärung von selbst", (await box2.innerText()).includes("Verstehe, das nervt."));
-    await box2.locator("button:has-text('Erklär’s mir bitte nochmal ausführlicher')").click();
-    await box2.locator("text=Erklärung 2 von höchstens 3").waitFor({ timeout: 30000 });
-    await box2.locator("button:has-text('Erklär’s mir bitte nochmal ausführlicher')").click();
-    await box2.locator("text=Erklärung 3 von höchstens 3").waitFor({ timeout: 30000 });
+    for (const n of [2, 3]) {
+      await box2.locator("button:has-text('Erklär’s mir bitte nochmal ausführlicher')").click();
+      await box2.locator(`text=Erklärung ${n} von höchstens 3`).waitFor({ timeout: 30000 });
+    }
     await box2.locator("button:has-text('Erklär’s mir bitte nochmal ausführlicher')").click();
     await box2.locator("text=Mama oder Papa").waitFor({ timeout: 30000 });
-    await page.locator("button:has-text('Weiter zur Zusammenfassung')").waitFor({ timeout: 30000 });
+    await page.locator("button:text-is('Weiter')").waitFor({ timeout: 30000 });
     await shot(page, "54-hilfe-eltern");
     const b2 = await box2.innerText();
-    check("Hilfe: nach drei Erklärungen freundlich an die Eltern, ohne „f“, weiter geht’s", b2.includes("Das schauen wir uns am besten mit Mama oder Papa an") && (await box2.locator(".mark").innerText()) === "💬", b2);
+    check("Hilfe: nach drei Erklärungen freundlich an die Eltern, mit Lösung, weiter geht’s", b2.includes("Das schauen wir uns am besten mit Mama oder Papa an") && b2.includes("Lösung"), b2);
+    await page.click("button:text-is('Weiter')");
+
+    // Aufgabe 3: erster Versuch falsch → Hinweis, zweiter Versuch direkt in derselben Aufgabe
+    await page.locator("[data-testid=current-task][data-idx='3']").waitFor();
+    await page.fill("[placeholder='Deine Antwort']", "1");
+    await page.click("button:has-text('Prüfen')");
+    await page.locator("[data-testid=task-feedback].wrong").waitFor({ timeout: 30000 });
+    const t3 = await page.innerText("[data-testid=current-task]");
+    check("Sofort-Rückmeldung: falsch → konkreter Hinweis, zweiter Versuch hier, keine Lösung", t3.includes("Schau nochmal genau hin.") && t3.includes("Zweiter Versuch") && !t3.includes("Lösung:"), t3);
+    await shot(page, "55a-aufgabe-zweiter-versuch");
+    await page.fill("[placeholder='Deine Antwort']", "9");
+    await page.click("button:has-text('Prüfen')");
+    await page.locator("[data-testid=task-feedback].right").waitFor({ timeout: 30000 });
+    check("Sofort-Rückmeldung: richtig → kurzes Lob und „Weiter“", (await page.innerText("[data-testid=task-feedback]")).length > 0 && (await page.locator("button:text-is('Weiter')").count()) === 1);
+    await page.click("button:text-is('Weiter')");
+
+    // Aufgabe 4: Notizblock – zeichnen (Seite scrollt nicht), Neuladen, Vollbild, aufziehen, beim Prüfen mitschicken
+    await page.locator("[data-testid=current-task][data-idx='4']").waitFor();
+    await page.click("button:has-text('Notizblock')");
+    const canvas = page.locator("[data-testid=scratch-canvas]");
+    await canvas.waitFor();
+    check("Notizblock: Zeichenfläche verhindert Scrollen (touch-action: none)", (await canvas.evaluate((c) => getComputedStyle(c).touchAction)) === "none");
+    const box = await canvas.boundingBox();
+    const scrollBefore = await page.evaluate(() => window.scrollY);
+    await page.mouse.move(box.x + 30, box.y + 40);
+    await page.mouse.down();
+    for (let i = 1; i <= 12; i++) await page.mouse.move(box.x + 30 + i * 15, box.y + 40 + (i % 2) * 25);
+    await page.mouse.up();
+    await page.mouse.move(box.x + 60, box.y + 120);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 200, box.y + 140);
+    await page.mouse.up();
+    const ink = () => page.evaluate(() => {
+      const c = document.querySelector("[data-testid=scratch-canvas]");
+      const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++;
+      return n;
+    });
+    const inkBefore = await ink();
+    check("Notizblock: Zeichnen mit Stift hinterlässt Striche, Seite bleibt stehen", inkBefore > 50 && (await page.evaluate(() => window.scrollY)) === scrollBefore, { inkBefore, scrollBefore });
+    await page.click("button:has-text('Rückgängig')");
+    const inkUndo = await ink();
+    check("Notizblock: Rückgängig nimmt den letzten Strich weg", inkUndo < inkBefore && inkUndo > 0, { inkBefore, inkUndo });
+    await shot(page, "56a-notizblock");
+    // Höhe aufziehen
+    const h0 = (await page.locator(".scratch-paper").boundingBox()).height;
+    const grip = await page.locator(".scratch-grip").boundingBox();
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2 + 120, { steps: 5 });
+    await page.mouse.up();
+    const h1 = (await page.locator(".scratch-paper").boundingBox()).height;
+    check("Notizblock: Höhe lässt sich aufziehen", h1 > h0 + 60, { h0, h1 });
+    // Vollbild
+    await page.click("button:has-text('Vollbild')");
+    const full = await page.locator(".scratchpad.full").boundingBox();
+    check("Notizblock: Vollbild füllt den Bildschirm", !!full && full.width >= 380 && full.height >= 800, full);
+    await shot(page, "56b-notizblock-vollbild");
+    await page.click("button:has-text('Verkleinern')");
+    // Neuladen: Zeichnung ist noch da
+    await page.reload();
+    await page.locator("[data-testid=current-task][data-idx='4']").waitFor({ timeout: 30000 });
+    await canvas.waitFor({ timeout: 10000 });
+    await page.waitForTimeout(300);
+    check("Notizblock: nach Neuladen noch da (gleiche Aufgabe, gleiche Striche)", (await ink()) > 0);
+    await page.fill("[placeholder='Deine Antwort']", "11");
+    await page.click("button:has-text('Prüfen')");
+    await page.locator("[data-testid=task-feedback].right").waitFor({ timeout: 30000 });
+    const fb = await page.innerText("[data-testid=task-feedback]");
+    check("Notizblock: wird beim Prüfen mitgeschickt, KI bezieht den Weg ein", fb.includes("Notizblock"), fb);
+    const meta = execFileSync("psql", [DB_URL, "-tAc", "select count(*) from public.session_photos where kind = 'scratch' and task_idx = 4"]).toString().trim();
+    check("Notizblock: als Bild gespeichert (privater Speicher)", Number(meta) >= 1, meta);
+    await shot(page, "56c-notizblock-geprueft");
     await page.click("button:has-text('Weiter zur Zusammenfassung')");
     await page.fill("#summary", "Ich habe gelernt, wie man beim Plusrechnen einfach weiterzählt.");
     await page.click("button:has-text('Fertig')");
@@ -656,6 +753,8 @@ try {
     await page.waitForSelector("text=Ausführliche Hilfe zu „Plusrechnen“");
     await shot(page, "56-eltern-einheit-hilfe");
     check("Eltern: Einheit zeigt die Hilfe-Verläufe", (await page.locator("text=Ausführliche Hilfe zu „Plusrechnen“").count()) === 2);
+    check("Eltern: Notizblock bei der Aufgabe sichtbar", (await page.locator("[data-testid=parent-scratch]").count()) === 1 && (await page.locator("[data-testid=parent-scratch] img").count()) >= 1);
+    await shot(page, "57-eltern-notizblock");
     await ctx.close();
   }
   // 16) Anders gelernt: eigenes Kind (Tage noch frei), Knopf unter den Einheiten, Nachhilfe eintragen; Eltern sehen

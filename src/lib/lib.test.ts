@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { addStroke, clampHeight, clear, EMPTY, hasInk, inkBottom, loadScratch, saveScratch, toLogical, undo } from "./scratch";
+import { PRAISE, praiseFor } from "./wording";
 import { dayWord, shortDate } from "./format";
 import { createSseParser } from "./sse";
 import { targetSize } from "./imageSize";
@@ -284,5 +286,46 @@ describe("E-Mail-Empfänger", () => {
     expect(parseEmails("x@y.de, kaputt")).toEqual({ emails: ["x@y.de"], invalid: ["kaputt"] });
     expect(parseEmails("")).toEqual({ emails: [], invalid: [] });
     expect(MAX_RECIPIENTS).toBe(5);
+  });
+});
+
+describe("Notizblock (scratch.ts)", () => {
+  const mem = () => {
+    const m = new Map<string, string>();
+    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
+  };
+  it("bleibt pro Einheit und Aufgabe gespeichert (auch nach Neuladen)", () => {
+    const store = mem();
+    let s = addStroke(EMPTY, { tool: "pen", points: [[10, 10], [20, 30]] });
+    saveScratch("s1", 2, s, store);
+    expect(loadScratch("s1", 2, store).strokes).toHaveLength(1);
+    expect(loadScratch("s1", 3, store).strokes).toHaveLength(0);
+    expect(loadScratch("s2", 2, store).strokes).toHaveLength(0);
+    s = undo(s);
+    expect(s.strokes).toHaveLength(0);
+    expect(s.version).toBe(2);
+  });
+  it("Tinte erkennen: nur Radierer zählt nicht", () => {
+    expect(hasInk(EMPTY)).toBe(false);
+    expect(hasInk(addStroke(EMPTY, { tool: "eraser", points: [[1, 1]] }))).toBe(false);
+    expect(hasInk(addStroke(EMPTY, { tool: "pen", points: [[1, 1]] }))).toBe(true);
+    expect(hasInk(clear(addStroke(EMPTY, { tool: "pen", points: [[1, 1]] })))).toBe(false);
+  });
+  it("logische Koordinaten: gleiche Zeichnung bei jeder Breite", () => {
+    expect(toLogical(195, 100, 390)).toEqual([500, 256.4]);
+    expect(toLogical(500, 100, 1000)).toEqual([500, 100]);
+    expect(clampHeight(10)).toBe(400);
+    expect(clampHeight(99999)).toBe(4000);
+    expect(inkBottom(addStroke(EMPTY, { tool: "pen", points: [[1, 5], [2, 250]] }))).toBe(250);
+  });
+  it("kaputter Speicher → leerer Block", () => {
+    expect(loadScratch("x", 1, { getItem: () => "{kaputt" }).strokes).toEqual([]);
+  });
+});
+
+describe("Lob nach richtiger Antwort", () => {
+  it("wechselt ab, nie zweimal dasselbe hintereinander", () => {
+    for (let i = 0; i < 20; i++) expect(praiseFor(i)).not.toBe(praiseFor(i + 1));
+    expect(PRAISE.length).toBeGreaterThanOrEqual(6);
   });
 });

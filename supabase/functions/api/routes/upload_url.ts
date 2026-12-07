@@ -1,13 +1,14 @@
 // Foto-Upload (SPEC 4.1): signierte Upload-URL ausstellen, danach Zeile in session_photos anlegen.
-// Pfad: {family_id}/{child_id}/{yyyy}/{mm}/{session_id}/{kind}-{n}.jpg  (Lösungswege: solution-r{runde}-{n}.jpg)
+// Pfad: {family_id}/{child_id}/{yyyy}/{mm}/{session_id}/{präfix}{n}.jpg, Präfix je Zweck (photo_limits.ts):
+// material-, solution-t{aufgabe}-a{versuch}-, scratch-t{aufgabe}-a{versuch}- (alt: solution-r{runde}-).
+// Grenzen werden pro Zweck gezählt (Stoff-Fotos zählen nie bei Rechenweg oder Notizblock mit).
 import { db, loadOwnSession, requireChild } from "../../_shared/db.ts";
 import { HttpError, json, str, uuid } from "../../_shared/http.ts";
 import { inspectJpeg, sha256Hex, stripJpegMetadata } from "../../_shared/jpeg.ts";
+import { LIMITS, limitMessage, parsePurpose, photoPrefix } from "../../_shared/photo_limits.ts";
 
-// Keine sichtbare Grenze für Kinder (Wunsch 1.12.2026). Technische Obergrenze, damit eine KI-Anfrage
+// Keine sichtbare Grenze für Stoff-Fotos (Wunsch 1.12.2026). Technische Obergrenzen (LIMITS), damit eine KI-Anfrage
 // mit allen Fotos (2000 px, je ~0,3–0,6 MB, base64) plus Gedächtnis-Fotos unter dem Anfrage-Limit bleibt.
-const MAX_MATERIAL = 20;
-const MAX_SOLUTION_PER_ROUND = 4;
 const MAX_BYTES = 5 * 1024 * 1024;
 
 export default async function handler(req: Request, body: Record<string, unknown>): Promise<Response> {
@@ -16,14 +17,13 @@ export default async function handler(req: Request, body: Record<string, unknown
   const session = await loadOwnSession(caller, uuid(body, "session_id"));
   if (session.status !== "started") throw new HttpError(409, "Zu dieser Einheit kannst du keine Fotos mehr hinzufügen.");
 
-  const kind = body.kind === "solution" ? "solution" : body.kind === "material" ? "material" : null;
-  if (!kind) throw new HttpError(400, "Die Anfrage war ungültig.", "bad kind");
-  const round = kind === "solution" ? Number(body.round) : null;
-  if (kind === "solution" && round !== 1 && round !== 2) throw new HttpError(400, "Die Anfrage war ungültig.", "bad round");
+  const purpose = parsePurpose(body);
+  if (!purpose) throw new HttpError(400, "Die Anfrage war ungültig.", "bad purpose");
+  const { kind, round, taskIdx } = purpose;
 
   const [yyyy, mm] = session.date.split("-");
   const folder = `${caller.profile.family_id}/${caller.userId}/${yyyy}/${mm}/${session.id}`;
-  const prefix = kind === "material" ? "material-" : `solution-r${round}-`;
+  const prefix = photoPrefix(purpose);
 
   if (action === "sign") {
     if (kind === "material") {
@@ -34,15 +34,16 @@ export default async function handler(req: Request, body: Record<string, unknown
     const { data: objects, error: listErr } = await db().storage.from("photos").list(folder, { limit: 100 });
     if (listErr) throw new HttpError(500, "Der Upload konnte nicht vorbereitet werden.", listErr.message);
     const existing = (objects ?? []).filter((o) => o.name.startsWith(prefix)).length;
-    const max = kind === "material" ? MAX_MATERIAL : MAX_SOLUTION_PER_ROUND;
-    if (existing >= max + 3) throw new HttpError(409, "Das sind genug Fotos für diese Einheit.");
-    const { count: confirmed } = await db()
-      .from("session_photos")
-      .select("id", { count: "exact", head: true })
-      .eq("session_id", session.id)
-      .eq("kind", kind)
-      .filter("round", round === null ? "is" : "eq", round === null ? null : round);
-    if ((confirmed ?? 0) >= max) throw new HttpError(409, kind === "material" ? `${max} Fotos sind das Maximum für eine Einheit – das reicht dicke! Mach mit den Fotos weiter, die du schon hast.` : `Mehr als ${max} Fotos gehen hier nicht.`);
+    const max = LIMITS[kind];
+    // angefangene, nie bestätigte Uploads (Abbrüche) großzügig zulassen, aber nicht unbegrenzt
+    if (existing >= max * 2 + 3) throw new HttpError(409, `Hier wurden schon ${existing} Fotos hochgeladen – das reicht.`);
+    // bestätigte Fotos genau dieses Zwecks zählen (Einheit bzw. Aufgabe + Versuch)
+    let q = db().from("session_photos").select("id", { count: "exact", head: true }).eq("session_id", session.id).eq("kind", kind);
+    q = round === null ? q.is("round", null) : q.eq("round", round);
+    q = taskIdx === null ? q.is("task_idx", null) : q.eq("task_idx", taskIdx);
+    const { count: confirmed } = await q;
+    const tooMany = limitMessage(purpose, confirmed ?? 0);
+    if (tooMany) throw new HttpError(409, tooMany);
 
     const path = `${folder}/${prefix}${existing + 1}.jpg`;
     const { data, error } = await db().storage.from("photos").createSignedUploadUrl(path);
@@ -95,6 +96,7 @@ export default async function handler(req: Request, body: Record<string, unknown
       family_id: caller.profile.family_id,
       kind,
       round,
+      task_idx: taskIdx,
       storage_path: path,
       width: info.width,
       height: info.height,

@@ -169,3 +169,22 @@ Wo SPEC.md etwas offenlässt, steht hier die gewählte Lösung mit Begründung. 
 106. **Aura** wie für eine Einheit, nur mit eingeschaltetem Aura Farming. Der Betrag steht in `family_settings.stars_other`, leer = `stars_per_unit`; einstellbar unter Einstellungen. Erreicht der Eintrag das Wochenziel, gibt es auch den Wochenziel-Bonus. Neue Buchungsart `other`; die Buchungen verweisen über `star_ledger.other_learning_id` auf den Eintrag.
 107. **Schreiben nur über den Server:** Das Kind legt Einträge über die Route `other_learning` an. Die Edge Function prüft und ruft `book_other_learning` (SQL, nur `service_role`, Sperre pro Kind, prüft Tag und Doppel unter der Sperre). `authenticated` hat auf der Tabelle nur `select` (RLS: das Kind sieht seine eigenen Einträge, Eltern die der Familie). Ändern und Löschen kann niemand. Damit „legt das Kind nur eigene Einträge an“, ohne die Verdienstlogik in den Client zu holen.
 108. **Zurücknehmen** (`revoke_other_learning`, nur Eltern, die das Kind verwalten, idempotent): Status `revoked`, und alles, was der Eintrag gebracht hat (Tag und ggf. Wochenziel), wird mit **einer** Gegenbuchung `other_revoke` am Tag des Eintrags ausgeglichen. Gelöscht wird nichts. „+X Aura diese Woche“ rechnet die Gegenbuchung mit. Tabelle in `backup_dump` und im Wiederherstellungstest; RLS-Tests in `rls_test.sql`.
+
+## Aufgaben nacheinander, Notizblock (7.12.2026)
+
+109. **Eine Aufgabe nach der anderen, sofortige Rückmeldung.** Neue Route `task` (`state`, `hint`, `check`). Pro „Prüfen“ gibt es einen KI-Aufruf mit `MODEL_QUICK` (`kind: "quick"`, Aufwand niedrig) für genau diese Aufgabe; die Regeln stehen in `_shared/task_step.ts` (getestet).
+    - **Ablauf:** richtig → weiter. Erster Versuch falsch → Hinweis, zweiter Versuch. Zweiter Versuch falsch oder festgesteckt (`isStuckAnswer`) → die bestehende ausführliche Hilfe (`routes/help.ts`) an dieser Aufgabe.
+    - **Musterlösung** (`solutionVisible`): erst nach dem letzten Versuch der Aufgabe, also im zweiten Versuch richtig oder nach Abschluss der Hilfe. Vorher steht sie in keiner Antwort.
+    - **Zusammenfassung:** Die Einheit wird erst `tasks_done`, wenn bei keiner Aufgabe mehr Hilfe aussteht (`needsHelp`), sonst ließe sich die Hilfe überspringen.
+    - **Zwischenstand** liegt vollständig in `session_tasks` und `task_help`. Nach dem Neuladen zeigt die App die erste noch nicht fertige Aufgabe.
+    - **„Tipp zeigen“** wird pro Aufgabe gespeichert (`session_tasks.hint_shown`, auch in der View `session_tasks_public`); `hints_used` der Einheit zählt diese Aufgaben.
+    - Die alte Sammel-Korrektur `grade` bleibt für ältere App-Stände bestehen.
+110. **Rechenweg-Foto nicht mehr Pflicht; Foto-Grenzen pro Zweck.**
+    - `photo_required_subjects` wird nicht mehr ausgewertet; die Spalte bleibt, das Feld in den Einstellungen ist weg. Pro Aufgabe gibt es freiwillig „Rechenweg zeigen (Foto)“.
+    - `session_photos` hat jetzt `task_idx` und die Art `scratch`; der Check `photo_purpose` ersetzt `round_only_for_solution`.
+    - Grenzen (`_shared/photo_limits.ts`, getestet), jeweils mit eigenem Dateipräfix und der tatsächlichen Zahl in der Meldung: 20 Stoff-Fotos pro Einheit, 4 Rechenweg-Fotos pro Aufgabe und Versuch, 3 Notizblock-Stände pro Aufgabe und Versuch.
+    - **Ursache des Fehlers „Mehr als 4 Fotos“:** Nach einer gescheiterten Korrektur lud die App beim nächsten Versuch alle Fotos erneut hoch, und die bestätigten Fotos zählten doppelt. Jetzt merkt sich die App pro Foto, ob es schon hochgeladen ist.
+111. **Notizblock:** eine Canvas-Fläche mit Pointer Events (Finger, Maus, Apple Pencil, `getCoalescedEvents` für glatte Linien) und `touch-action: none`, damit die Seite beim Zeichnen nicht scrollt.
+    - **Speicherung:** Striche in logischen Koordinaten (Breite 1000), so bleibt die Zeichnung beim Aufziehen, im Vollbild und beim Drehen gleich. Gespeichert wird im Gerät (`localStorage`, pro Einheit und Aufgabe), daher überlebt die Zeichnung das Neuladen; auf ein anderes Gerät wandert sie nicht.
+    - **Beim Prüfen:** Steht etwas auf dem Block und hat sich seit dem letzten Hochladen etwas geändert, wird er als JPEG (weiß, mit Raster) ohne Metadaten hochgeladen, Art `scratch` mit Aufgabe und Versuch, und der KI mitgegeben. Die KI bezieht den Weg in den Kommentar ein, bewertet aber das Ergebnis.
+    - **Anzeige:** Eltern sehen den Notizblock in der Einheit bei der Aufgabe, das Kind im Heft.

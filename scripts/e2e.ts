@@ -157,8 +157,7 @@ const sol = await parent.rpc("parent_session_tasks", { p_session: sid });
 check(!sol.error && (sol.data as unknown[]).length === 4, "Eltern sehen Musterlösungen");
 const solutions = (sol.data as { idx: number; solution: string }[]);
 
-const noPhoto = await api(kid, "grade", { session_id: sid, round: 1, answers: solutions.map((s) => ({ idx: s.idx, answer: "1" })) });
-check(noPhoto.status === 400, "Mathe ohne Rechenweg-Foto wird nicht korrigiert");
+// Rechenweg-Foto ist seit 7.12.2026 nicht mehr Pflicht (DECISIONS 110)
 check((await upload(kid, sid, weg, "solution", 1)).status === 200, "Rechenweg-Foto Runde 1");
 
 // Antworten: Lösungstext (Kurzform vor erstem Komma/Leerzeichen-Satz) für 1–3, absichtlich falsch für 4

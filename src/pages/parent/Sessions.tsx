@@ -135,6 +135,7 @@ interface Photo {
   id: string;
   kind: string;
   round: number | null;
+  task_idx: number | null;
   storage_path: string;
   url?: string;
 }
@@ -155,7 +156,7 @@ function SessionDetail({ children, myId }: { children: Child[]; myId: string }) 
         supabase.from("sessions").select("*").eq("id", id).maybeSingle(),
         supabase.from("session_messages").select("role, content").eq("session_id", id).order("created_at"),
         supabase.rpc("parent_session_tasks", { p_session: id }),
-        supabase.from("session_photos").select("id, kind, round, storage_path").eq("session_id", id).order("created_at"),
+        supabase.from("session_photos").select("id, kind, round, task_idx, storage_path").eq("session_id", id).order("created_at"),
         supabase.from("task_help").select("task_idx, topic, reason, status, explanations, checks").eq("session_id", id),
       ]);
       setHelps((hl ?? []) as ParentHelp[]);
@@ -174,7 +175,9 @@ function SessionDetail({ children, myId }: { children: Child[]; myId: string }) 
   if (!s) return <p className="muted">Lädt …</p>;
   const name = children.find((c) => c.id === s.child_id)?.display_name ?? "";
   const material = photos.filter((p) => p.kind === "material");
-  const solution = photos.filter((p) => p.kind === "solution");
+  // alte Rechenweg-Fotos pro Runde (ohne Aufgabe); neue hängen an der Aufgabe (Rechenweg und Notizblock)
+  const solution = photos.filter((p) => p.kind === "solution" && p.task_idx === null);
+  const ofTask = (idx: number, kind: string) => photos.filter((p) => p.task_idx === idx && p.kind === kind);
 
   return (
     <>
@@ -210,6 +213,12 @@ function SessionDetail({ children, myId }: { children: Child[]; myId: string }) 
               {t.answer_2 && <div className="small">2. Versuch: {t.answer_2} {t.correct_2 ? "✓" : "✗"}</div>}
               {t.comment_2 && <div className="hand">{t.comment_2}</div>}
               <div className="small muted">Lösung: {t.solution}</div>
+              {ofTask(t.idx, "scratch").length > 0 && (
+                <div className="small" data-testid="parent-scratch"><strong>Notizblock:</strong><PhotoRow photos={ofTask(t.idx, "scratch")} onOpen={setBig} label="Notizblock" /></div>
+              )}
+              {ofTask(t.idx, "solution").length > 0 && (
+                <div className="small"><strong>Rechenweg:</strong><PhotoRow photos={ofTask(t.idx, "solution")} onOpen={setBig} /></div>
+              )}
               {helps.filter((h) => h.task_idx === t.idx).map((h) => <HelpDetails key={h.task_idx} help={h} />)}
             </div>
           );
@@ -232,12 +241,12 @@ function SessionDetail({ children, myId }: { children: Child[]; myId: string }) 
   );
 }
 
-function PhotoRow({ photos, onOpen }: { photos: Photo[]; onOpen: (u: string) => void }) {
+function PhotoRow({ photos, onOpen, label = "Foto" }: { photos: Photo[]; onOpen: (u: string) => void; label?: string }) {
   if (!photos.length) return <p className="muted small">Keine.</p>;
   return (
     <div className="thumbs">
       {photos.map((p, i) => (
-        <button key={p.id} type="button" className="thumb" onClick={() => p.url && onOpen(p.url)} aria-label={`Foto ${i + 1} groß anzeigen`}>
+        <button key={p.id} type="button" className="thumb" onClick={() => p.url && onOpen(p.url)} aria-label={`${label} ${i + 1} groß anzeigen`}>
           {p.url ? <img src={p.url} alt="" /> : "…"}
         </button>
       ))}

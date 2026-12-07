@@ -33,6 +33,12 @@ export async function prepareImage(file: File): Promise<PreparedImage> {
   return { blob, width, height, previewUrl: URL.createObjectURL(blob) };
 }
 
+/** Fertiges JPEG (z. B. Notizblock) wie ein Foto behandeln: Metadaten entfernen (WebKit schreibt Exif). */
+export async function prepareJpeg(jpeg: Blob, width: number, height: number): Promise<PreparedImage> {
+  const blob = await withoutMetadata(jpeg);
+  return { blob, width, height, previewUrl: "" };
+}
+
 /** Metadaten-Segmente entfernen; lässt sich die Datei nicht lesen, bleibt sie, wie sie ist (der Server prüft ohnehin). */
 async function withoutMetadata(jpeg: Blob): Promise<Blob> {
   const cleaned = stripJpegMetadata(new Uint8Array(await jpeg.arrayBuffer()));
@@ -43,10 +49,11 @@ async function withoutMetadata(jpeg: Blob): Promise<Blob> {
 export async function uploadPhoto(
   sessionId: string,
   img: PreparedImage,
-  kind: "material" | "solution",
+  kind: "material" | "solution" | "scratch",
   round?: 1 | 2,
+  taskIdx?: number,
 ): Promise<string> {
-  const signed = await api<{ path: string; token: string }>("upload_url", { action: "sign", session_id: sessionId, kind, round });
+  const signed = await api<{ path: string; token: string }>("upload_url", { action: "sign", session_id: sessionId, kind, round, task_idx: taskIdx });
   const { error } = await supabase.storage.from("photos").uploadToSignedUrl(signed.path, signed.token, img.blob, {
     contentType: "image/jpeg",
   });
@@ -56,6 +63,7 @@ export async function uploadPhoto(
     session_id: sessionId,
     kind,
     round,
+    task_idx: taskIdx,
     path: signed.path,
   });
   return confirmed.photo_id;

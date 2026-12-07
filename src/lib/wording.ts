@@ -125,3 +125,37 @@ export const OTHER_REVOKED = "zurückgenommen";
 export const OTHER_SAVED = "Stark, dass du drangeblieben bist – der Tag zählt! ✓";
 export const OTHER_NOTE_SHORT = "Schreib kurz in ein paar Wörtern, was du gemacht hast.";
 export const OTHER_DAY_TAKEN = "Für diesen Tag ist schon etwas eingetragen – der Tag zählt schon.";
+
+// ---------------------------------------------------------------- Aufgaben nacheinander (docs/DECISIONS.md 109)
+/** Kurzes Lob nach einer richtigen Antwort – abwechselnd, nie dasselbe zweimal hintereinander. */
+export const PRAISE = [
+  "Richtig! 🎯",
+  "Stark, genau so! 💪",
+  "Super gemacht! ⭐",
+  "Treffer! ✓",
+  "Läuft bei dir! 🚀",
+  "Sauber gelöst! 👏",
+  "Yes, passt! ✨",
+  "Klasse! 🙌",
+];
+export const praiseFor = (n: number): string => PRAISE[((n % PRAISE.length) + PRAISE.length) % PRAISE.length];
+export const taskProgress = (n: number, of: number): string => `Aufgabe ${n} von ${of}`;
+export const TASK_CHECK = "Prüfen";
+export const TASK_NEXT = "Weiter";
+export const TASK_SECOND_TRY = "Zweiter Versuch – du schaffst das:";
+export const TASK_DONE_HELP = "mit Hilfe";
+export const TASK_SOLUTION = "Lösung";
+export const TASK_TO_SUMMARY = "Weiter zur Zusammenfassung";
+export const TASK_EMPTY = "Schreib eine Antwort – auch ein Versuch zählt. Wenn du nicht weiterkommst, tipp auf „Versteh ich nicht“.";
+export const SOLUTION_PHOTO_BUTTON = "Rechenweg zeigen (Foto)";
+export const SOLUTION_PHOTO_HINT = "Freiwillig: Wenn du eine Rückmeldung zu deinem Weg möchtest, fotografier ihn.";
+export const SCRATCH_BUTTON = "Notizblock";
+export const SCRATCH_TITLE = "Notizblock";
+export const SCRATCH_PEN = "Stift";
+export const SCRATCH_ERASER = "Radierer";
+export const SCRATCH_UNDO = "Rückgängig";
+export const SCRATCH_CLEAR = "Alles löschen";
+export const SCRATCH_FULL = "Vollbild";
+export const SCRATCH_SMALL = "Verkleinern";
+export const SCRATCH_CLOSE = "Notizblock zu";
+export const SCRATCH_NOTE = "Was du hier rechnest, schaut sich die KI beim Prüfen mit an.";

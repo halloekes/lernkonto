@@ -6,6 +6,7 @@ export const HELP_EMPATHY = "Verstehe, das nervt. Ich erklär’s dir in Ruhe.";
 export const HELP_PARENTS = "Das schauen wir uns am besten mit Mama oder Papa an – ich hab’s für sie markiert.";
 export const HELP_PRAISE = "Super, jetzt hast du’s! 💡";
 export const HELP_CHECK_WRONG = "Noch nicht ganz – kein Problem. Ich erklär’s dir anders.";
+export const HELP_OPEN_HINT = "Schau dir erst die Erklärung an – dann geht’s weiter.";
 
 // Zusammenfassung (docs/DECISIONS.md 101)
 export const SUMMARY_ACCEPTED = "Danke dir – schön, dass du’s in eigenen Worten aufgeschrieben hast! ✓";

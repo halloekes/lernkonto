@@ -475,3 +475,40 @@ label.radio { display: flex; align-items: center; gap: 8px; font-weight: 400; ma
 label.radio input[type="radio"] { width: 20px; height: 20px; margin: 0; flex: none; }
 .other-entry { gap: 8px; flex-wrap: wrap; margin: 4px 0; }
 .other-card { padding-top: 10px; padding-bottom: 10px; }
+
+/* Aufgaben nacheinander (docs/DECISIONS.md 109) */
+.task-progress { margin: 0 0 12px; }
+.task-progress .dots { display: flex; gap: 6px; list-style: none; margin: 8px 0 0; padding: 0; }
+.task-progress .dots li { flex: 1; height: 8px; border-radius: 4px; background: var(--line); }
+.task-progress .dots li.now { background: var(--accent); }
+.task-progress .dots li.ok { background: var(--ok); }
+.task-progress .dots li.helped { background: #e9b949; }
+.done-tasks { margin: 0 0 8px; }
+.done-task { border-bottom: 1px dashed var(--line); padding: 6px 0; }
+.done-task summary { cursor: pointer; }
+.current-task { border-bottom: 0; }
+.task-feedback { margin: 10px 0; padding: 10px 12px; border-radius: var(--radius); border: 2px solid var(--line); }
+.task-feedback.right { border-color: var(--ok); }
+.task-feedback.wrong { border-color: #e9b949; }
+.solution-box { margin: 10px 0; padding: 10px 12px; border-radius: var(--radius); background: var(--page); border: 1px solid var(--line); white-space: pre-wrap; }
+.task-tools { gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.small-button { padding: 6px 12px; font-size: 0.95rem; }
+
+/* Notizblock (docs/DECISIONS.md 111) */
+.scratchpad { margin: 10px 0; }
+.scratch-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; align-items: center; }
+.scratch-tools button { padding: 6px 10px; font-size: 0.9rem; background: #fff; color: var(--ink); border: 1px solid var(--line); }
+.scratch-tools button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 700; }
+.scratch-tools .spacer { flex: 1; }
+.scratch-paper {
+  position: relative; background-color: #fff; border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
+  background-image: linear-gradient(#e3e9f3 1px, transparent 1px), linear-gradient(90deg, #e3e9f3 1px, transparent 1px);
+}
+.scratch-paper canvas { display: block; width: 100%; height: 100%; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: crosshair; }
+.scratch-paper canvas.erasing { cursor: cell; }
+.scratch-grip { height: 22px; display: flex; align-items: center; justify-content: center; cursor: ns-resize; touch-action: none; color: var(--muted); user-select: none; }
+.scratchpad.full {
+  position: fixed; inset: 0; z-index: 50; margin: 0; padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
+  background: var(--page, #fff); display: flex; flex-direction: column;
+}
+.scratchpad.full .scratch-paper { flex: 1; }

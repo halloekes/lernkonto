@@ -10,6 +10,7 @@ import { afterAgain, afterCheck, isResolved, isStuckAnswer, MAX_EXPLANATIONS, ty
 import { loadPersistentTopics } from "../../_shared/memory.ts";
 import { HELP_CHECK_WRONG, HELP_PARENTS, HELP_PRAISE } from "../../_shared/wording.ts";
 import { notifyParents } from "../../_shared/notify.ts";
+import { needsHelp } from "../../_shared/task_step.ts";
 
 interface TaskRow {
   idx: number;
@@ -180,9 +181,14 @@ async function resolveTask(session: SessionRow, task: TaskRow, ok: boolean, comm
   }
   // Alle Aufgaben erledigt? Dann weiter zur Zusammenfassung
   if (session.status === "started") {
-    const { data } = await db().from("session_tasks").select("correct_1, correct_2").eq("session_id", session.id);
-    const rows = (data ?? []) as { correct_1: boolean | null; correct_2: boolean | null }[];
-    if (rows.length && rows.every(isResolved)) await db().from("sessions").update({ status: "tasks_done" }).eq("id", session.id).eq("status", "started");
+    const [{ data }, { data: hs }] = await Promise.all([
+      db().from("session_tasks").select("idx, correct_1, correct_2, answer_1").eq("session_id", session.id),
+      db().from("task_help").select("task_idx, status").eq("session_id", session.id),
+    ]);
+    const helpOf = new Map(((hs ?? []) as { task_idx: number; status: HelpStatus }[]).map((h) => [h.task_idx, h.status]));
+    const rows = (data ?? []) as { idx: number; correct_1: boolean | null; correct_2: boolean | null; answer_1: string | null }[];
+    // erst fertig, wenn bei keiner Aufgabe mehr Hilfe aussteht (Aufgaben nacheinander, docs/DECISIONS.md 109)
+    if (rows.length && rows.every((r) => isResolved(r) && !needsHelp(r, helpOf.get(r.idx) ?? null))) await db().from("sessions").update({ status: "tasks_done" }).eq("id", session.id).eq("status", "started");
   }
 }
 

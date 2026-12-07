@@ -27,6 +27,16 @@ function answerJson(r: Req): unknown {
     return { thema: "Plusrechnen", sorge: false, erklaerung: `Erklärung ${n}: Verstehe, das nervt. Ich erklär’s dir in Ruhe. Beim Plusrechnen zählst du weiter. Beispiel: 6 + 2 – du startest bei 6 und zählst zwei weiter: 7, 8. Also ist 6 + 2 = 8.` };
   }
   if ("loesung" in props && "frage" in props) return { frage: "Prüfaufgabe: Was ist 4 + 4?", loesung: "8" };
+  // Eine Aufgabe prüfen (routes/task.ts): richtig, wenn die Antwort der Musterlösung entspricht. Mit Bild
+  // (Notizblock/Rechenweg) erwähnt der Kommentar den Weg – so prüft der Test, dass das Bild bei der KI ankommt.
+  if ("richtig" in props && "kommentar" in props && !("ergebnisse" in props)) {
+    const msg = r.messages?.map((m) => text(m.content)).join("\n") ?? "";
+    const sol = /Musterlösung \(nur für dich, NICHT verraten\): ([^\\]*?)\\n/.exec(msg)?.[1]?.trim();
+    const ans = /Antwort des Kindes: <kind>([^<]*)<\/kind>/.exec(msg)?.[1]?.trim();
+    const img = msg.includes('"type":"image"');
+    const ok = !!sol && ans === sol;
+    return { richtig: ok, kommentar: (img ? "Ich sehe deinen Weg auf dem Notizblock. " : "") + (ok ? "" : "Schau nochmal genau hin."), sorge: /TESTSORGE/.test(ans ?? "") };
+  }
   if ("richtig" in props && !("ergebnisse" in props)) {
     const ans = /Antwort des Kindes: <kind>([^<]*)<\/kind>/.exec(r.messages?.map((m) => String(m.content)).join("\n") ?? "")?.[1]?.trim();
     return { richtig: ans === "8" };

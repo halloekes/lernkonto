@@ -12,8 +12,8 @@ import { Confetti } from "../../components/Confetti";
 import { TeamCard } from "../../components/TeamCard";
 import { callName, newStickers, type Progress, type Stars } from "../../lib/progress";
 import { SORGE_TEXT } from "../../lib/care";
-import { auraBadge, auraPlus, HELP_BUTTON, HELP_OPEN_HINT } from "../../lib/wording";
-import { TaskHelp, type Help } from "../../components/TaskHelp";
+import { auraBadge, auraPlus } from "../../lib/wording";
+import { TaskSteps } from "./TaskSteps";
 import { AutoTextarea } from "../../components/AutoTextarea";
 
 type Step = "stoff" | "erklaerung" | "aufgaben" | "zusammenfassung" | "fertig" | "sorge" | "beendet";
@@ -30,19 +30,6 @@ interface SessionRow {
 interface Msg {
   role: "user" | "assistant";
   content: string;
-}
-
-interface Task {
-  idx: number;
-  question: string;
-  hint: string;
-  answer_1: string | null;
-  correct_1: boolean | null;
-  comment_1: string | null;
-  answer_2: string | null;
-  correct_2: boolean | null;
-  comment_2: string | null;
-  solution?: string;
 }
 
 interface CompleteResult {
@@ -77,8 +64,6 @@ export default function Unit({ profile }: { profile: Profile }) {
   const [session, setSession] = useState<SessionRow | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [streaming, setStreaming] = useState(false);
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [photoSubjects, setPhotoSubjects] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [result, setResult] = useState<CompleteResult | null>(null);
@@ -92,12 +77,6 @@ export default function Unit({ profile }: { profile: Profile }) {
     setFreshStickers(newStickers(result.progress.stickers.filter((s) => s.earned).map((s) => s.id), `stickers:${profile.id}`));
   }, [result, profile.id]);
   const startedExplain = useRef(false);
-
-  // Einstellungen: in welchen Fächern ist ein Foto vom Rechenweg Pflicht?
-  useEffect(() => {
-    supabase.from("family_settings").select("photo_required_subjects").maybeSingle()
-      .then(({ data }) => setPhotoSubjects((data?.photo_required_subjects as string[]) ?? []));
-  }, []);
 
   const runExplain = useCallback(async (sessionId: string, question?: string) => {
     setError("");
@@ -138,12 +117,11 @@ export default function Unit({ profile }: { profile: Profile }) {
       if (s.status === "abandoned") return setStep("beendet");
       const [{ data: msgs }, { data: t }] = await Promise.all([
         supabase.from("session_messages").select("role, content").eq("session_id", id).order("created_at"),
-        supabase.from("session_tasks_public").select("*").eq("session_id", id).order("idx"),
+        supabase.from("session_tasks_public").select("idx").eq("session_id", id).order("idx"),
       ]);
       const m = (msgs ?? []) as Msg[];
       // Der erste Nutzer-Eintrag ist die technische Einleitung – nur Nachfragen anzeigen
       setMessages(m.filter((x, i) => !(i === 0 && x.role === "user")).map((x) => ({ ...x, content: x.content.replace(/^Nachfrage: <kind>|<\/kind>$/g, "") })));
-      setTasks((t ?? []) as Task[]);
       if (s.status === "completed") return setStep("fertig");
       if (s.status === "tasks_done") return setStep("zusammenfassung");
       if ((t ?? []).length) return setStep("aufgaben");
@@ -163,7 +141,6 @@ export default function Unit({ profile }: { profile: Profile }) {
     navigate("/");
   }
 
-  const needsPhoto = session ? photoSubjects.some((x) => x.toLowerCase() === session.subject.toLowerCase()) : false;
   const stepIndex = STEP_LABELS.findIndex(([s]) => s === step);
 
   return (
@@ -211,11 +188,8 @@ export default function Unit({ profile }: { profile: Profile }) {
       )}
 
       {step === "aufgaben" && session && (
-        <TasksStep
+        <TaskSteps
           sessionId={session.id}
-          tasks={tasks}
-          setTasks={setTasks}
-          needsPhoto={needsPhoto}
           setError={setError}
           setBusy={setBusy}
           onFlagged={() => setStep("sorge")}
@@ -480,228 +454,6 @@ function ExplainStep(props: {
       )}
     </div>
   );
-}
-
-// ---------------------------------------------------------------- Schritt 3: Aufgaben
-
-function TasksStep(props: {
-  sessionId: string;
-  tasks: Task[];
-  setTasks: (t: Task[]) => void;
-  needsPhoto: boolean;
-  setError: (s: string) => void;
-  setBusy: (s: string) => void;
-  onFlagged: () => void;
-  onDone: () => void;
-}) {
-  const { tasks, sessionId } = props;
-  const [answers, setAnswers] = useState<Record<number, string>>({});
-  const [hints, setHints] = useState<Set<number>>(new Set());
-  const [photos, setPhotos] = useState<PreparedImage[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [finished, setFinished] = useState(false);
-  // Ausführliche Hilfe: Verlauf pro Aufgabe, Aufgaben, für die Hilfe ansteht, laufende Anfrage
-  const [helps, setHelps] = useState<Record<number, Help>>({});
-  const [helpQueue, setHelpQueue] = useState<number[]>([]);
-  const [helpBusy, setHelpBusy] = useState<{ idx: number; kind: "" | "explain" | "check" | "answer" }>({ idx: 0, kind: "" });
-  const [helpMsg, setHelpMsg] = useState<Record<number, string>>({});
-
-  const helpOpen = (idx: number) => {
-    const h = helps[idx];
-    return (!!h && (h.status === "explaining" || h.status === "checking")) || (helpQueue.includes(idx) && !h);
-  };
-  const anyHelpOpen = tasks.some((t) => helpOpen(t.idx));
-  const round: 1 | 2 = tasks.length && tasks.every((t) => t.correct_1 !== null) ? 2 : 1;
-  const due = (round === 1 ? tasks.filter((t) => t.correct_1 === null) : tasks.filter((t) => t.correct_1 === false && t.correct_2 === null))
-    .filter((t) => !helps[t.idx] && !helpQueue.includes(t.idx));
-  const allDone = tasks.length > 0 && tasks.every(isResolved);
-
-  useEffect(() => {
-    if (tasks.length) return;
-    setLoading(true);
-    props.setBusy("Aufgaben werden erstellt …");
-    api<{ tasks: Task[]; flagged?: boolean }>("generate_tasks", { session_id: sessionId })
-      .then((r) => {
-        if (r.flagged) props.onFlagged();
-        else props.setTasks(r.tasks);
-      })
-      .catch((e) => props.setError(e.message))
-      .finally(() => {
-        setLoading(false);
-        props.setBusy("");
-      });
-  }, [sessionId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // vorhandene Hilfe-Verläufe laden (z. B. nach Neuladen)
-  useEffect(() => {
-    api<{ helps: Help[] }>("help", { action: "list", session_id: sessionId })
-      .then((r) => setHelps(Object.fromEntries(r.helps.map((h) => [h.idx, h]))))
-      .catch(() => undefined);
-  }, [sessionId]);
-
-  async function reloadTasks() {
-    const { data } = await supabase.from("session_tasks_public").select("*").eq("session_id", sessionId).order("idx");
-    if (data) props.setTasks((data as Task[]).map((x) => ({ ...tasks.find((t) => t.idx === x.idx), ...x })));
-  }
-
-  async function helpCall(idx: number, action: "start" | "again" | "got_it" | "answer", kind: "explain" | "check" | "answer", answer?: string) {
-    props.setError("");
-    setHelpBusy({ idx, kind });
-    try {
-      const r = await api<{ help: Help; outcome?: string; message?: string }>("help", { action, session_id: sessionId, idx, answer });
-      setHelps((hs) => ({ ...hs, [idx]: r.help }));
-      setHelpMsg((m) => ({ ...m, [idx]: r.message ?? "" }));
-      setHelpQueue((q) => q.filter((i) => i !== idx));
-      if (r.help.status === "understood" || r.help.status === "parents") await reloadTasks();
-    } catch (err) {
-      props.setError((err as Error).message);
-      if (action === "start") setHelpQueue((q) => q.filter((i) => i !== idx));
-    } finally {
-      setHelpBusy({ idx: 0, kind: "" });
-    }
-  }
-
-  // Hilfe, die ansteht (festgesteckt oder zweimal falsch), nacheinander starten
-  const nextQueued = helpQueue.find((i) => !helps[i]);
-  useEffect(() => {
-    if (nextQueued === undefined || helpBusy.kind) return;
-    if (tasks.some((t) => helps[t.idx] && (helps[t.idx].status === "explaining" || helps[t.idx].status === "checking"))) return;
-    helpCall(nextQueued, "start", "explain");
-  }, [nextQueued, helpBusy.kind, helps]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  async function addPhotos(files: FileList | null) {
-    if (!files) return;
-    const list = Array.from(files).slice(0, 4 - photos.length);
-    for (const f of list) {
-      try {
-        const p = await prepareImage(f);
-        setPhotos((ps) => [...ps, p]);
-      } catch {
-        props.setError("Ein Foto konnte nicht gelesen werden.");
-      }
-    }
-  }
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    props.setError("");
-    if (anyHelpOpen) return props.setError(HELP_OPEN_HINT);
-    if (due.some((t) => !answers[t.idx]?.trim())) return props.setError("Bitte beantworte jede Aufgabe – auch ein Versuch zählt. Wenn du nicht weiterkommst, tipp auf „Versteh ich nicht“.");
-    if (props.needsPhoto && !photos.length && due.length) return props.setError("Lade ein Foto von deinem Rechenweg hoch.");
-    try {
-      for (let i = 0; i < photos.length; i++) {
-        props.setBusy(`Foto ${i + 1} von ${photos.length} wird hochgeladen …`);
-        await uploadPhoto(sessionId, photos[i], "solution", round);
-      }
-      props.setBusy("Wird korrigiert …");
-      const r = await api<{ results: Task[]; next: string; help?: number[]; flagged?: boolean }>("grade", {
-        session_id: sessionId,
-        round,
-        answers: due.map((t) => ({ idx: t.idx, answer: answers[t.idx] })),
-        hints_used: hints.size,
-      });
-      props.setTasks(r.results.map((x) => ({ ...tasks.find((t) => t.idx === x.idx)!, ...x })));
-      setAnswers({});
-      setPhotos([]);
-      if (r.help?.length) setHelpQueue((q) => [...q, ...r.help!.filter((i) => !q.includes(i) && !helps[i])]);
-      if (r.next === "summary") setFinished(true);
-      if (r.flagged) props.onFlagged();
-    } catch (err) {
-      props.setError((err as Error).message);
-    } finally {
-      props.setBusy("");
-    }
-  }
-
-  if (loading || !tasks.length) return <div className="page"><p className="muted">Aufgaben werden erstellt …</p></div>;
-
-  const canSubmit = !allDone && !finished && due.length > 0;
-  return (
-    <form className="page" onSubmit={submit}>
-      <h2>{round === 1 ? "Übungsaufgaben" : "Zweiter Versuch"}</h2>
-      {round === 2 && canSubmit && <p className="muted small">Versuch die Aufgaben mit „f“ noch einmal. Danach siehst du die Lösung.</p>}
-      {tasks.map((t) => {
-        const isDue = due.some((d) => d.idx === t.idx) && !allDone && !finished;
-        const final = t.correct_2 ?? t.correct_1;
-        const h = helps[t.idx];
-        const showHelp = !!h || helpQueue.includes(t.idx);
-        // Hilfe anbieten: offene Aufgabe oder (nach dem zweiten Versuch) falsch und noch ohne Hilfe
-        const offerHelp = !showHelp && (isDue || (final === false && !h));
-        const parents = h?.status === "parents";
-        return (
-          <div className="task" key={t.idx}>
-            {final !== null && !helpOpen(t.idx) && (
-              parents
-                ? <span className="mark later" aria-label="mit Mama oder Papa anschauen">💬</span>
-                : <span className="mark" aria-label={final ? "richtig" : "falsch"}>{final ? "✓" : "f"}</span>
-            )}
-            <div className="task-q">{t.idx}. {t.question}</div>
-            <ReadAloud text={t.question} label="Aufgabe vorlesen" />
-            {t.answer_1 && <div className="small">Deine Antwort: {t.answer_1}</div>}
-            {t.comment_1 && <div className="hand">{t.comment_1}</div>}
-            {t.answer_2 && <div className="small">Zweiter Versuch: {t.answer_2}</div>}
-            {t.comment_2 && !(h && (h.status === "understood" || h.status === "parents")) && <div className="hand">{t.comment_2}</div>}
-            {t.solution && <div className="small"><strong>Lösung:</strong> {t.solution}</div>}
-            {isDue && (
-              <>
-                {round === 1 && (hints.has(t.idx) ? (
-                  <p className="muted small">Tipp: {t.hint}</p>
-                ) : (
-                  <button type="button" className="link" onClick={() => setHints(new Set(hints).add(t.idx))}>Tipp zeigen</button>
-                ))}
-                <label htmlFor={`a${t.idx}`} className="sr-only">Antwort zu Aufgabe {t.idx}</label>
-                <AutoTextarea id={`a${t.idx}`} submitOnEnter value={answers[t.idx] ?? ""} placeholder="Deine Antwort"
-                  onChange={(e) => setAnswers({ ...answers, [t.idx]: e.target.value })} maxLength={500} autoComplete="off" />
-              </>
-            )}
-            {offerHelp && (
-              <button type="button" className="link help-button" disabled={!!helpBusy.kind || anyHelpOpen}
-                onClick={() => setHelpQueue((q) => [...q, t.idx])}>🤔 {HELP_BUTTON}</button>
-            )}
-            {showHelp && (
-              <TaskHelp
-                help={h ?? null}
-                busy={helpBusy.idx === t.idx ? helpBusy.kind : ""}
-                message={helpMsg[t.idx] ?? ""}
-                onAgain={() => helpCall(t.idx, "again", "explain")}
-                onGotIt={() => helpCall(t.idx, "got_it", "check")}
-                onAnswer={(a) => helpCall(t.idx, "answer", "answer", a)}
-              />
-            )}
-          </div>
-        );
-      })}
-
-      {anyHelpOpen ? (
-        <p className="muted small">{HELP_OPEN_HINT}</p>
-      ) : canSubmit ? (
-        <>
-          {props.needsPhoto && (
-            <>
-              <div style={{ fontWeight: 700, margin: "12px 0 4px" }}>Foto von deinem Rechenweg <span className="hint-label">(Pflicht in diesem Fach)</span></div>
-              <input id="solphotos" className="file-input" type="file" accept="image/*" multiple onChange={(e) => { addPhotos(e.target.files); e.target.value = ""; }} />
-              <label htmlFor="solphotos" className="button secondary file-button">📷 {photos.length ? "Noch ein Foto" : "Rechenweg fotografieren"}</label>
-              <div className="thumbs">
-                {photos.map((p, i) => (
-                  <div className="thumb" key={p.previewUrl}>
-                    <img src={p.previewUrl} alt={`Rechenweg ${i + 1}`} />
-                    <button type="button" className="remove" aria-label="Foto entfernen" onClick={() => setPhotos((ps) => ps.filter((_, j) => j !== i))}>×</button>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-          <p><button type="submit" className="block">Abgeben</button></p>
-        </>
-      ) : allDone || finished ? (
-        <p><button type="button" className="block" onClick={props.onDone}>Weiter zur Zusammenfassung</button></p>
-      ) : null}
-    </form>
-  );
-}
-
-function isResolved(t: { correct_1: boolean | null; correct_2: boolean | null }): boolean {
-  return t.correct_1 === true || t.correct_2 !== null;
 }
 
 // ---------------------------------------------------------------- Schritt 4: Zusammenfassung

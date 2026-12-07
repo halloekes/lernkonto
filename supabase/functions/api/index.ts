@@ -1,6 +1,6 @@
 // Eine Edge Function mit Routen: /functions/v1/api/<route>
 // Routen: session, upload_url, explain, generate_tasks, grade, complete, today, family_admin, backup_export,
-// sync_school, school_admin, blitz_start, blitz_finish, set_look, ai_usage, help, other_learning.
+// sync_school, school_admin, blitz_start, blitz_finish, set_look, ai_usage, help, other_learning, task.
 // verify_jwt ist aus, weil Ersteinrichtung und Backup ohne Nutzer-JWT laufen;
 // jede Route prüft ihre Berechtigung selbst (getCaller / Einmal-Code / Backup-Token).
 import { serve, HttpError } from "../_shared/http.ts";
@@ -19,6 +19,7 @@ import { blitzFinish, blitzStart } from "./routes/blitz.ts";
 import setLook from "./routes/set_look.ts";
 import aiUsage from "./routes/ai_usage.ts";
 import help from "./routes/help.ts";
+import task from "./routes/task.ts";
 import otherLearning from "./routes/other_learning.ts";
 
 type Handler = (req: Request, body: Record<string, unknown>) => Promise<Response>;
@@ -40,6 +41,7 @@ const routes: Record<string, Handler> = {
   set_look: setLook,
   ai_usage: aiUsage,
   help,
+  task,
   other_learning: otherLearning,
 };
 

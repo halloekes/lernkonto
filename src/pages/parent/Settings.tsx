@@ -181,7 +181,6 @@ function FamilySettings({ profile }: { profile: Profile }) {
       )}
       <h3>Sonstiges</h3>
       {field("exam_lead_days", "Prüfungsmodus ab … Tage vor einer Klassenarbeit")}
-      {field("photo_required_subjects", "Fächer mit Pflichtfoto vom Rechenweg", "(mit Komma getrennt)")}
       {field("daily_ai_call_limit", "KI-Anfragen pro Kind und Tag")}
       {error && <p className="error" role="alert">{error}</p>}
       {msg && <p className="success" role="status">{msg}</p>}
