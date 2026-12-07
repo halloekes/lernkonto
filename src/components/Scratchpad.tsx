@@ -23,7 +23,7 @@ export function Scratchpad({ value, onChange, onClose, idx }: Props) {
   const [tool, setTool] = useState<Tool>("pen");
   const [full, setFull] = useState(false);
   const [cssWidth, setCssWidth] = useState(0);
-  const drawing = useRef<{ id: number; stroke: Stroke } | null>(null);
+  const drawing = useRef<{ id: number; type: string; stroke: Stroke } | null>(null);
   const valueRef = useRef(value);
   valueRef.current = value;
 
@@ -73,31 +73,56 @@ export function Scratchpad({ value, onChange, onClose, idx }: Props) {
     return toLogical(e.clientX - r.left, e.clientY - r.top, r.width);
   }
 
-  function down(e: RPointerEvent<HTMLCanvasElement>) {
-    if (drawing.current) return; // nur ein Finger/Stift zeichnet
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    drawing.current = { id: e.pointerId, stroke: { tool, points: [point(e)] } };
-    paint();
-  }
-  function move(e: RPointerEvent<HTMLCanvasElement>) {
+  /** Gehört das Ereignis zum laufenden Strich? Finger über die Kennung; Maus und Stift gibt es nur einmal
+   *  (WebKit liefert bei Maus/Stift nicht immer dieselbe pointerId für down/move/up). */
+  function mine(e: { pointerId: number; pointerType: string }): boolean {
     const d = drawing.current;
-    if (!d || d.id !== e.pointerId) return;
-    e.preventDefault();
-    const events = typeof e.nativeEvent.getCoalescedEvents === "function" ? e.nativeEvent.getCoalescedEvents() : [];
-    for (const ev of events.length ? events : [e.nativeEvent]) d.stroke.points.push(point(ev));
-    paint();
+    if (!d) return false;
+    return d.id === e.pointerId || (e.pointerType !== "touch" && d.type === e.pointerType);
   }
-  function up(e: RPointerEvent<HTMLCanvasElement>) {
+  function commit() {
     const d = drawing.current;
-    if (!d || d.id !== e.pointerId) return;
+    if (!d) return;
     drawing.current = null;
     const next = addStroke(valueRef.current, d.stroke);
     // im Vollbild unterhalb gezeichnet: Fläche wächst mit
     const bottom = Math.max(...d.stroke.points.map((p) => p[1]));
     onChange(bottom + 40 > next.height ? { ...next, height: clampHeight(bottom + 80) } : next);
   }
+
+  function down(e: RPointerEvent<HTMLCanvasElement>) {
+    if (drawing.current) {
+      if (e.pointerType === "touch" && drawing.current.type === "touch") return; // nur ein Finger zeichnet
+      commit(); // verpasstes Loslassen (Maus/Stift): alten Strich abschließen
+    }
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    e.preventDefault();
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ohne Capture geht es auch */ }
+    drawing.current = { id: e.pointerId, type: e.pointerType, stroke: { tool, points: [point(e)] } };
+    paint();
+  }
+  function move(e: RPointerEvent<HTMLCanvasElement>) {
+    const d = drawing.current;
+    if (!d || !mine(e)) return;
+    e.preventDefault();
+    const events = typeof e.nativeEvent.getCoalescedEvents === "function" ? e.nativeEvent.getCoalescedEvents() : [];
+    for (const ev of events.length ? events : [e.nativeEvent]) d.stroke.points.push(point(ev));
+    paint();
+  }
+  function up(e: { pointerId: number; pointerType: string }) {
+    if (mine(e)) commit();
+  }
+
+  // Loslassen außerhalb der Fläche (ohne Capture) trotzdem mitbekommen
+  useEffect(() => {
+    const onUp = (e: PointerEvent) => up(e);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    return () => {
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+  });
 
   // Höhe aufziehen (Griff unten)
   const resizing = useRef<{ startY: number; startH: number } | null>(null);
@@ -136,6 +161,7 @@ export function Scratchpad({ value, onChange, onClose, idx }: Props) {
           onPointerMove={move}
           onPointerUp={up}
           onPointerCancel={up}
+          onLostPointerCapture={up}
           onContextMenu={(e) => e.preventDefault()}
         />
       </div>

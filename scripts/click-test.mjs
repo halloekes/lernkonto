@@ -705,7 +705,8 @@ try {
     check("Notizblock: Zeichnen mit Stift hinterlässt Striche, Seite bleibt stehen", inkBefore > 50 && (await page.evaluate(() => window.scrollY)) === scrollBefore, { inkBefore, scrollBefore });
     await page.click("button:has-text('Rückgängig')");
     const inkUndo = await ink();
-    check("Notizblock: Rückgängig nimmt den letzten Strich weg", inkUndo < inkBefore && inkUndo > 0, { inkBefore, inkUndo });
+    const stored = await page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith("scratch:")).map(([, v]) => JSON.parse(v).strokes.length));
+    check("Notizblock: Rückgängig nimmt den letzten Strich weg", inkUndo < inkBefore && inkUndo > 0 && stored.includes(1), JSON.stringify({ inkBefore, inkUndo, stored }));
     await shot(page, "56a-notizblock");
     // Höhe aufziehen
     // Griff erst in den sichtbaren Bereich holen (auf dem iPhone liegt er unter dem Rand)
