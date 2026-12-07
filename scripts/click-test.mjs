@@ -686,14 +686,28 @@ try {
     check("Notizblock: Zeichenfläche verhindert Scrollen (touch-action: none)", (await canvas.evaluate((c) => getComputedStyle(c).touchAction)) === "none");
     const box = await canvas.boundingBox();
     const scrollBefore = await page.evaluate(() => window.scrollY);
+    const strokes = () => page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith("scratch:")).map(([, v]) => JSON.parse(v).strokes.length)[0] ?? 0);
+    await page.evaluate(() => {
+      window.__pe = [];
+      for (const t of ["pointerdown", "pointerup", "pointercancel", "lostpointercapture"]) window.addEventListener(t, (e) => window.__pe.push(`${t}:${e.pointerType}:${e.pointerId}`), true);
+    });
+    // 1) Maus/Finger-Strich
     await page.mouse.move(box.x + 30, box.y + 40);
     await page.mouse.down();
     for (let i = 1; i <= 12; i++) await page.mouse.move(box.x + 30 + i * 15, box.y + 40 + (i % 2) * 25);
     await page.mouse.up();
-    await page.mouse.move(box.x + 60, box.y + 120);
-    await page.mouse.down();
-    await page.mouse.move(box.x + 200, box.y + 140);
-    await page.mouse.up();
+    const afterMouse = await strokes();
+    check("Notizblock: Strich mit Maus/Finger wird gespeichert", afterMouse === 1, JSON.stringify({ afterMouse, events: await page.evaluate(() => window.__pe) }));
+    // 2) Stift-Strich wie Apple Pencil (pointerType „pen“, eigene Kennung)
+    await page.evaluate(({ x, y }) => {
+      const c = document.querySelector("[data-testid=scratch-canvas]");
+      const ev = (type, dx, dy) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, pointerType: "pen", isPrimary: true, button: 0, buttons: type === "pointerup" ? 0 : 1, pressure: 0.5, clientX: x + dx, clientY: y + dy }));
+      ev("pointerdown", 0, 0);
+      for (let i = 1; i <= 8; i++) ev("pointermove", i * 15, 6 * i);
+      ev("pointerup", 120, 48);
+    }, { x: box.x + 60, y: box.y + 120 });
+    const afterPen = await strokes();
+    check("Notizblock: Strich mit Stift (Apple Pencil) wird gespeichert", afterPen === 2, JSON.stringify({ afterPen, events: await page.evaluate(() => window.__pe) }));
     const ink = () => page.evaluate(() => {
       const c = document.querySelector("[data-testid=scratch-canvas]");
       const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
@@ -705,8 +719,8 @@ try {
     check("Notizblock: Zeichnen mit Stift hinterlässt Striche, Seite bleibt stehen", inkBefore > 50 && (await page.evaluate(() => window.scrollY)) === scrollBefore, { inkBefore, scrollBefore });
     await page.click("button:has-text('Rückgängig')");
     const inkUndo = await ink();
-    const stored = await page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith("scratch:")).map(([, v]) => JSON.parse(v).strokes.length));
-    check("Notizblock: Rückgängig nimmt den letzten Strich weg", inkUndo < inkBefore && inkUndo > 0 && stored.includes(1), JSON.stringify({ inkBefore, inkUndo, stored }));
+    const stored = await strokes();
+    check("Notizblock: Rückgängig nimmt den letzten Strich weg", inkUndo < inkBefore && inkUndo > 0 && stored === 1, JSON.stringify({ inkBefore, inkUndo, stored }));
     await shot(page, "56a-notizblock");
     // Höhe aufziehen
     // Griff erst in den sichtbaren Bereich holen (auf dem iPhone liegt er unter dem Rand)
