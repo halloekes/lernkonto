@@ -790,15 +790,20 @@ try {
       await shot(page, "56b-kind-aura-karte-anders-gelernt");
       await nudge.click();
       await page.waitForSelector("#other-note");
-      const inView = await page.evaluate(() => {
-        const r = document.querySelector("[data-testid=other-learning]").getBoundingClientRect();
-        return r.top < window.innerHeight && r.bottom > 0;
-      });
+      // das Hinscrollen ist animiert: warten, bis das Eingabefeld im Bild ist
+      const inView = await page.waitForFunction(() => {
+        const r = document.querySelector("#other-note")?.getBoundingClientRect();
+        return !!r && r.top < window.innerHeight && r.bottom > 0;
+      }, null, { timeout: 5000 }).then(() => true).catch(() => false);
       check("Anders gelernt sichtbarer: Link öffnet das Formular und scrollt hin", inView);
       const y = page.locator("[data-testid=other-nudge-yesterday]");
       if (await y.count()) {
+        await page.waitForTimeout(800); // animiertes Scrollen ausklingen lassen, sonst trifft der Klick daneben
         await y.click();
-        check("Gestern-Hinweis: öffnet das Formular für gestern", await page.locator("input[name=other-day]").nth(1).isChecked());
+        const yOk = await page.waitForFunction(() => document.querySelectorAll("input[name=other-day]")[1]?.checked === true, null, { timeout: 5000 })
+          .then(() => true).catch(() => false);
+        check("Gestern-Hinweis: öffnet das Formular für gestern", yOk,
+          await page.evaluate(() => JSON.stringify([...document.querySelectorAll("input[name=other-day]")].map((i) => i.checked))));
       } else {
         console.log("     (gestern war kein Schultag – Gestern-Hinweis zu Recht nicht sichtbar)");
       }
@@ -906,8 +911,11 @@ try {
       await note.waitFor({ timeout: 15000 });
       check("Nachtragen: Kind bekommt beim Öffnen einen Hinweis", (await note.innerText()).includes("+30 Aura – von Elternteil A nachgetragen: Nachhilfe Mathe"), await note.innerText());
       await shot(page, "64-kind-aura-nachgetragen");
-      await note.locator("button:has-text('Super, danke!')").click();
-      await page.waitForTimeout(500);
+      // „gesehen“ wird im Hintergrund gespeichert: erst die Antwort abwarten, dann neu laden
+      await Promise.all([
+        page.waitForResponse((r) => r.url().includes("rpc/mark_aura_seen"), { timeout: 15000 }),
+        note.locator("button:has-text('Super, danke!')").click(),
+      ]);
       await page.reload();
       await page.waitForSelector("[data-testid=today-state]");
       check("Nachtragen: Hinweis nur einmal", (await page.locator("[data-testid=aura-notes]").count()) === 0);

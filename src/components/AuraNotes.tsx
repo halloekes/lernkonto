@@ -9,6 +9,11 @@ export interface AuraNote { id: string; date: string; stars: number; reason: str
 
 export function AuraNotes({ notes }: { notes: AuraNote[] }) {
   const [hidden, setHidden] = useState(false);
+  function seen() {
+    setHidden(true);
+    // Abfragen von supabase-js laufen erst mit then/await los
+    supabase.rpc("mark_aura_seen").then(() => undefined);
+  }
   if (hidden) return null;
   return (
     <section className="card aura-notes" aria-label="Nachgetragene Aura" data-testid="aura-notes">
@@ -18,7 +23,7 @@ export function AuraNotes({ notes }: { notes: AuraNote[] }) {
           <strong>{manualLine(n.stars, n.by, n.reason)}</strong> <span className="muted small">({shortDate(n.date)})</span>
         </p>
       ))}
-      <button type="button" className="secondary" onClick={() => { setHidden(true); void supabase.rpc("mark_aura_seen"); }}>{MANUAL_NOTE_OK}</button>
+      <button type="button" className="secondary" onClick={seen}>{MANUAL_NOTE_OK}</button>
     </section>
   );
 }
