@@ -8,11 +8,13 @@ import Sessions from "./Sessions";
 import Settings from "./Settings";
 import Accounts from "./Accounts";
 import ParentWishes from "./Wishes";
+import Aura from "./Aura";
 
 const TABS: [string, string][] = [
   ["", "Übersicht"],
   ["einheiten", "Einheiten"],
   ["wuensche", "Wünsche"],
+  ["aura", "Aura"],
   ["einstellungen", "Einstellungen"],
   ["konten", "Konten"],
 ];
@@ -72,6 +74,7 @@ export default function Parent({ profile }: { profile: Profile }) {
         <Route index element={<Overview children={children} />} />
         <Route path="einheiten/*" element={<Sessions children={children} myId={profile.id} />} />
         <Route path="wuensche" element={<ParentWishes profile={profile} children={children} />} />
+        <Route path="aura" element={<Aura children={children} />} />
         <Route path="einstellungen" element={<Settings profile={profile} children={children} onChanged={() => setReload((r) => r + 1)} />} />
         <Route path="konten" element={<Accounts profile={profile} children={children} onChanged={() => setReload((r) => r + 1)} />} />
       </Routes>

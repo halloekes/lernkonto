@@ -62,6 +62,8 @@ export default async function handler(req: Request, body: Record<string, unknown
       open_session: open ?? null,
       // „Anders gelernt“: für welche Tage noch möglich, und was heute/gestern eingetragen ist
       ...(await otherInfo(caller.userId, status.today)),
+      // von Eltern nachgetragene Aura, die das Kind noch nicht gesehen hat (kleiner Hinweis)
+      ...(opts.stars_enabled ? { aura_notes: await auraNotes(caller.userId).catch(() => []) } : {}),
       photo_required_subjects: settings.photo_required_subjects,
       school,
     });
@@ -109,4 +111,24 @@ async function otherInfo(childId: string, today: string) {
     other_options: otherOptions(today, learned, rows.map((r) => r.date as string)),
     other_entries: rows.filter((r) => r.status === "active"),
   };
+}
+
+/** Nachträge der Eltern (star_ledger 'manual'), die das Kind noch nicht gesehen hat; ohne zurückgenommene. */
+async function auraNotes(childId: string) {
+  const { data, error } = await db().from("star_ledger")
+    .select("id, date, stars, reason, by:profiles!star_ledger_created_by_fkey(display_name)")
+    .eq("child_id", childId).eq("kind", "manual").is("seen_at", null).order("created_at", { ascending: false }).limit(5);
+  if (error) throw error;
+  const rows = data ?? [];
+  if (!rows.length) return [];
+  const { data: rev } = await db().from("star_ledger").select("revokes").eq("child_id", childId).eq("kind", "manual_revoke")
+    .in("revokes", rows.map((r) => r.id as string));
+  const gone = new Set((rev ?? []).map((r) => r.revokes as string));
+  return rows.filter((r) => !gone.has(r.id as string)).map((r) => ({
+    id: r.id as string,
+    date: r.date as string,
+    stars: r.stars as number,
+    reason: r.reason as string,
+    by: (r.by as unknown as { display_name: string } | null)?.display_name ?? "",
+  }));
 }

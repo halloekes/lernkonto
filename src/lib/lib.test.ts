@@ -329,3 +329,23 @@ describe("Lob nach richtiger Antwort", () => {
     expect(PRAISE.length).toBeGreaterThanOrEqual(6);
   });
 });
+
+import { auraRulesPreview, manualLine, manualSaved, weeklyAura } from "./wording";
+describe("Aura-Regeln und Nachträge", () => {
+  const r = { stars_per_unit: 10, stars_other: null, stars_exam_bonus: 5, stars_week_goal: 20, stars_blitz_per_correct: 2, week_goal_days: 5 };
+  it("Wochenvorschau bei 5 Lerntagen: 5 × Lerntag + Wochenziel, Blitzrunde getrennt", () => {
+    expect(weeklyAura(r)).toEqual({ base: 70, blitzMax: 50 });
+    expect(auraRulesPreview(r)).toBe("So viel Aura gibt es ungefähr pro Woche bei 5 Lerntagen: 70 Aura, mit Blitzrunden bis zu 120.");
+    // Wochenziel mit 6 Tagen ist bei 5 Lerntagen nicht erreicht; ohne Blitz-Aura kein Zusatz
+    expect(auraRulesPreview({ ...r, week_goal_days: 6, stars_blitz_per_correct: 0 })).toBe("So viel Aura gibt es ungefähr pro Woche bei 5 Lerntagen: 50 Aura.");
+  });
+  it("Zeile im Aura-Verlauf des Kindes", () => {
+    expect(manualLine(30, "Papa", "Nachhilfe")).toBe("+30 Aura – von Papa nachgetragen: Nachhilfe");
+    expect(manualLine(5, "", "Referat")).toBe("+5 Aura – von deinen Eltern nachgetragen: Referat");
+  });
+  it("Bestätigung für die Eltern", () => {
+    expect(manualSaved(30, "added")).toBe("Nachgetragen: +30 Aura ✨. Der Tag zählt jetzt als Lerntag.");
+    expect(manualSaved(30, "already")).toContain("zählte schon");
+    expect(manualSaved(30, "no")).toBe("Nachgetragen: +30 Aura ✨.");
+  });
+});

@@ -21,6 +21,7 @@ import aiUsage from "./routes/ai_usage.ts";
 import help from "./routes/help.ts";
 import task from "./routes/task.ts";
 import otherLearning from "./routes/other_learning.ts";
+import auraManual from "./routes/aura_manual.ts";
 
 type Handler = (req: Request, body: Record<string, unknown>) => Promise<Response>;
 
@@ -43,6 +44,7 @@ const routes: Record<string, Handler> = {
   help,
   task,
   other_learning: otherLearning,
+  aura_manual: auraManual,
 };
 
 serve((req, body) => {

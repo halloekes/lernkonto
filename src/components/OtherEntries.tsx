@@ -34,7 +34,7 @@ export function OtherEntryLine({ row, canRevoke, onChanged, prefix }: {
         {prefix}{shortDate(row.date)}: {otherLine(row.kind, row.note)}
       </span>
       {revoked && <span className="muted"> ({OTHER_REVOKED})</span>}
-      {!revoked && canRevoke && (
+      {!revoked && canRevoke && row.kind !== "parent_added" && (
         <button type="button" className="link" onClick={revoke} disabled={busy}>{OTHER_REVOKE}</button>
       )}
       {err && <span className="error" role="alert">{err}</span>}

@@ -2,7 +2,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { supabase, type Profile } from "../../lib/supabase";
 import type { Child } from "./Parent";
-import { AURA, AURA_SYSTEM } from "../../lib/wording";
+import { Link } from "react-router-dom";
+import { AURA, AURA_RULES_TITLE, AURA_SYSTEM } from "../../lib/wording";
 import { CONSOLE_USAGE_URL } from "../../lib/aiUsage";
 import { MAX_RECIPIENTS, parseEmails } from "../../lib/notify";
 import { parsePriceRows, priceRows, type PriceRow, type PriceTable } from "../../lib/aiPrices";
@@ -12,18 +13,10 @@ interface S {
   exam_lead_days: number;
   photo_required_subjects: string[];
   daily_ai_call_limit: number;
-  stars_per_unit: number;
-  stars_other: number | null;
-  stars_exam_bonus: number;
-  stars_week_goal: number;
-  stars_blitz_per_correct: number;
-  week_goal_days: number;
   team_goal_enabled: boolean;
   team_goal_units: number;
   team_goal_reward: string | null;
 }
-
-const STAR_FIELDS = ["stars_per_unit", "stars_exam_bonus", "stars_week_goal", "stars_blitz_per_correct", "week_goal_days"] as const;
 
 export default function Settings({ profile, children, onChanged }: { profile: Profile; children: Child[]; onChanged: () => void }) {
   return (
@@ -101,10 +94,7 @@ function FamilySettings({ profile }: { profile: Profile }) {
         exam_lead_days: String(d.exam_lead_days),
         daily_ai_call_limit: String(d.daily_ai_call_limit),
         photo_required_subjects: d.photo_required_subjects.join(", "),
-        ...Object.fromEntries(STAR_FIELDS.map((k) => [k, String(d[k])])),
         team_goal_units: String(d.team_goal_units),
-        // leer = wie eine Einheit
-        stars_other: d.stars_other === null ? "" : String(d.stars_other),
         team_goal_reward: d.team_goal_reward ?? "",
       });
       setTeamOn(d.team_goal_enabled);
@@ -117,14 +107,7 @@ function FamilySettings({ profile }: { profile: Profile }) {
     setError("");
     if (!s) return;
     const ints = ["exam_lead_days", "daily_ai_call_limit"].map((k) => Number(form[k]));
-    const stars = STAR_FIELDS.map((k) => Number(form[k]));
-    if (ints.some((v) => !Number.isInteger(v) || v < 1) || stars.some((v) => !Number.isInteger(v) || v < 0)) {
-      return setError("Bitte prüf die Eingaben: nur ganze Zahlen.");
-    }
-    if (stars[4] < 1 || stars[4] > 7) return setError("Das Wochenziel liegt zwischen 1 und 7 Lerntagen.");
-    const otherRaw = (form.stars_other ?? "").trim();
-    const starsOther = otherRaw === "" ? null : Number(otherRaw);
-    if (starsOther !== null && (!Number.isInteger(starsOther) || starsOther < 0 || starsOther > 1000)) {
+    if (ints.some((v) => !Number.isInteger(v) || v < 1)) {
       return setError("Bitte prüf die Eingaben: nur ganze Zahlen.");
     }
     const teamUnits = Number(form.team_goal_units);
@@ -134,8 +117,6 @@ function FamilySettings({ profile }: { profile: Profile }) {
       exam_lead_days: ints[0],
       daily_ai_call_limit: ints[1],
       photo_required_subjects: form.photo_required_subjects.split(",").map((x) => x.trim()).filter(Boolean),
-      ...Object.fromEntries(STAR_FIELDS.map((k, i) => [k, stars[i]])),
-      stars_other: starsOther,
       team_goal_enabled: teamOn,
       team_goal_units: teamUnits,
       team_goal_reward: (form.team_goal_reward ?? "").trim() || null,
@@ -159,12 +140,7 @@ function FamilySettings({ profile }: { profile: Profile }) {
       <h2>Für die ganze Familie</h2>
       {!owner && <p className="muted small">Diese Werte kann nur das Hauptkonto der Familie ändern.</p>}
       <h3>{AURA_SYSTEM}</h3>
-      {field("week_goal_days", "Wochenziel: Lerntage pro Woche (Mo–So)")}
-      {field("stars_per_unit", `${AURA} pro Lerntag`)}
-      {field("stars_other", `${AURA} fürs „anders gelernt“ (Nachhilfe u. Ä.)`, "(leer = wie ein Lerntag mit Einheit)")}
-      {field("stars_exam_bonus", `Zusätzliche ${AURA} fürs Üben auf eine Klassenarbeit`)}
-      {field("stars_week_goal", `${AURA} fürs erreichte Wochenziel`)}
-      {field("stars_blitz_per_correct", `${AURA} pro richtiger Antwort in der Blitzrunde`, "(höchstens einmal pro Tag)")}
+      <p className="small">Alle {AURA}-Beträge und das Wochenziel stehen jetzt gesammelt unter <Link to="/eltern/aura">{AURA_RULES_TITLE}</Link>.</p>
       <h3>Teamziel</h3>
       <label className="row" style={{ fontWeight: 400 }}>
         <input type="checkbox" role="switch" data-option="team_goal_enabled" checked={teamOn} disabled={!owner} onChange={(e) => setTeamOn(e.target.checked)} />

@@ -75,6 +75,8 @@ export async function accountStatus(childId: string, settings: FamilySettings) {
     done_today: doneToday,
     // Was heute noch fehlt: done / started / none / free (Texte in src/lib/wording.ts)
     today_state: todayState({ doneToday, openSession: !!open.data, schoolDay: isSchoolDay(today, new Set(holidays)) }),
+    // War gestern ein Schultag? (für den Hinweis „Gestern Nachhilfe? Heute kannst du’s noch nachtragen.“)
+    yesterday_school: isSchoolDay(addDays(today, -1), new Set(holidays)),
     open_session_id: (open.data?.id as string | undefined) ?? null,
     // Aura-Form 0–100 % (reine Anzeige; dem Kind nur mit Aura Farming, siehe withoutAuraForm)
     aura_form: auraForm(today, learned.map((e) => e.date), holidays, (first.data?.date as string | undefined) ?? null),

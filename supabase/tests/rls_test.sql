@@ -1088,6 +1088,94 @@ begin
   select count(*) into n from public.other_learning where id = ol1 and status = 'revoked' and revoked_by = p_a2;
   if n <> 1 then raise exception 'FAIL: Eintrag nicht als zurückgenommen markiert (nichts gelöscht)'; end if; checks := checks + 1;
 
+  -- ================================================================ Aura-Regeln und Nachträge (star_ledger 'manual')
+  if has_function_privilege('authenticated', 'public.book_manual_aura(uuid, uuid, date, int, text, boolean, date, int)', 'execute')
+     or has_function_privilege('anon', 'public.book_manual_aura(uuid, uuid, date, int, text, boolean, date, int)', 'execute') then
+    raise exception 'FAIL: book_manual_aura für Nutzer ausführbar';
+  end if; checks := checks + 1;
+  if has_column_privilege('authenticated', 'public.family_settings', 'stars_per_unit', 'update')
+     or has_column_privilege('authenticated', 'public.family_settings', 'week_goal_days', 'update') then
+    raise exception 'FAIL: Aura-Beträge direkt änderbar (nur über set_aura_rules)';
+  end if; checks := checks + 1;
+  begin
+    perform public.book_manual_aura(c1, p_a2, current_date + 2, 10, 'Zukunft', false, current_date, 0);
+    raise exception 'FAIL: Nachtrag in der Zukunft gebucht';
+  exception when sqlstate 'P0004' then checks := checks + 1;
+  end;
+  -- Tag 40 zählt noch nicht: Lerntag wird angelegt; Tag 30 hat einen zurückgenommenen Eintrag des Kindes, Elternnachtrag geht trotzdem
+  jb := public.book_manual_aura(c1, p_a2, current_date - 40, 25, 'Nachhilfe Mathe', true, current_date - 40, 0);
+  r2 := (jb ->> 'id')::uuid;
+  if jb ->> 'learn' <> 'added' then raise exception 'FAIL: Lerntag nicht angelegt (%)', jb; end if; checks := checks + 1;
+  jb := public.book_manual_aura(c1, p_a2, current_date - 30, 5, 'Referat', true, current_date - 30, 0);
+  if jb ->> 'learn' <> 'added' then raise exception 'FAIL: Nachtrag auf Tag mit zurückgenommenem Eintrag (%)', jb; end if; checks := checks + 1;
+  jb := public.book_manual_aura(c1, p_a2, current_date - 31, 5, 'Referat', true, current_date - 31, 0);
+  if jb ->> 'learn' <> 'already' then raise exception 'FAIL: Tag mit Einheit doppelt gezählt (%)', jb; end if; checks := checks + 1;
+  begin
+    insert into public.star_ledger (child_id, date, stars, kind, created_by) values (c1, current_date, 10, 'manual', p_a2);
+    raise exception 'FAIL: Nachtrag ohne Grund';
+  exception when check_violation then checks := checks + 1;
+  end;
+
+  -- Kind: sieht eigene Nachträge (Verlauf), kann weder buchen, Regeln ändern noch zurücknehmen
+  update public.child_settings set stars_enabled = true where child_id = c1;
+  perform set_config('request.jwt.claims', json_build_object('sub', c1, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.my_aura_history(100) h where h.kind = 'manual' and h.by_name is not null;
+  if n <> 3 then raise exception 'FAIL: Kind sieht % Nachträge im Verlauf statt 3', n; end if; checks := checks + 1;
+  begin
+    insert into public.star_ledger (child_id, date, stars, kind, reason, created_by) values (c1, current_date, 10, 'manual', 'selbst', c1);
+    raise exception 'FAIL: Kind bucht direkt';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  begin
+    perform public.set_aura_rules(99, null, 5, 20, 2, 5);
+    raise exception 'FAIL: Kind ändert Aura-Regeln';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  begin
+    perform public.revoke_manual_aura(r2);
+    raise exception 'FAIL: Kind nimmt Nachtrag zurück';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  perform public.mark_aura_seen();
+  execute 'reset role';
+  select count(*) into n from public.star_ledger where child_id = c1 and kind = 'manual' and seen_at is null;
+  if n <> 0 then raise exception 'FAIL: Hinweise nicht als gesehen markiert'; end if; checks := checks + 1;
+
+  -- Geschwisterkind sieht im Verlauf nichts davon; fremde Familie sieht nichts und kann nicht zurücknehmen
+  perform set_config('request.jwt.claims', json_build_object('sub', c2, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.my_aura_history(100) h where h.kind = 'manual';
+  if n <> 0 then raise exception 'FAIL: Geschwisterkind sieht fremde Nachträge'; end if; checks := checks + 1;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', p_b, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.star_ledger where kind = 'manual';
+  if n <> 0 then raise exception 'FAIL: fremde Familie sieht Nachträge'; end if; checks := checks + 1;
+  begin
+    perform public.revoke_manual_aura(r2);
+    raise exception 'FAIL: fremde Familie nimmt Nachtrag zurück';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  execute 'reset role';
+
+  -- Verwaltendes Elternteil: ändert Regeln (eigene Familie), nimmt zurück (Gegenbuchung, Lerntag fällt weg, idempotent)
+  perform set_config('request.jwt.claims', json_build_object('sub', p_a2, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  perform public.set_aura_rules(12, null, 5, 20, 2, 5);
+  txt := public.revoke_manual_aura(r2);
+  txt := public.revoke_manual_aura(r2);
+  execute 'reset role';
+  if (select stars_per_unit from public.family_settings where family_id = fam_a) <> 12
+     or (select stars_per_unit from public.family_settings where family_id = fam_b) = 12 then
+    raise exception 'FAIL: Aura-Regeln nicht (nur) für die eigene Familie geändert';
+  end if; checks := checks + 1;
+  select count(*) into n from public.star_ledger where revokes = r2 and kind = 'manual_revoke' and stars = -25 and created_by = p_a2;
+  if n <> 1 then raise exception 'FAIL: % Gegenbuchungen statt 1', n; end if; checks := checks + 1;
+  select count(*) into n from public.other_learning ol join public.star_ledger l on l.other_learning_id = ol.id
+   where l.id = r2 and ol.status = 'revoked' and ol.kind = 'parent_added' and ol.created_by = p_a2;
+  if n <> 1 then raise exception 'FAIL: Lerntag des Nachtrags nicht zurückgenommen'; end if; checks := checks + 1;
+
   -- Jede Tabelle in public hat RLS an
   select count(*) into n from pg_class c join pg_namespace ns on ns.oid = c.relnamespace
    where ns.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity;

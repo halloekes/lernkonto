@@ -1,6 +1,6 @@
 // „Ich hab heute anders gelernt“ (docs/DECISIONS.md 104): Nachhilfe, mit Eltern, für eine Arbeit, Sonstiges.
 // Unauffälliger Knopf unter dem Einheiten-Bereich; zählt den Tag als Lerntag (Logik nur auf dem Server).
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "../lib/api";
 import { AutoTextarea } from "./AutoTextarea";
 import { Dictation } from "./Dictation";
@@ -19,9 +19,12 @@ interface Props {
   entries: OtherEntry[];
   /** nach dem Speichern: Startseite neu laden */
   onSaved: () => void;
+  /** Öffnen von außen (Link in der Aura-Farming-Karte); n zählt hoch, damit jeder Klick wirkt */
+  request?: { day: "today" | "yesterday"; n: number } | null;
 }
 
-export function OtherLearning({ today, options, entries, onSaved }: Props) {
+export function OtherLearning({ today, options, entries, onSaved, request }: Props) {
+  const ref = useRef<HTMLElement>(null);
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<OtherKind | "">("");
   const [day, setDay] = useState<"today" | "yesterday">(options.today ? "today" : "yesterday");
@@ -31,6 +34,16 @@ export function OtherLearning({ today, options, entries, onSaved }: Props) {
   const [done, setDone] = useState("");
 
   const canLog = options.today || options.yesterday;
+
+  useEffect(() => {
+    if (!request) return;
+    setOpen(true);
+    setDone("");
+    setMsg("");
+    setDay(request.day === "yesterday" && options.yesterday ? "yesterday" : options.today ? "today" : "yesterday");
+    // nach dem Rendern des Formulars hinscrollen
+    requestAnimationFrame(() => ref.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }, [request?.n]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -59,7 +72,7 @@ export function OtherLearning({ today, options, entries, onSaved }: Props) {
   }
 
   return (
-    <section className="other-learning" aria-label={OTHER_TITLE} data-testid="other-learning">
+    <section ref={ref} className="other-learning" aria-label={OTHER_TITLE} data-testid="other-learning">
       {entries.map((x) => (
         <p key={x.id} className="small muted" data-testid="other-entry">
           ✓ {x.date === today ? "Heute" : "Gestern"}: {otherLine(x.kind, x.note)}

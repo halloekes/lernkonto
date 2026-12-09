@@ -784,18 +784,37 @@ try {
     {
       const { ctx, page } = await session(olMail, phone);
       await page.waitForSelector("[data-testid=today-state]");
+      const nudge = page.locator("section[aria-label='Dein Konto'] [data-testid=other-nudge-today]");
+      check("Anders gelernt sichtbarer: Link direkt in der Aura-Farming-Karte unter „Heute: …“",
+        (await nudge.count()) === 1 && (await page.locator("section[aria-label='Dein Konto']").innerText()).includes("Nachhilfe gehabt oder anders gelernt? Eintragen"));
+      await shot(page, "56b-kind-aura-karte-anders-gelernt");
+      await nudge.click();
+      await page.waitForSelector("#other-note");
+      const inView = await page.evaluate(() => {
+        const r = document.querySelector("[data-testid=other-learning]").getBoundingClientRect();
+        return r.top < window.innerHeight && r.bottom > 0;
+      });
+      check("Anders gelernt sichtbarer: Link öffnet das Formular und scrollt hin", inView);
+      const y = page.locator("[data-testid=other-nudge-yesterday]");
+      if (await y.count()) {
+        await y.click();
+        check("Gestern-Hinweis: öffnet das Formular für gestern", await page.locator("input[name=other-day]").nth(1).isChecked());
+      } else {
+        console.log("     (gestern war kein Schultag – Gestern-Hinweis zu Recht nicht sichtbar)");
+      }
+      await page.click("button:has-text('Abbrechen')");
       const btn = page.locator("button:has-text('Ich hab heute anders gelernt')");
       check("Anders gelernt: Knopf unter dem Einheiten-Bereich", (await btn.count()) === 1);
       await btn.click();
       await page.click("label:has-text('Nachhilfe')");
       await page.fill("#other-note", "Nachhilfe gehabt");
-      await page.click("button:has-text('Eintragen')");
+      await page.click("form button[type=submit]:has-text('Eintragen')");
       await page.waitForSelector("text=Schreib kurz in ein paar Wörtern");
       check("Anders gelernt: 2 Wörter reichen nicht (ohne KI)", true);
       await page.fill("#other-note", "Brüche multiplizieren geübt");
       check("Anders gelernt: mitwachsendes Feld mit Mikrofon", (await page.locator("#other-note.auto-grow").count()) === 1);
       await shot(page, "57-kind-anders-gelernt");
-      await page.click("button:has-text('Eintragen')");
+      await page.click("form button[type=submit]:has-text('Eintragen')");
       await page.waitForSelector("text=der Tag zählt", { timeout: 15000 });
       await page.waitForSelector("[data-testid=today-state][data-state=done]", { timeout: 15000 });
       const t = await text(page);
@@ -825,6 +844,90 @@ try {
       await page.waitForSelector("[data-testid=today-state]");
       const st = await page.getAttribute("[data-testid=today-state]", "data-state");
       check("Anders gelernt: nach dem Zurücknehmen zählt der Tag nicht mehr", st === "none" || st === "free", st);
+      await ctx.close();
+    }
+    // 17) „Anders gelernt“ in der Aura-Farming-Karte, Aura-Regeln, Aura nachtragen (docs/DECISIONS.md 112 f.)
+    const kzId = String(olKid.data.id);
+    execFileSync("psql", [DB_URL, "-c", `update public.child_settings set stars_enabled = true where child_id = '${kzId}'`]);
+    // Elternteil B verwaltet danach gar kein Kind mehr (Kind Zwei wurde ihm beim Anlegen automatisch zugeordnet)
+    execFileSync("psql", [DB_URL, "-c", `update public.child_managers set active = false where parent_id = '${p2.data.id}'`]);
+    {
+      // Elternteil B verwaltet kein Kind: sieht die Regeln, darf sie aber nicht ändern
+      const { ctx, page } = await session(mail.parent2, desk);
+      await page.goto(BASE + "#/eltern/aura");
+      await page.waitForSelector("[data-testid=aura-rules]");
+      check("Aura-Regeln: ohne verwaltetes Kind nur lesen", await page.locator("#stars_per_unit").isDisabled() &&
+        (await page.locator("button:has-text('Aura-Regeln speichern')").count()) === 0 && (await text(page)).includes("Ändern dürfen nur Eltern"));
+      check("Nachtragen: ohne verwaltetes Kind kein Formular", (await page.locator("#manual-child").count()) === 0);
+      await ctx.close();
+    }
+    {
+      const { ctx, page } = await session(mail.parent, desk);
+      await page.click("button[role=tab]:has-text('Aura')");
+      await page.waitForSelector("[data-testid=aura-rules]");
+      const t = await text(page);
+      check("Aura-Regeln: eigener Menüpunkt mit allen Beträgen, Erklärung und Beispiel",
+        ["pro Lerntag (Einheit)", "„anders gelernt“", "Bonus fürs Üben auf eine Arbeit", "Wochenziel: Lerntage pro Woche", "fürs erreichte Wochenziel", "Blitzrunde"].every((s) => t.includes(s)) &&
+        (await page.locator(".aura-rule").count()) === 6 && t.includes("Beispiel:") && t.includes("Gilt für die ganze Familie"), t);
+      const preview = page.locator("[data-testid=aura-preview]");
+      check("Aura-Regeln: Vorschau pro Woche bei 5 Lerntagen", (await preview.innerText()).startsWith("So viel Aura gibt es ungefähr pro Woche bei 5 Lerntagen: 70 Aura"), await preview.innerText());
+      await page.fill("#stars_per_unit", "12");
+      check("Aura-Regeln: Vorschau rechnet beim Tippen mit", (await preview.innerText()).includes(": 80 Aura"), await preview.innerText());
+      await shot(page, "62-eltern-aura-regeln");
+      await page.click("button:has-text('Aura-Regeln speichern')");
+      await page.waitForSelector("text=Gespeichert – gilt ab sofort.");
+      const dbv = execFileSync("psql", [DB_URL, "-tAc", `select f.stars_per_unit from public.family_settings f join public.profiles p on p.family_id = f.family_id where p.login_email = '${mail.parent}'`]).toString().trim();
+      check("Aura-Regeln: gespeichert", dbv === "12", dbv);
+      await page.fill("#stars_per_unit", "10");
+      await page.click("button:has-text('Aura-Regeln speichern')");
+      await page.waitForSelector("text=Gespeichert – gilt ab sofort.");
+
+      // Aura nachtragen: gestern, mit Lerntag
+      const yesterday = new Date(Date.now() - 86400000).toLocaleDateString("en-CA", { timeZone: "Europe/Berlin" });
+      await page.selectOption("#manual-child", { label: "Kind Zwei" });
+      await page.fill("#manual-date", yesterday);
+      check("Nachtragen: Datum höchstens heute", (await page.getAttribute("#manual-date", "max")) === new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Berlin" }));
+      await page.fill("#manual-stars", "30");
+      await page.fill("#manual-reason", "Nachhilfe Mathe");
+      await page.check("[data-testid=manual-learn]");
+      await shot(page, "63-eltern-aura-nachtragen");
+      await page.click("button:has-text('Nachtragen')");
+      await page.waitForSelector("text=Nachgetragen: +30 Aura", { timeout: 15000 });
+      check("Nachtragen: Bestätigung mit Lerntag", (await text(page)).includes("Der Tag zählt jetzt als Lerntag."));
+      await page.waitForSelector("[data-testid=manual-row]");
+      check("Nachtragen: in der Liste der letzten Nachträge", (await page.locator("[data-testid=manual-row]").first().innerText()).includes("Nachhilfe Mathe"));
+      const kind = execFileSync("psql", [DB_URL, "-tAc", `select kind || ':' || status from public.other_learning where child_id = '${kzId}' and date = '${yesterday}' and status = 'active'`]).toString().trim();
+      check("Nachtragen: Tag zählt als „anders gelernt“, Art „von Eltern nachgetragen“", kind === "parent_added:active", kind);
+      await ctx.close();
+    }
+    {
+      const { ctx, page } = await session(olMail, phone);
+      const note = page.locator("[data-testid=aura-notes]");
+      await note.waitFor({ timeout: 15000 });
+      check("Nachtragen: Kind bekommt beim Öffnen einen Hinweis", (await note.innerText()).includes("+30 Aura – von Elternteil A nachgetragen: Nachhilfe Mathe"), await note.innerText());
+      await shot(page, "64-kind-aura-nachgetragen");
+      await note.locator("button:has-text('Super, danke!')").click();
+      await page.waitForTimeout(500);
+      await page.reload();
+      await page.waitForSelector("[data-testid=today-state]");
+      check("Nachtragen: Hinweis nur einmal", (await page.locator("[data-testid=aura-notes]").count()) === 0);
+      await page.goto(BASE + "#/wuensche");
+      await page.waitForSelector("[data-testid=aura-history]");
+      check("Nachtragen: im Aura-Verlauf des Kindes", (await page.locator("[data-testid=aura-history] li[data-kind=manual]").innerText()).includes("+30 Aura – von Elternteil A nachgetragen: Nachhilfe Mathe"));
+      await shot(page, "65-kind-aura-verlauf");
+      await ctx.close();
+    }
+    {
+      const { ctx, page } = await session(mail.parent, desk);
+      const row = page.locator("[data-testid=manual-row]", { hasText: "Nachhilfe Mathe" });
+      await row.first().waitFor({ timeout: 15000 });
+      check("Nachtragen: Liste der letzten Nachträge in der Übersicht", (await row.count()) === 1);
+      page.once("dialog", (d) => d.accept());
+      await row.locator("button:has-text('Zurücknehmen')").click();
+      await page.waitForSelector("[data-testid=manual-row][data-status=revoked]", { timeout: 15000 });
+      const sum = execFileSync("psql", [DB_URL, "-tAc", `select coalesce(sum(stars), 0) from public.star_ledger where child_id = '${kzId}' and kind in ('manual', 'manual_revoke')`]).toString().trim();
+      check("Nachtragen: Zurücknehmen per Gegenbuchung (Summe 0, nichts gelöscht)", sum === "0", sum);
+      await shot(page, "66-eltern-nachtrag-zurueck");
       await ctx.close();
     }
   }

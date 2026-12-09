@@ -322,7 +322,7 @@ try {
     check("Rechte: Zuordnung entziehen setzt active=false (nichts gelöscht)", unassign.status === 200 && link?.active === false, link);
     const selfOff = await call("family_admin", { action: "set_manager", child_id: childId, parent_id: parentId, manages: false }, parent.token);
     check("Rechte: Hauptkonto kann sich nicht selbst entziehen", selfOff.status === 400, selfOff);
-    const famP2 = await parent2.client.from("family_settings").update({ stars_per_unit: 1 }).eq("family_id", familyId).select("family_id");
+    const famP2 = await parent2.client.from("family_settings").update({ exam_lead_days: 2 }).eq("family_id", familyId).select("family_id");
     check("Rechte: Familienwerte nur das Hauptkonto", (famP2.data ?? []).length === 0, famP2);
 
     if (Deno.env.get("WITH_ANTHROPIC_MOCK")) {
@@ -741,6 +741,106 @@ try {
       { rev, t2: t2.data, revRow, revSum });
     const { data: olDump } = await admin.rpc("backup_dump");
     check("Anders gelernt: in der Sicherung enthalten", ((olDump?.other_learning ?? []) as { child_id: string }[]).filter((r) => r.child_id === olId).length === 2);
+    await sql`update public.family_settings set week_goal_days = 5 where family_id = ${familyId}`;
+  }
+
+  // --- Aura-Regeln und Aura nachtragen (docs/DECISIONS.md 112 f.): eigenes Kind, eigenes drittes Elternteil ---
+  {
+    const berlin = (d = 0) => new Date(Date.now() + d * 86400000).toLocaleDateString("en-CA", { timeZone: "Europe/Berlin" });
+    const [owner] = await sql`select id, display_name from public.profiles where family_id = ${familyId} and is_owner`;
+    const p3Mail = `it-parent3-${stamp}@example.com`;
+    const p3 = await call("family_admin", { action: "create_parent", display_name: "Elternteil C", email: p3Mail, password: pw }, parent.token);
+    const parent3 = await signIn(p3Mail, pw);
+    const ntMail = `it-nt-${stamp}@example.com`;
+    const ntCreated = await call("family_admin", { action: "create_child", display_name: "Kind NT", grade: 5, email: ntMail, password: pw }, parent.token);
+    const ntId = String(ntCreated.data.id);
+    const nt = await signIn(ntMail, pw);
+    await call("family_admin", { action: "set_manager", child_id: ntId, parent_id: String(p3.data.id), manages: false }, parent.token);
+    const [p3m] = await sql`select count(*)::int as n from public.child_managers where parent_id = ${String(p3.data.id)} and active`;
+    check("Aura-Regeln: drittes Elternteil verwaltet kein Kind", p3.status === 200 && p3m.n === 0, { p3, p3m });
+
+    // Regeln: nur Eltern, die mindestens ein Kind verwalten; nur über set_aura_rules
+    const rules = { p_per_unit: 10, p_other: null, p_exam_bonus: 5, p_week_goal: 20, p_blitz: 2, p_week_days: 1 };
+    const p3Rules = await parent3.client.rpc("set_aura_rules", { ...rules, p_per_unit: 99 });
+    const kidRules = await nt.client.rpc("set_aura_rules", { ...rules, p_per_unit: 99 });
+    const direct = await parent.client.from("family_settings").update({ stars_per_unit: 99 }).eq("family_id", familyId).select("family_id");
+    const bad = await parent.client.rpc("set_aura_rules", { ...rules, p_week_days: 9 });
+    const good = await parent.client.rpc("set_aura_rules", rules);
+    const [fs] = await sql`select stars_per_unit, stars_other, week_goal_days from public.family_settings where family_id = ${familyId}`;
+    check("Aura-Regeln: Elternteil ohne verwaltetes Kind und Kind dürfen nicht ändern", !!p3Rules.error && !!kidRules.error, { p3Rules, kidRules });
+    check("Aura-Regeln: kein direktes Schreiben mehr, ungültige Werte abgelehnt", (direct.data ?? []).length === 0 && !!bad.error, { direct, bad });
+    check("Aura-Regeln: verwaltendes Elternteil ändert (gilt sofort)", !good.error && fs.stars_per_unit === 10 && fs.stars_other === null && fs.week_goal_days === 1, { good, fs });
+
+    // Nachtragen: Rechte und Prüfungen
+    const base = { child_id: ntId, date: berlin(), stars: 30, reason: "Nachhilfe Mathe", learn: true };
+    const off = await call("aura_manual", base, parent.token);
+    check("Nachtragen: ohne Aura Farming abgelehnt", off.status === 409, off);
+    await parent.client.from("child_settings").update({ stars_enabled: true }).eq("child_id", ntId);
+    const asKid = await call("aura_manual", base, nt.token);
+    const asP3 = await call("aura_manual", base, parent3.token);
+    check("Nachtragen: Kind und nicht verwaltendes Elternteil dürfen nicht", asKid.status === 403 && asP3.status === 403, { asKid, asP3 });
+    const future = await call("aura_manual", { ...base, date: berlin(2) }, parent.token);
+    check("Nachtragen: Datum in der Zukunft abgelehnt", future.status === 400 && String(future.data.error).includes("vergangene Tage"), future);
+    const tooMuch = await call("aura_manual", { ...base, stars: 501 }, parent.token);
+    const noReason = await call("aura_manual", { ...base, reason: " " }, parent.token);
+    const kidInsert = await nt.client.from("star_ledger").insert({ child_id: ntId, date: berlin(), stars: 500, kind: "manual", reason: "selbst" }).select("id");
+    check("Nachtragen: Betrag über 500, fehlender Grund und direktes Schreiben abgelehnt, nichts gebucht",
+      tooMuch.status === 400 && noReason.status === 400 && !!kidInsert.error &&
+      Number((await sql`select count(*)::int as n from public.star_ledger where child_id = ${ntId}`)[0].n) === 0, { tooMuch, noReason, kidInsert: kidInsert.error });
+
+    // Lerntag-Häkchen: Tag zählt für Serie, Aura-Form, Wochenziel
+    const t0 = await call("today", {}, nt.token);
+    const m1 = await call("aura_manual", base, parent.token);
+    const t1 = await call("today", {}, nt.token);
+    check("Nachtragen mit Lerntag: Tag zählt (Serie 1, heute geschafft, Form steigt), Aura + Wochenziel",
+      m1.status === 200 && m1.data.learn === "added" && m1.data.week_goal === 20 && t1.data.done_today === true && t1.data.streak === 1 &&
+      (t1.data.aura_form as number) >= (t0.data.aura_form as number) && (t1.data.stars as { balance: number }).balance === 50, { m1: m1.data, t1: t1.data });
+    const m2 = await call("aura_manual", { ...base, stars: 5, reason: "Referat gehalten" }, parent.token);
+    const t2 = await call("today", {}, nt.token);
+    check("Nachtragen: keine doppelte Tagesbuchung, wenn der Tag schon zählt", m2.data.learn === "already" &&
+      Number((await sql`select count(*)::int as n from public.other_learning where child_id = ${ntId} and status = 'active'`)[0].n) === 1 &&
+      (t2.data.stars as { balance: number }).balance === 55, { m2: m2.data, t2: t2.data.stars });
+    const m3 = await call("aura_manual", { ...base, date: berlin(-1), stars: 7, reason: "Vokabeln mit Oma", learn: false }, parent.token);
+    const t3 = await call("today", {}, nt.token);
+    const m4 = await call("aura_manual", { ...base, date: berlin(-1), stars: 8, reason: "Nachhilfe Englisch" }, parent.token);
+    const t4 = await call("today", {}, nt.token);
+    check("Nachtragen: ohne Häkchen zählt der Tag nicht, mit Häkchen schon (Serie 1 → 2)",
+      m3.data.learn === "no" && t3.data.streak === 1 && m4.data.learn === "added" && t4.data.streak === 2, { t3: t3.data.streak, t4: t4.data.streak });
+    const old = await call("aura_manual", { ...base, date: "2025-03-03", stars: 3, reason: "Lesewettbewerb", learn: false }, parent.token);
+    check("Nachtragen: weit zurückliegendes Datum geht", old.status === 200, old);
+
+    // Kind: Hinweis beim Öffnen, Verlauf mit Name und Grund, gesehen markieren
+    const notes = (t4.data.aura_notes ?? []) as { stars: number; reason: string; by: string }[];
+    check("Nachtragen: Kind bekommt einen Hinweis mit Name und Grund", notes.length >= 4 && notes.some((n) => n.stars === 30 && n.reason === "Nachhilfe Mathe" && n.by === owner.display_name), notes);
+    const hist = await nt.client.rpc("my_aura_history", { p_limit: 30 });
+    const hm = ((hist.data ?? []) as { kind: string; stars: number; reason: string; by_name: string }[]).filter((r) => r.kind === "manual");
+    check("Nachtragen: im Aura-Verlauf des Kindes mit Name und Grund", hm.length === 5 && hm.some((r) => r.stars === 30 && r.by_name === owner.display_name && r.reason === "Nachhilfe Mathe"), hist);
+    const otherHist = await child.client.rpc("my_aura_history", { p_limit: 30 });
+    check("Nachtragen: Verlauf nur die eigenen Buchungen", !((otherHist.data ?? []) as { reason: string | null }[]).some((r) => r.reason === "Nachhilfe Mathe"), otherHist.data);
+    await nt.client.rpc("mark_aura_seen");
+    const t5 = await call("today", {}, nt.token);
+    check("Nachtragen: nach „Super, danke!“ kein Hinweis mehr", ((t5.data.aura_notes ?? []) as unknown[]).length === 0, t5.data.aura_notes);
+
+    // Zurücknehmen: nur verwaltende Eltern, per Gegenbuchung; Lerntag fällt weg; idempotent
+    const [mRow] = await sql`select id, other_learning_id from public.star_ledger where child_id = ${ntId} and kind = 'manual' and stars = 30`;
+    const kidRev = await nt.client.rpc("revoke_manual_aura", { p_id: mRow.id });
+    const p3Rev = await parent3.client.rpc("revoke_manual_aura", { p_id: mRow.id });
+    check("Zurücknehmen: Kind und nicht verwaltendes Elternteil dürfen nicht", !!kidRev.error && !!p3Rev.error, { kidRev, p3Rev });
+    const rev1 = await parent.client.rpc("revoke_manual_aura", { p_id: mRow.id });
+    const rev2 = await parent.client.rpc("revoke_manual_aura", { p_id: mRow.id });
+    const t6 = await call("today", {}, nt.token);
+    const [revCount] = await sql`select count(*)::int as n, coalesce(sum(stars), 0)::int as s from public.star_ledger where revokes = ${mRow.id} and kind = 'manual_revoke'`;
+    const [olRow] = await sql`select status from public.other_learning where id = ${mRow.other_learning_id}`;
+    const [all] = await sql`select count(*)::int as n from public.star_ledger where child_id = ${ntId} and kind = 'manual'`;
+    check("Zurücknehmen: Gegenbuchung −30 (einmal), Lerntag zurückgenommen samt Wochenziel (heute zählt nicht mehr), nichts gelöscht",
+      rev1.data === "revoked" && rev2.data === "revoked" && revCount.n === 1 && revCount.s === -30 && olRow?.status === "revoked" && all.n === 5 &&
+      (t6.data.stars as { balance: number }).balance === 55 + 7 + 8 + Number(m4.data.week_goal ?? 0) + 3 - 30 - 20 && t6.data.done_today === false && t6.data.streak === 1,
+      { rev1, revCount, olRow, t6: t6.data });
+    const overview = await parent.client.from("star_ledger").select("id, reason").eq("kind", "manual").eq("child_id", ntId);
+    const p3See = await parent3.client.from("star_ledger").select("id").eq("kind", "manual").eq("child_id", ntId);
+    check("Nachtragen: Eltern der Familie sehen die Liste", (overview.data ?? []).length === 5 && (p3See.data ?? []).length === 5, { overview, p3See });
+    const { data: dump } = await admin.rpc("backup_dump");
+    check("Nachtragen: in der Sicherung enthalten", ((dump?.star_ledger ?? []) as { child_id: string; kind: string }[]).filter((r) => r.child_id === ntId && r.kind === "manual").length === 5);
     await sql`update public.family_settings set week_goal_days = 5 where family_id = ${familyId}`;
   }
 

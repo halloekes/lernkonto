@@ -512,3 +512,11 @@ label.radio input[type="radio"] { width: 20px; height: 20px; margin: 0; flex: no
   background: var(--page, #fff); display: flex; flex-direction: column;
 }
 .scratchpad.full .scratch-paper { flex: 1; }
+
+/* „Anders gelernt“-Hinweis in der Aura-Farming-Karte */
+.other-nudge { margin-top: 10px; padding: 8px 10px; border-radius: 10px; background: var(--accent-soft, rgba(124, 92, 255, 0.1)); }
+.other-nudge p { margin: 0; }
+.other-nudge p + p { margin-top: 6px; }
+button.link.strong { font-weight: 700; text-decoration: underline; }
+.aura-rule { padding: 6px 0 10px; border-bottom: 1px solid var(--line); }
+.aura-notes { border-left: 4px solid var(--accent, #7c5cff); }

@@ -90,7 +90,7 @@ export const SUMMARY_SHORT = "Schreib noch ein paar Wörter dazu: Was hast du he
 export const SUMMARY_EXCUSE = "Ein, zwei eigene Sätze reichen – egal wie holprig. Was ist dir heute klarer geworden?";
 
 // ---------------------------------------------------------------- Anders gelernt (docs/DECISIONS.md 104)
-export type OtherKind = "tutoring" | "parents" | "exam" | "other";
+export type OtherKind = "tutoring" | "parents" | "exam" | "other" | "parent_added";
 export const OTHER_BUTTON = "Ich hab heute anders gelernt";
 export const OTHER_TITLE = "Anders gelernt";
 export const OTHER_INTRO = "Nachhilfe, mit Mama oder Papa, für eine Arbeit? Das zählt auch als Lerntag.";
@@ -100,6 +100,7 @@ export const OTHER_KIND_CHILD: Record<OtherKind, string> = {
   parents: "mit Mama oder Papa gelernt",
   exam: "selbst für eine Arbeit gelernt",
   other: "Sonstiges",
+  parent_added: "von Mama oder Papa nachgetragen",
 };
 /** Kurzname für die Eltern */
 export const OTHER_KIND_PARENT: Record<OtherKind, string> = {
@@ -107,6 +108,7 @@ export const OTHER_KIND_PARENT: Record<OtherKind, string> = {
   parents: "Mit Eltern gelernt",
   exam: "Für eine Arbeit gelernt",
   other: "Anders gelernt",
+  parent_added: "Von Eltern nachgetragen",
 };
 export const OTHER_DAY_LABEL = "Wann?";
 export const OTHER_TODAY = "heute";
@@ -125,6 +127,11 @@ export const OTHER_REVOKED = "zurückgenommen";
 export const OTHER_SAVED = "Stark, dass du drangeblieben bist – der Tag zählt! ✓";
 export const OTHER_NOTE_SHORT = "Schreib kurz in ein paar Wörtern, was du gemacht hast.";
 export const OTHER_DAY_TAKEN = "Für diesen Tag ist schon etwas eingetragen – der Tag zählt schon.";
+/** Hinweise in der Aura-Farming-Karte, solange heute bzw. gestern noch kein Lerntag zählt */
+export const OTHER_NUDGE_TODAY = "Nachhilfe gehabt oder anders gelernt?";
+export const OTHER_NUDGE_TODAY_LINK = "Eintragen";
+export const OTHER_NUDGE_YESTERDAY = "Gestern Nachhilfe oder anders gelernt? Heute kannst du’s noch nachtragen.";
+export const OTHER_NUDGE_YESTERDAY_LINK = "Für gestern eintragen";
 
 // ---------------------------------------------------------------- Aufgaben nacheinander (docs/DECISIONS.md 109)
 /** Kurzes Lob nach einer richtigen Antwort – abwechselnd, nie dasselbe zweimal hintereinander. */
@@ -159,3 +166,55 @@ export const SCRATCH_FULL = "Vollbild";
 export const SCRATCH_SMALL = "Verkleinern";
 export const SCRATCH_CLOSE = "Notizblock zu";
 export const SCRATCH_NOTE = "Was du hier rechnest, schaut sich die KI beim Prüfen mit an.";
+
+// ---------------------------------------------------------------- Aura-Regeln und Nachträge (docs/DECISIONS.md 112 f.)
+export const AURA_RULES_TITLE = "Aura-Regeln";
+export const AURA_RULES_INTRO = "Gilt für die ganze Familie – alle Kinder bekommen gleich viel. Änderungen gelten ab sofort, schon Verdientes bleibt, wie es ist.";
+export const AURA_RULES_READONLY = "Ändern dürfen nur Eltern, die mindestens ein Kind verwalten.";
+export const AURA_RULES_NOTE = "Für richtige Antworten in Einheiten und Prüfaufgaben gibt es keine Aura – belohnt wird das Dranbleiben. Einzige Ausnahme ist die Blitzrunde.";
+export interface AuraRules {
+  stars_per_unit: number;
+  stars_other: number | null;
+  stars_exam_bonus: number;
+  stars_week_goal: number;
+  stars_blitz_per_correct: number;
+  week_goal_days: number;
+}
+/** Blitzrunde: 5 Fragen, höchstens einmal pro Tag */
+export const BLITZ_QUESTIONS = 5;
+/** Ungefähr pro Woche bei `days` Lerntagen mit Einheit: Tage × Einheit + Wochenziel (wenn erreicht); Blitzrunde getrennt (höchstens). */
+export function weeklyAura(r: AuraRules, days = 5): { base: number; blitzMax: number } {
+  const base = days * r.stars_per_unit + (days >= r.week_goal_days ? r.stars_week_goal : 0);
+  return { base, blitzMax: days * BLITZ_QUESTIONS * r.stars_blitz_per_correct };
+}
+export const auraRulesPreview = (r: AuraRules, days = 5): string => {
+  const w = weeklyAura(r, days);
+  return `So viel ${AURA} gibt es ungefähr pro Woche bei ${days} Lerntagen: ${w.base} ${AURA}` +
+    (w.blitzMax > 0 ? `, mit Blitzrunden bis zu ${w.base + w.blitzMax}.` : ".");
+};
+export const MANUAL_TITLE = `${AURA} nachtragen`;
+export const MANUAL_INTRO = "Zum Beispiel für Nachhilfe, ein Referat oder Lernen, das nicht in der App war. Nur für Kinder, die du verwaltest.";
+export const MANUAL_LEARN = "Diesen Tag auch als Lerntag zählen (Serie, Aura-Form, Wochenziel, Teamziel)";
+export const MANUAL_SUBMIT = "Nachtragen";
+export const MANUAL_LIST_TITLE = "Letzte Nachträge";
+export const MANUAL_REVOKE_CONFIRM = "Nachtrag zurücknehmen? Die Aura wird per Gegenbuchung wieder abgezogen; zählte der Tag dadurch als Lerntag, zählt er nicht mehr.";
+export const manualSaved = (stars: number, learn: "no" | "added" | "already"): string =>
+  `Nachgetragen: ${auraPlus(stars)}.` +
+  (learn === "added" ? " Der Tag zählt jetzt als Lerntag." : learn === "already" ? " Der Tag zählte schon als Lerntag." : "");
+/** Aura-Verlauf des Kindes: „+30 Aura – von Papa nachgetragen: Nachhilfe 7.12.“ */
+export const manualLine = (stars: number, by: string, reason: string): string =>
+  `+${stars} ${AURA} – von ${by || "deinen Eltern"} nachgetragen: ${reason}`;
+export const MANUAL_NOTE_OK = "Super, danke!";
+export const AURA_HISTORY_TITLE = `${AURA}-Verlauf`;
+export const AURA_KIND_LABEL: Record<string, string> = {
+  unit: "Lerntag", exam_bonus: "Üben auf eine Arbeit", week_goal: "Wochenziel geschafft", blitz: "Blitzrunde",
+  other: "Anders gelernt", other_revoke: "Anders gelernt – zurückgenommen", manual: "Nachgetragen",
+  manual_revoke: "Nachtrag zurückgenommen", redeem: "Wunsch eingelöst", redeem_cancel: "Wunsch zurückgegeben", correction: "Korrektur",
+};
+// Server
+export const MANUAL_DATE_BAD = "Bitte wähl ein gültiges Datum.";
+export const MANUAL_DATE_FUTURE = "Nachtragen geht nur für heute oder vergangene Tage.";
+export const MANUAL_STARS_BAD = "Der Betrag ist eine ganze Zahl von 1 bis 500.";
+export const MANUAL_REASON_SHORT = "Bitte schreib kurz einen Grund (3 bis 200 Zeichen).";
+export const MANUAL_NOT_MANAGED = "Nachtragen dürfen nur Eltern, die dieses Kind verwalten.";
+export const MANUAL_STARS_OFF = "Für dieses Kind ist Aura Farming ausgeschaltet.";

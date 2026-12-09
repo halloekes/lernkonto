@@ -17,3 +17,11 @@ export const SUMMARY_EXCUSE = "Ein, zwei eigene Sätze reichen – egal wie holp
 export const OTHER_SAVED = "Stark, dass du drangeblieben bist – der Tag zählt! ✓";
 export const OTHER_NOTE_SHORT = "Schreib kurz in ein paar Wörtern, was du gemacht hast.";
 export const OTHER_DAY_TAKEN = "Für diesen Tag ist schon etwas eingetragen – der Tag zählt schon.";
+
+// Aura von Hand nachtragen (Elternbereich)
+export const MANUAL_DATE_BAD = "Bitte wähl ein gültiges Datum.";
+export const MANUAL_DATE_FUTURE = "Nachtragen geht nur für heute oder vergangene Tage.";
+export const MANUAL_STARS_BAD = "Der Betrag ist eine ganze Zahl von 1 bis 500.";
+export const MANUAL_REASON_SHORT = "Bitte schreib kurz einen Grund (3 bis 200 Zeichen).";
+export const MANUAL_NOT_MANAGED = "Nachtragen dürfen nur Eltern, die dieses Kind verwalten.";
+export const MANUAL_STARS_OFF = "Für dieses Kind ist Aura Farming ausgeschaltet.";

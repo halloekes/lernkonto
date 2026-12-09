@@ -8,6 +8,7 @@ import { TeamCard, type Team } from "../../components/TeamCard";
 import { AURA, AURA_SYSTEM, aura, auraBadge, STUCK_TITLE, TODAY_PARENT, type TodayState } from "../../lib/wording";
 import { AuraForm } from "../../components/AuraForm";
 import { OtherEntryLine, type OtherRow } from "../../components/OtherEntries";
+import { ManualList } from "../../components/ManualList";
 import { STUCK_DAYS, stuckSummary, type HelpRow, type StuckTopic } from "../../lib/help";
 import { CONSOLE_USAGE_URL, monthName, percent, usd, type AiUsage } from "../../lib/aiUsage";
 
@@ -178,6 +179,11 @@ export default function Overview({ children }: { children: Child[] }) {
           </p>
         </section>
       ))}
+
+      <section className="card" aria-label="Aura-Nachträge">
+        <ManualList children={children} limit={5} />
+        <p className="small" style={{ margin: "6px 0 0" }}><Link to="/eltern/aura">Aura-Regeln und nachtragen</Link></p>
+      </section>
 
       {(aiUsage || aiError) && <AiUsageCard usage={aiUsage} error={aiError} />}
 

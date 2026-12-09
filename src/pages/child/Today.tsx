@@ -14,7 +14,11 @@ import { GoalPath, LevelBar, StickerShelf, WeekStrip } from "../../components/Pr
 import { Logo } from "../../components/Brand";
 import { AuraForm } from "../../components/AuraForm";
 import { OtherLearning, type OtherEntry } from "../../components/OtherLearning";
-import { AURA_SYSTEM, aura, auraBadge, AURA_ICON, TODAY_CHILD, type TodayState } from "../../lib/wording";
+import {
+  AURA_SYSTEM, aura, auraBadge, AURA_ICON, TODAY_CHILD, type TodayState, OTHER_NUDGE_TODAY, OTHER_NUDGE_TODAY_LINK,
+  OTHER_NUDGE_YESTERDAY, OTHER_NUDGE_YESTERDAY_LINK,
+} from "../../lib/wording";
+import { AuraNotes, type AuraNote } from "../../components/AuraNotes";
 
 interface Exam {
   id: string;
@@ -38,6 +42,8 @@ interface TodayStatus {
   after_15: boolean;
   open_session: { id: string; subject: string; status: string } | null;
   other_options?: { today: boolean; yesterday: boolean };
+  yesterday_school?: boolean;
+  aura_notes?: AuraNote[];
   other_entries?: OtherEntry[];
   nickname?: string | null;
   progress?: Progress | null;
@@ -64,6 +70,8 @@ export default function Today({ profile }: { profile: Profile }) {
   const [error, setError] = useState("");
   const [other, setOther] = useState("");
   const [showAll, setShowAll] = useState(false);
+  const [otherRequest, setOtherRequest] = useState<{ day: "today" | "yesterday"; n: number } | null>(null);
+  const openOther = (day: "today" | "yesterday") => setOtherRequest((r) => ({ day, n: (r?.n ?? 0) + 1 }));
   const navigate = useNavigate();
 
   const [reload, setReload] = useState(0);
@@ -113,6 +121,7 @@ export default function Today({ profile }: { profile: Profile }) {
 
       {error && <p className="error" role="alert">{error}</p>}
       {status?.reactions_new && <NewReactions reactions={status.reactions_new} />}
+      {status?.aura_notes && status.aura_notes.length > 0 && <AuraNotes notes={status.aura_notes} />}
 
       <section className="card" aria-label="Dein Konto">
         {status ? (
@@ -137,6 +146,7 @@ export default function Today({ profile }: { profile: Profile }) {
               <span>Serie: <strong>{status.streak} {dayWord(status.streak)}</strong></span>
               <TodayLine status={status} />
             </div>
+            <OtherNudge status={status} onOpen={openOther} />
             {progress && (
               <>
                 <WeekStrip week={progress.week} />
@@ -206,7 +216,7 @@ export default function Today({ profile }: { profile: Profile }) {
         </form>
         {status?.other_options && (
           <OtherLearning today={status.today} options={status.other_options} entries={status.other_entries ?? []}
-            onSaved={() => setReload((n) => n + 1)} />
+            onSaved={() => setReload((n) => n + 1)} request={otherRequest} />
         )}
       </section>
 
@@ -247,5 +257,31 @@ function TodayLine({ status }: { status: TodayStatus }) {
         ? <Link to={`/einheit/${openId}`}><strong>{text}</strong></Link>
         : <strong className={state === "done" ? "success" : ""}>{text}</strong>}
     </span>
+  );
+}
+
+/** „Anders gelernt“ gut sichtbar in der Aura-Farming-Karte: solange heute noch kein Lerntag zählt, und wenn gestern
+ *  ein Schultag ohne Lerntag war (nachtragbar nur bis heute). Öffnet das Formular unten auf der Seite. */
+function OtherNudge({ status, onOpen }: { status: TodayStatus; onOpen: (day: "today" | "yesterday") => void }) {
+  const o = status.other_options;
+  if (!o) return null;
+  const showToday = !status.done_today && o.today;
+  const showYesterday = o.yesterday && status.yesterday_school === true;
+  if (!showToday && !showYesterday) return null;
+  return (
+    <div className="other-nudge" data-testid="other-nudge">
+      {showToday && (
+        <p>
+          {OTHER_NUDGE_TODAY}{" "}
+          <button type="button" className="link strong" data-testid="other-nudge-today" onClick={() => onOpen("today")}>{OTHER_NUDGE_TODAY_LINK}</button>
+        </p>
+      )}
+      {showYesterday && (
+        <p>
+          {OTHER_NUDGE_YESTERDAY}{" "}
+          <button type="button" className="link strong" data-testid="other-nudge-yesterday" onClick={() => onOpen("yesterday")}>{OTHER_NUDGE_YESTERDAY_LINK}</button>
+        </p>
+      )}
+    </div>
   );
 }
