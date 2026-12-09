@@ -237,11 +237,11 @@ try {
     await page.goto(BASE + "#/eltern/einstellungen");
     const sw = page.locator("input[data-option='stars_enabled']").first();
     await sw.waitFor();
-    await page.waitForSelector("text=Aura pro Lerntag"); // Familienwerte laden getrennt
+    await page.waitForSelector("text=Alle Aura-Beträge"); // Familienwerte laden getrennt; Aura-Beträge stehen im Reiter „Aura“
     await shot(page, "08-eltern-a-einstellungen");
     const st = await text(page);
-    check("Einstellungen: Schalter „Aura Farming (Aura und Wunschliste)“, Felder mit Aura",
-      st.includes("Aura Farming (Aura und Wunschliste)") && st.includes("Aura pro Lerntag") && !st.includes("Stern"), st);
+    check("Einstellungen: Schalter „Aura Farming (Aura und Wunschliste)“, Verweis auf die Aura-Regeln",
+      st.includes("Aura Farming (Aura und Wunschliste)") && (await page.locator("a[href*='eltern/aura']").count()) === 1 && !st.includes("Stern"), st);
     check("Einstellungen: kein Taschengeld mehr (Schalter, Tagesbetrag, Serienbonus, Wochenhöchstbetrag)",
       !st.includes("Taschengeld") && !st.includes("Serienbonus") && !st.includes("Höchstens pro Woche") && !st.includes("€") &&
       (await page.locator("input[data-option='money_enabled']").count()) === 0, st);
