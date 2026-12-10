@@ -40,7 +40,7 @@ export async function blitzStart(req: Request, _body: Record<string, unknown>): 
 
   const picked = pickTasks(material);
   const rules = `Mach aus jeder Aufgabe eine Multiple-Choice-Frage.
-„richtig“: die Musterlösung, gekürzt auf das Wesentliche (höchstens 8 Wörter), inhaltlich unverändert.
+„richtig“: die Musterlösung, gekürzt auf das Wesentliche (höchstens 8 Wörter), inhaltlich unverändert. Ist die Musterlösung ein Lösungsweg in Schritten, nimm nur das Ergebnis.
 „falsch“: genau drei plausible, aber eindeutig falsche Antworten im gleichen Stil und gleich kurz (typische Fehler von Kindern).
 Keine Erklärungen, nichts anderes.`;
   const result = await callJson<{ fragen: { nr: number; richtig: string; falsch: string[] }[] }>({

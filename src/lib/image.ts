@@ -50,7 +50,7 @@ export async function uploadPhoto(
   sessionId: string,
   img: PreparedImage,
   kind: "material" | "solution" | "scratch",
-  round?: 1 | 2,
+  round?: 1 | 2 | 3,
   taskIdx?: number,
 ): Promise<string> {
   const signed = await api<{ path: string; token: string }>("upload_url", { action: "sign", session_id: sessionId, kind, round, task_idx: taskIdx });

@@ -1,16 +1,19 @@
-// Aufgaben nacheinander (docs/DECISIONS.md 109 ff.): jede Aufgabe einzeln prüfen, sofort Rückmeldung.
-// Aktionen: state (Zwischenstand, z. B. nach Neuladen), hint („Tipp zeigen“ merken), check (eine Antwort prüfen).
-// Ein KI-Aufruf pro Prüfung (MODEL_QUICK). Notizblock und optionales Rechenweg-Foto dieser Aufgabe und dieses
-// Versuchs gehen als Bild mit. Musterlösung erst nach dem letzten Versuch (solutionVisible).
+// Aufgaben nacheinander (docs/DECISIONS.md 109 ff., 115 ff.): jede Aufgabe einzeln prüfen, sofort Rückmeldung.
+// Aktionen: state (Zwischenstand, z. B. nach Neuladen), hint („Tipp zeigen“ vor dem ersten Versuch), check (eine
+// Antwort prüfen), tip („Tipp bitte“ nach einem falschen Versuch, ein KI-Hinweis ohne Ergebnis), reveal („Keine
+// Ahnung – zeig mir den Lösungsweg“). Höchstens 3 Versuche und 2 Tipps; nach dem 3. falschen Versuch wird der
+// Lösungsweg automatisch aufgedeckt. Die Musterlösung verlässt den Server erst dann (solutionVisible).
 import type Anthropic from "npm:@anthropic-ai/sdk@1.14.0";
-import { db, loadOwnSession, loadSettings, requireChild, requireStatus, setFlagged, type SessionRow } from "../../_shared/db.ts";
+import { db, loadOwnSession, loadSettings, requireChild, requireStatus, setFlagged, type Caller, type SessionRow } from "../../_shared/db.ts";
 import { HttpError, json, str, uuid } from "../../_shared/http.ts";
 import { callJson, checkDailyLimit, kindText, photoBlocks, systemPrompt } from "../../_shared/ai.ts";
-import { isResolved, type HelpStatus } from "../../_shared/help.ts";
-import { attemptOf, CHECK_RULES, currentIdx, isStuckAnswer, needsHelp, nextAfter, publicTask, type StepTask } from "../../_shared/task_step.ts";
-import { HELP_EMPATHY, HELP_OPEN_HINT } from "../../_shared/wording.ts";
-
-const COLS = "idx, question, hint, solution, answer_1, correct_1, comment_1, answer_2, correct_2, comment_2, hint_shown";
+import type { HelpStatus } from "../../_shared/help.ts";
+import {
+  allDone, attemptOf, attemptsUsed, canTip, CHECK_RULES, currentIdx, helpOpen, isDone, isStuckAnswer, leaksResult, MAX_ATTEMPTS,
+  nextAfter, publicTask, TIP_RULES, tipsUsed, type StepTask,
+} from "../../_shared/task_step.ts";
+import { loadState, reveal, updateSession } from "../../_shared/task_store.ts";
+import { HELP_OPEN_HINT, TIP_FALLBACK, TIP_NONE_LEFT } from "../../_shared/wording.ts";
 
 const SCHEMA = {
   type: "object",
@@ -23,35 +26,19 @@ const SCHEMA = {
   additionalProperties: false,
 };
 
-async function loadState(sessionId: string) {
-  const [{ data: rows, error }, { data: helps }] = await Promise.all([
-    db().from("session_tasks").select(COLS).eq("session_id", sessionId).order("idx"),
-    db().from("task_help").select("task_idx, status").eq("session_id", sessionId),
-  ]);
-  if (error) throw new HttpError(500, "Die Aufgaben konnten nicht geladen werden.", error.message);
-  const helpOf = new Map(((helps ?? []) as { task_idx: number; status: HelpStatus }[]).map((h) => [h.task_idx, h.status]));
-  const tasks = (rows ?? []) as StepTask[];
-  return { tasks, helpOf };
-}
+const TIP_SCHEMA = {
+  type: "object",
+  properties: { tipp: { type: "string" }, sorge: { type: "boolean" } },
+  required: ["tipp", "sorge"],
+  additionalProperties: false,
+};
 
 function stateJson(tasks: StepTask[], helpOf: Map<number, HelpStatus>) {
   return {
     tasks: tasks.map((t) => publicTask(t, helpOf.get(t.idx) ?? null)),
     current: currentIdx(tasks),
-    done: tasks.length > 0 && tasks.every((t) => isResolved(t) && !needsHelp(t, helpOf.get(t.idx) ?? null)),
+    done: allDone(tasks, helpOf),
   };
-}
-
-/** Kennzahlen der Einheit nach jeder Aufgabe aktualisieren; alle erledigt → weiter zur Zusammenfassung. */
-async function updateSession(session: SessionRow, tasks: StepTask[], helpOf: Map<number, HelpStatus>) {
-  // fertig erst, wenn keine Hilfe mehr aussteht (sonst würde die Zusammenfassung die Hilfe überspringen)
-  const all = tasks.length > 0 && tasks.every((t) => isResolved(t) && !needsHelp(t, helpOf.get(t.idx) ?? null));
-  await db().from("sessions").update({
-    first_correct: tasks.filter((t) => t.correct_1 === true).length,
-    task_count: tasks.length,
-    hints_used: tasks.filter((t) => t.hint_shown).length,
-    ...(all && session.status === "started" ? { status: "tasks_done" } : {}),
-  }).eq("id", session.id);
 }
 
 export default async function handler(req: Request, body: Record<string, unknown>): Promise<Response> {
@@ -70,9 +57,11 @@ export default async function handler(req: Request, body: Record<string, unknown
   const { tasks, helpOf } = await loadState(session.id);
   const task = tasks.find((t) => t.idx === idx);
   if (!task) throw new HttpError(404, "Diese Aufgabe gibt es nicht.");
+  const help = helpOf.get(idx) ?? null;
 
   if (action === "hint") {
-    if (!task.hint_shown && task.correct_1 === null) {
+    // „Tipp zeigen“ (fester Tipp aus der Aufgabe) nur vor dem ersten Versuch; zählt als einer der 2 Tipps
+    if (!task.hint_shown && attemptsUsed(task) === 0 && !isDone(task)) {
       await db().from("session_tasks").update({ hint_shown: true }).eq("session_id", session.id).eq("idx", idx);
       task.hint_shown = true;
       await updateSession(session, tasks, helpOf);
@@ -80,21 +69,48 @@ export default async function handler(req: Request, body: Record<string, unknown
     return json({ hint: task.hint });
   }
 
+  if (action === "reveal") {
+    // „Keine Ahnung – zeig mir den Lösungsweg“: erst jetzt verlässt die Musterlösung den Server
+    if (!isDone(task)) await reveal(session.id, idx, "button");
+    const fresh = await loadState(session.id);
+    await updateSession(session, fresh.tasks, fresh.helpOf);
+    return json({ ...stateJson(fresh.tasks, fresh.helpOf), idx, next: "revealed" });
+  }
+
+  if (action === "tip") {
+    if (helpOpen(help)) throw new HttpError(409, HELP_OPEN_HINT);
+    if (!canTip(task)) {
+      // doppelt angetippt: den letzten Tipp nochmal zeigen; sonst freundlich „keine Tipps mehr“
+      return json({ ...stateJson(tasks, helpOf), idx, tip: task.tips.at(-1)?.text ?? null, message: TIP_NONE_LEFT, limit: true });
+    }
+    const settings = await loadSettings(caller.profile.family_id);
+    await checkDailyLimit(caller.userId, settings);
+    const text = await makeTip(caller, session, task, settings.school_state);
+    const tips = [...task.tips, { text, at: new Date().toISOString() }];
+    // nur speichern, wenn sich die Tipps inzwischen nicht geändert haben (doppelte Anfrage)
+    const { data: saved, error } = await db().from("session_tasks").update({ tips })
+      .eq("session_id", session.id).eq("idx", idx).eq("tips", JSON.stringify(task.tips)).select("idx");
+    if (error) throw new HttpError(500, "Der Tipp konnte nicht gespeichert werden.", error.message);
+    const fresh = await loadState(session.id);
+    await updateSession(session, fresh.tasks, fresh.helpOf);
+    const tip = saved?.length ? text : fresh.tasks.find((t) => t.idx === idx)?.tips.at(-1)?.text ?? text;
+    return json({ ...stateJson(fresh.tasks, fresh.helpOf), idx, tip });
+  }
+
   if (action !== "check") throw new HttpError(400, "Die Anfrage war ungültig.", "bad action");
 
   const attempt = attemptOf(task);
   // schon erledigt (z. B. doppelt angetippt oder nach Neuladen): Stand zurückgeben
   if (attempt === null) return json({ ...stateJson(tasks, helpOf), idx, next: "next", repeated: true });
-  const help = helpOf.get(idx);
-  if (help === "explaining" || help === "checking") throw new HttpError(409, HELP_OPEN_HINT);
+  if (helpOpen(help)) throw new HttpError(409, HELP_OPEN_HINT);
 
   const answer = str(body, "answer", { max: 500, optional: true }).trim();
-  const stuck = isStuckAnswer(answer);
   let correct = false;
-  let comment = HELP_EMPATHY;
+  let comment = "";
   let sorge = false;
 
-  if (!stuck) {
+  // „keine Ahnung“ o. Ä. zählt als falscher Versuch, ohne KI-Aufruf
+  if (!isStuckAnswer(answer)) {
     const settings = await loadSettings(caller.profile.family_id);
     await checkDailyLimit(caller.userId, settings);
     // Notizblock (neuester dieses Versuchs) und optionale Rechenweg-Fotos dieser Aufgabe und dieses Versuchs
@@ -105,7 +121,7 @@ export default async function handler(req: Request, body: Record<string, unknown
     const scratch = list.filter((p) => p.kind === "scratch").slice(-1);
     const sol = list.filter((p) => p.kind === "solution").slice(-4);
     const images = await photoBlocks([...scratch, ...sol].map((p) => p.storage_path));
-    const prev = attempt === 2 ? `\nErster Versuch: ${kindText(task.answer_1)} (Hinweis damals: ${task.comment_1 ?? ""})` : "";
+    const prev = [task.answer_1, task.answer_2].slice(0, attempt - 1).map((a, i) => `\n${i + 1}. Versuch: ${kindText(a)}`).join("");
     const content: Anthropic.ContentBlockParam[] = [
       ...images,
       { type: "text", text: `Aufgabe ${idx}: ${task.question}\nMusterlösung (nur für dich, NICHT verraten): ${task.solution}${prev}\nAntwort des Kindes: ${kindText(answer)}` },
@@ -127,18 +143,20 @@ export default async function handler(req: Request, body: Record<string, unknown
       },
     });
     correct = r.richtig;
-    comment = r.kommentar;
+    // bei falsch keine Erklärung: der Kommentar wird gar nicht erst gespeichert
+    comment = correct ? r.kommentar : "";
     sorge = r.sorge;
   }
 
-  const patch = attempt === 1
-    ? { answer_1: answer, correct_1: correct, comment_1: comment }
-    : { answer_2: answer, correct_2: correct, comment_2: comment };
+  const col = `correct_${attempt}`;
+  const patch = { [`answer_${attempt}`]: answer, [col]: correct, [`comment_${attempt}`]: comment };
   // nur schreiben, wenn der Versuch noch offen ist (doppelte Anfrage)
-  const col = attempt === 1 ? "correct_1" : "correct_2";
   const { error } = await db().from("session_tasks").update(patch).eq("session_id", session.id).eq("idx", idx).is(col, null);
   if (error) throw new HttpError(500, "Die Antwort konnte nicht gespeichert werden.", error.message);
   if (sorge) await setFlagged(session.id);
+  const next = nextAfter(attempt, correct);
+  // 3. Versuch falsch: Lösungsweg automatisch aufdecken
+  if (next === "revealed") await reveal(session.id, idx, "auto");
 
   const fresh = await loadState(session.id);
   await updateSession(session, fresh.tasks, fresh.helpOf);
@@ -146,9 +164,54 @@ export default async function handler(req: Request, body: Record<string, unknown
     ...stateJson(fresh.tasks, fresh.helpOf),
     idx,
     attempt,
+    attempts_left: correct ? 0 : MAX_ATTEMPTS - attempt,
     correct,
     comment,
-    next: nextAfter(attempt, correct, stuck),
+    next,
     flagged: sorge,
   });
+}
+
+// ---------------------------------------------------------------- KI: ein kurzer Tipp ohne Ergebnis
+
+async function makeTip(
+  caller: Caller, session: SessionRow, task: StepTask, state: string,
+): Promise<string> {
+  const n = tipsUsed(task) + 1;
+  const lines = [
+    `Fach: ${session.subject}`,
+    `Aufgabe: ${task.question}`,
+    `Musterlösung (nur für dich, NICHT verraten): ${task.solution}`,
+    ...[task.answer_1, task.answer_2, task.answer_3].filter((a) => a !== null).map((a, i) => `${i + 1}. Versuch des Kindes (falsch): ${kindText(a)}`),
+    ...(task.hint_shown ? [`Schon gezeigter Tipp: ${task.hint}`] : []),
+    ...task.tips.map((t, i) => `Bisheriger Tipp ${i + 1}: ${t.text}`),
+  ];
+  try {
+    const r = await callJson<{ tipp: string; sorge: boolean }>({
+      caller,
+      sessionId: session.id,
+      purpose: `tip_${n}`,
+      kind: "quick",
+      system: systemPrompt(caller.profile.grade, TIP_RULES(n), state),
+      messages: [{ role: "user", content: lines.join("\n") }],
+      schema: TIP_SCHEMA,
+      maxTokens: 800,
+      effort: "low",
+      // verrät der Tipp das Ergebnis, gilt die Antwort als ungültig (ein zweiter Versuch, sonst Ersatz-Tipp)
+      validate: (v) => {
+        const o = v as { tipp?: unknown; sorge?: unknown };
+        if (typeof o?.tipp !== "string") return null;
+        const tip = o.tipp.trim();
+        if (tip.length < 5 || tip.length > 300 || leaksResult(tip, task.solution)) return null;
+        return { tipp: tip, sorge: o.sorge === true };
+      },
+    });
+    if (r.sorge) await setFlagged(session.id);
+    return r.tipp;
+  } catch (e) {
+    // KI liefert keinen brauchbaren Tipp: fester Tipp der Aufgabe (falls noch nicht gezeigt und ohne Ergebnis), sonst allgemein
+    console.error("task/tip:", e instanceof Error ? e.message : String(e));
+    if (!task.hint_shown && !leaksResult(task.hint, task.solution)) return task.hint;
+    return TIP_FALLBACK;
+  }
 }

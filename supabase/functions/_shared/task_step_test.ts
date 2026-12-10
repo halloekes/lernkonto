@@ -1,53 +1,115 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { attemptOf, currentIdx, needsHelp, nextAfter, publicTask, solutionVisible, type StepTask } from "./task_step.ts";
+import {
+  allDone, attemptOf, canTip, CHECK_RULES, currentIdx, isDone, leaksResult, nextAfter, outcomeOf, publicTask, resultOf, tasksFor,
+  TIP_RULES, tipsUsed, type StepTask,
+} from "./task_step.ts";
+import type { HelpStatus } from "./help.ts";
 
+const SOL = "1. Starte bei 2.\n2. Zähl 3 weiter: 3, 4, 5.\nErgebnis: 5";
 const t = (o: Partial<StepTask>): StepTask => ({
-  idx: 1, question: "1 + 1?", hint: "zähl", solution: "2, weil eins plus eins", answer_1: null, correct_1: null, comment_1: null,
-  answer_2: null, correct_2: null, comment_2: null, hint_shown: false, ...o,
+  idx: 1, question: "Was ist 2 + 3?", hint: "Zähl weiter.", solution: SOL,
+  answer_1: null, correct_1: null, comment_1: null, answer_2: null, correct_2: null, comment_2: null,
+  answer_3: null, correct_3: null, comment_3: null, hint_shown: false, tips: [], revealed_at: null, reveal_reason: null, ...o,
 });
+const TIP = { text: "Fang bei der größeren Zahl an.", at: "2026-12-10T10:00:00Z" };
+const NOW = "2026-12-10T10:05:00Z";
 
-Deno.test("Versuche pro Aufgabe", () => {
+Deno.test("höchstens 3 Versuche pro Aufgabe", () => {
   assertEquals(attemptOf(t({})), 1);
   assertEquals(attemptOf(t({ correct_1: false })), 2);
+  assertEquals(attemptOf(t({ correct_1: false, correct_2: false })), 3);
+  assertEquals(attemptOf(t({ correct_1: false, correct_2: false, correct_3: false, revealed_at: NOW, reveal_reason: "auto" })), null);
   assertEquals(attemptOf(t({ correct_1: true })), null);
-  assertEquals(attemptOf(t({ correct_1: false, correct_2: false })), null);
+  assertEquals(attemptOf(t({ correct_1: false, revealed_at: NOW, reveal_reason: "button" })), null);
 });
 
-Deno.test("aktuelle Aufgabe = erste offene; Fortsetzen nach Neuladen", () => {
-  const list = [t({ idx: 1, correct_1: true }), t({ idx: 2, correct_1: false }), t({ idx: 3 })];
+Deno.test("falsch → Knöpfe (gleiche Aufgabe nochmal), 3. falsch → Lösungsweg, keine automatische Hilfe oder Folgeaufgabe", () => {
+  assertEquals(nextAfter(1, true), "next");
+  assertEquals(nextAfter(1, false), "retry");
+  assertEquals(nextAfter(2, false), "retry");
+  assertEquals(nextAfter(3, false), "revealed");
+  assertEquals(nextAfter(3, true), "next");
+  // die aktuelle Aufgabe bleibt dieselbe, solange sie offen ist
+  const list = [t({ idx: 1, correct_1: true }), t({ idx: 2, correct_1: false, correct_2: false }), t({ idx: 3 })];
   assertEquals(currentIdx(list), 2);
   assertEquals(currentIdx([t({ idx: 2 }), t({ idx: 1, correct_1: true })]), 2);
-  assertEquals(currentIdx([t({ idx: 1, correct_1: true })]), null);
 });
 
-Deno.test("Ablauf: richtig → weiter, 1. falsch → nochmal, 2. falsch oder festgesteckt → Hilfe", () => {
-  assertEquals(nextAfter(1, true, false), "next");
-  assertEquals(nextAfter(1, false, false), "retry");
-  assertEquals(nextAfter(2, false, false), "help");
-  assertEquals(nextAfter(2, true, false), "next");
-  assertEquals(nextAfter(1, false, true), "help");
+Deno.test("Tipps: nur nach einem falschen Versuch, einer pro Fehlversuch, höchstens 2 (mit „Tipp zeigen“)", () => {
+  assert(!canTip(t({})));
+  assert(canTip(t({ correct_1: false })));
+  assert(!canTip(t({ correct_1: false, tips: [TIP] })), "ein Tipp pro falschem Versuch");
+  assert(canTip(t({ correct_1: false, correct_2: false, tips: [TIP] })));
+  assert(!canTip(t({ correct_1: false, correct_2: false, tips: [TIP, TIP] })), "höchstens 2");
+  assert(!canTip(t({ correct_1: false, correct_2: false, hint_shown: true, tips: [TIP] })), "„Tipp zeigen“ zählt mit");
+  assert(!canTip(t({ correct_1: false, revealed_at: NOW, reveal_reason: "button" })));
+  assertEquals(tipsUsed(t({ hint_shown: true, tips: [TIP] })), 2);
 });
 
-Deno.test("Musterlösung erst nach dem letzten Versuch der Aufgabe", () => {
-  assert(!solutionVisible(t({}), null));
-  assert(!solutionVisible(t({ correct_1: false }), null)); // erster Versuch falsch: noch nicht
-  assert(!solutionVisible(t({ correct_1: true }), null)); // gleich richtig: nicht nötig
-  assert(solutionVisible(t({ correct_1: false, correct_2: true }), null)); // zweiter Versuch richtig
-  // zweiter Versuch falsch: erst nach der Hilfe
-  assert(!solutionVisible(t({ correct_1: false, correct_2: false }), null));
-  assert(!solutionVisible(t({ correct_1: false, correct_2: false }), "explaining"));
-  assert(!solutionVisible(t({ correct_1: false, correct_2: false }), "checking"));
-  assert(solutionVisible(t({ correct_1: false, correct_2: true }), "understood"));
-  assert(solutionVisible(t({ correct_1: false, correct_2: false }), "parents"));
-  assertEquals(publicTask(t({ correct_1: false }), null).solution, undefined);
-  assertEquals(publicTask(t({ correct_1: false, correct_2: false }), "parents").solution, "2, weil eins plus eins");
+Deno.test("Musterlösung erst nach Knopf bzw. letztem Versuch", () => {
+  assertEquals(publicTask(t({}), null).solution, undefined);
+  assertEquals(publicTask(t({ correct_1: false, correct_2: false }), null).solution, undefined);
+  assertEquals(publicTask(t({ correct_1: true }), null).solution, undefined);
+  assertEquals(publicTask(t({ correct_1: false, revealed_at: NOW, reveal_reason: "button" }), null).solution, SOL);
+  assertEquals(publicTask(t({ correct_1: false, correct_2: false, correct_3: false, revealed_at: NOW, reveal_reason: "auto" }), null).solution, SOL);
+  // Kommentar zu falschen Antworten gibt es nicht; Tipps nur als Text
+  const p = publicTask(t({ correct_1: false, comment_1: "", tips: [TIP] }), null);
+  assertEquals(p.comment, null);
+  assertEquals(p.tips, [TIP.text]);
 });
 
-Deno.test("Hilfe steht an: zweiter Versuch falsch oder festgesteckt, bis die Hilfe fertig ist", () => {
-  assert(needsHelp(t({ correct_1: false, correct_2: false }), null));
-  assert(needsHelp(t({ correct_1: false, answer_1: "keine Ahnung" }), null));
-  assert(!needsHelp(t({ correct_1: false, answer_1: "3" }), null)); // normaler zweiter Versuch
-  assert(needsHelp(t({}), "explaining")); // „Versteh ich nicht“ vor dem ersten Versuch
-  assert(!needsHelp(t({ correct_1: false, correct_2: false }), "parents"));
-  assert(!needsHelp(t({ correct_1: true }), null));
+Deno.test("Markierung: richtig, mit Tipp, mit Erklärung, Lösung angesehen", () => {
+  assertEquals(outcomeOf(t({ correct_1: true }), null), "ok");
+  assertEquals(outcomeOf(t({ correct_1: false, correct_2: true }), null), "ok");
+  assertEquals(outcomeOf(t({ correct_1: false, correct_2: true, tips: [TIP] }), null), "tip");
+  assertEquals(outcomeOf(t({ hint_shown: true, correct_1: true }), null), "tip");
+  assertEquals(outcomeOf(t({ correct_1: false, correct_2: true, tips: [TIP] }), "understood"), "help");
+  assertEquals(outcomeOf(t({ correct_1: false, revealed_at: NOW, reveal_reason: "button" }), null), "revealed");
+  assertEquals(outcomeOf(t({ correct_1: false, correct_2: false, correct_3: false, revealed_at: NOW, reveal_reason: "auto" }), null), "revealed");
+  assertEquals(outcomeOf(t({ correct_1: false }), null), null);
+});
+
+Deno.test("Einheit fertig: alle gelöst oder aufgedeckt, keine Erklärung offen", () => {
+  const solved = t({ idx: 1, correct_1: true });
+  const shown = t({ idx: 2, correct_1: false, revealed_at: NOW, reveal_reason: "button" });
+  assert(allDone([solved, shown], new Map()));
+  assert(!allDone([solved, t({ idx: 2, correct_1: false })], new Map()));
+  assert(!allDone([solved, shown], new Map<number, HelpStatus>([[2, "explaining"]])), "Erklärung nach dem Lösungsweg läuft noch");
+  assert(allDone([solved, shown], new Map<number, HelpStatus>([[2, "understood"]])));
+  assert(isDone(shown) && !isDone(t({})));
+});
+
+Deno.test("Ergebnis aus dem Lösungsweg", () => {
+  assertEquals(resultOf(SOL), "5");
+  assertEquals(resultOf("2 + 3 = 5"), "5");
+  assertEquals(resultOf("1. Signalwort „yesterday“ → Simple Past\nErgebnis: went"), "went");
+  assertEquals(resultOf("5, weil man weiterzählt"), "5, weil man weiterzählt");
+});
+
+Deno.test("Tipp verrät kein Ergebnis (Prüfung auf dem Server)", () => {
+  assert(leaksResult("Das Ergebnis ist 5.", SOL));
+  assert(leaksResult("Es kommt 5 raus", "Ergebnis: 5"));
+  assert(leaksResult("Die richtige Form ist went.", "1. yesterday → Simple Past\nErgebnis: went"));
+  assert(leaksResult("Probier mal 0,5", "Ergebnis: 0.5"));
+  assert(!leaksResult("Fang bei der größeren Zahl an und zähl weiter.", SOL));
+  assert(!leaksResult("Zähl von 2 aus 3 Schritte weiter.", SOL));
+  assert(!leaksResult("Denk an die Zeitform.", "1. yesterday → Simple Past\nErgebnis: went"));
+  assert(!leaksResult("Das ist 15 nicht.", SOL), "15 ist nicht 5");
+});
+
+Deno.test("Prompts: Tipp ohne Ergebnis, Prüfen ohne Erklärung bei falsch", () => {
+  const p1 = TIP_RULES(1);
+  assert(p1.includes("Genau EIN kurzer Hinweis") && p1.includes("NIE das Ergebnis") && !p1.includes("zweite Tipp"));
+  assert(TIP_RULES(2).includes("zweite Tipp") && TIP_RULES(2).includes("trotzdem nicht das Ergebnis"));
+  const c = CHECK_RULES(2, false, false);
+  assert(c.includes("Versuch 2 von 3") && c.includes("Bei falsch: „kommentar“ leer lassen"));
+});
+
+Deno.test("Aufgaben pro Einheit einstellbar (3–10, Standard 4, Prüfungsmodus +2 bis höchstens 10)", () => {
+  assertEquals(tasksFor(4, false), 4);
+  assertEquals(tasksFor(5, false), 5);
+  assertEquals(tasksFor(5, true), 7);
+  assertEquals(tasksFor(10, true), 10);
+  assertEquals(tasksFor(null, false), 4);
+  assertEquals(tasksFor(2, false), 4);
 });

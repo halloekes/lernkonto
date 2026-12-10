@@ -29,9 +29,19 @@ function answerJson(r: Req): unknown {
   if ("loesung" in props && "frage" in props) return { frage: "Prüfaufgabe: Was ist 4 + 4?", loesung: "8" };
   // Eine Aufgabe prüfen (routes/task.ts): richtig, wenn die Antwort der Musterlösung entspricht. Mit Bild
   // (Notizblock/Rechenweg) erwähnt der Kommentar den Weg – so prüft der Test, dass das Bild bei der KI ankommt.
+  // Tipp auf Wunsch (routes/task.ts, Aktion tip): ein kurzer Hinweis ohne Ergebnis. Steht im letzten Versuch
+  // „TIPPLECK“, verrät der Mock absichtlich das Ergebnis – die Route muss das erkennen und einen Ersatz-Tipp nehmen.
+  if ("tipp" in props && !("aufgaben" in props)) {
+    const msg = text(r.messages);
+    const res = /Ergebnis: ([^\\"]*)/.exec(msg)?.[1]?.trim() ?? "";
+    const n = Number(/Tipp (\d) von/.exec(systemText(r))?.[1] ?? 1);
+    if (msg.includes("TIPPLECK")) return { tipp: `Das Ergebnis ist ${res}.`, sorge: false };
+    return { tipp: n === 1 ? "Fang bei der ersten Zahl an und zähl Schritt für Schritt weiter." : "Zähl jetzt genau so viele Schritte weiter, wie die zweite Zahl sagt.", sorge: false };
+  }
   if ("richtig" in props && "kommentar" in props && !("ergebnisse" in props)) {
     const msg = r.messages?.map((m) => text(m.content)).join("\n") ?? "";
-    const sol = /Musterlösung \(nur für dich, NICHT verraten\): ([^\\]*?)\\n/.exec(msg)?.[1]?.trim();
+    // Lösungsweg mit „Ergebnis: …“ (neu) oder kurze Musterlösung (älter)
+    const sol = (/Ergebnis: ([^\\]*?)\\n/.exec(msg) ?? /Musterlösung \(nur für dich, NICHT verraten\): ([^\\]*?)\\n/.exec(msg))?.[1]?.trim();
     const ans = /Antwort des Kindes: <kind>([^<]*)<\/kind>/.exec(msg)?.[1]?.trim();
     const img = msg.includes('"type":"image"');
     const ok = !!sol && ans === sol;
@@ -48,14 +58,18 @@ function answerJson(r: Req): unknown {
       aufgaben: Array.from({ length: n }, (_, i) => ({
         frage: `Testaufgabe ${i + 1}: Was ist ${i + 2} + ${i + 3}?`,
         tipp: "Zähl einfach weiter.",
-        loesung: String(2 * i + 5),
+        loesung: `1. Starte bei ${i + 2}.\n2. Zähl ${i + 3} weiter.\nErgebnis: ${2 * i + 5}`,
       })),
     };
   }
   if ("fragen" in props) {
     // Blitzrunde: Musterlösung als richtige Antwort, drei abgewandelte falsche
     const user = text(r.messages);
-    const sols = [...user.matchAll(/Musterlösung: ([^\\]*?)(?:\\n|")/g)].map((m) => m[1].trim());
+    // pro Aufgabe die Musterlösung; bei einem Lösungsweg nur das Ergebnis
+    const sols = user.split(/Aufgabe \d+: /).slice(1).map((seg) => {
+      const res = /Ergebnis: ([^\\"]*)/.exec(seg)?.[1] ?? /Musterlösung: ([^\\"]*)/.exec(seg)?.[1] ?? "";
+      return res.trim();
+    });
     return { fragen: sols.map((s, i) => ({ nr: i + 1, richtig: s, falsch: [`${s}1`, `${s}2`, `${s}3`] })) };
   }
   if ("ergebnisse" in props) {

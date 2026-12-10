@@ -520,3 +520,11 @@ label.radio input[type="radio"] { width: 20px; height: 20px; margin: 0; flex: no
 button.link.strong { font-weight: 700; text-decoration: underline; }
 .aura-rule { padding: 6px 0 10px; border-bottom: 1px solid var(--line); }
 .aura-notes { border-left: 4px solid var(--accent, #7c5cff); }
+
+/* Falsche Antwort: kurze Meldung, drei Knöpfe; Tipp; Lösungsweg in Zeilen */
+.wrong-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+.wrong-actions button { flex: 1 1 200px; }
+.tip-box { margin: 8px 0; padding: 8px 10px; border-radius: var(--radius); background: rgba(233, 185, 73, 0.15); }
+.solution-box ol.way { margin: 6px 0 0; padding-left: 1.4em; }
+.solution-box ol.way li { margin: 2px 0; }
+.solution-box ol.way li.way-result { list-style: none; margin-left: -1.4em; font-weight: 700; }

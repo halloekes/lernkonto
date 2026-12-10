@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { supabase, type Profile } from "../../lib/supabase";
 import type { Child } from "./Parent";
 import { Link } from "react-router-dom";
-import { AURA, AURA_RULES_TITLE, AURA_SYSTEM } from "../../lib/wording";
+import { AURA, AURA_RULES_TITLE, AURA_SYSTEM, TASKS_PER_UNIT_LABEL } from "../../lib/wording";
 import { CONSOLE_USAGE_URL } from "../../lib/aiUsage";
 import { MAX_RECIPIENTS, parseEmails } from "../../lib/notify";
 import { parsePriceRows, priceRows, type PriceRow, type PriceTable } from "../../lib/aiPrices";
@@ -13,6 +13,7 @@ interface S {
   exam_lead_days: number;
   photo_required_subjects: string[];
   daily_ai_call_limit: number;
+  tasks_per_unit: number;
   team_goal_enabled: boolean;
   team_goal_units: number;
   team_goal_reward: string | null;
@@ -93,6 +94,7 @@ function FamilySettings({ profile }: { profile: Profile }) {
       setForm({
         exam_lead_days: String(d.exam_lead_days),
         daily_ai_call_limit: String(d.daily_ai_call_limit),
+        tasks_per_unit: String(d.tasks_per_unit ?? 4),
         photo_required_subjects: d.photo_required_subjects.join(", "),
         team_goal_units: String(d.team_goal_units),
         team_goal_reward: d.team_goal_reward ?? "",
@@ -110,12 +112,15 @@ function FamilySettings({ profile }: { profile: Profile }) {
     if (ints.some((v) => !Number.isInteger(v) || v < 1)) {
       return setError("Bitte prüf die Eingaben: nur ganze Zahlen.");
     }
+    const perUnit = Number(form.tasks_per_unit);
+    if (!Number.isInteger(perUnit) || perUnit < 3 || perUnit > 10) return setError("Aufgaben pro Einheit: eine ganze Zahl von 3 bis 10.");
     const teamUnits = Number(form.team_goal_units);
     if (!Number.isInteger(teamUnits) || teamUnits < 1 || teamUnits > 50) return setError("Das Teamziel liegt zwischen 1 und 50 Einheiten pro Woche.");
     if ((form.team_goal_reward ?? "").trim().length > 80) return setError("Die Teamziel-Belohnung hat höchstens 80 Zeichen.");
     const patch = {
       exam_lead_days: ints[0],
       daily_ai_call_limit: ints[1],
+      tasks_per_unit: perUnit,
       photo_required_subjects: form.photo_required_subjects.split(",").map((x) => x.trim()).filter(Boolean),
       team_goal_enabled: teamOn,
       team_goal_units: teamUnits,
@@ -155,6 +160,8 @@ function FamilySettings({ profile }: { profile: Profile }) {
             onChange={(e) => setForm({ ...form, team_goal_reward: e.target.value })} />
         </>
       )}
+      <h3>Aufgaben</h3>
+      {field("tasks_per_unit", TASKS_PER_UNIT_LABEL, "(3 bis 10, gilt für alle Kinder; im Prüfungsmodus 2 mehr)")}
       <h3>Sonstiges</h3>
       {field("exam_lead_days", "Prüfungsmodus ab … Tage vor einer Klassenarbeit")}
       {field("daily_ai_call_limit", "KI-Anfragen pro Kind und Tag")}

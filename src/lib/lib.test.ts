@@ -349,3 +349,25 @@ describe("Aura-Regeln und Nachträge", () => {
     expect(manualSaved(30, "no")).toBe("Nachgetragen: +30 Aura ✨.");
   });
 });
+
+import { taskOutcome } from "./taskOutcome";
+import { attemptsLeft, OUTCOME_LABEL, WRONG, wrongFor } from "./wording";
+describe("Falsche Antworten und Markierung", () => {
+  it("kurze Meldungen ohne Erklärung, abwechselnd", () => {
+    expect(WRONG.length).toBeGreaterThanOrEqual(3);
+    expect(wrongFor(0)).toBe("Das stimmt leider noch nicht.");
+    expect(wrongFor(1)).not.toBe(wrongFor(0));
+    expect(WRONG.every((w) => w.split(" ").length <= 6)).toBe(true);
+    expect(attemptsLeft(1)).toBe("Noch 1 Versuch.");
+    expect(attemptsLeft(2)).toBe("Noch 2 Versuche.");
+  });
+  it("Markierung: richtig, mit Tipp, mit Erklärung, Lösung angesehen", () => {
+    const base = { correct_1: null, correct_2: null, correct_3: null, hint_shown: false, tips: [] as unknown[], revealed_at: null };
+    expect(taskOutcome({ ...base, correct_1: true }, false)).toBe("ok");
+    expect(taskOutcome({ ...base, correct_1: false, correct_2: true, tips: ["x"] }, false)).toBe("tip");
+    expect(taskOutcome({ ...base, correct_1: false, correct_2: true }, true)).toBe("help");
+    expect(taskOutcome({ ...base, correct_1: false, revealed_at: "2026-12-10T10:00:00Z" }, false)).toBe("revealed");
+    expect(taskOutcome({ ...base, correct_1: false, correct_2: false }, false)).toBe(null);
+    expect(OUTCOME_LABEL.revealed).toBe("Lösung angesehen");
+  });
+});

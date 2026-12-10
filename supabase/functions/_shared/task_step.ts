@@ -1,5 +1,11 @@
-// Aufgaben nacheinander (docs/DECISIONS.md 109 ff.): Regeln pro Aufgabe. Reine Funktionen, getestet in task_step_test.ts.
-import { isResolved, isStuckAnswer, type HelpStatus } from "./help.ts";
+// Aufgaben nacheinander (docs/DECISIONS.md 109 ff., 115 ff.): Regeln pro Aufgabe. Reine Funktionen, getestet in
+// task_step_test.ts. Falsch → kurze Meldung und drei Knöpfe (Tipp, nochmal, Lösungsweg). Höchstens 3 Versuche
+// und 2 Tipps; nach dem 3. falschen Versuch automatisch der Lösungsweg. Keine automatische Erklärung, keine
+// neue Prüfaufgabe. Die Musterlösung verlässt den Server erst, wenn der Lösungsweg aufgedeckt ist.
+import { isStuckAnswer, type HelpStatus } from "./help.ts";
+
+export const MAX_ATTEMPTS = 3;
+export const MAX_TIPS = 2;
 
 export interface StepTask {
   idx: number;
@@ -12,51 +18,94 @@ export interface StepTask {
   answer_2: string | null;
   correct_2: boolean | null;
   comment_2: string | null;
+  answer_3: string | null;
+  correct_3: boolean | null;
+  comment_3: string | null;
   hint_shown: boolean;
+  tips: { text: string; at: string }[];
+  revealed_at: string | null;
+  reveal_reason: "button" | "auto" | "parents" | null;
 }
 
-/** Welcher Versuch steht an? null = Aufgabe erledigt. */
-export function attemptOf(t: Pick<StepTask, "correct_1" | "correct_2">): 1 | 2 | null {
-  if (isResolved(t)) return null;
-  return t.correct_1 === null ? 1 : 2;
+type Attempts = Pick<StepTask, "correct_1" | "correct_2" | "correct_3">;
+type Done = Attempts & Pick<StepTask, "revealed_at">;
+
+/** Wie viele Versuche schon gemacht sind (0–3). */
+export function attemptsUsed(t: Attempts): number {
+  return [t.correct_1, t.correct_2, t.correct_3].filter((c) => c !== null).length;
+}
+
+/** Richtig gelöst (in irgendeinem Versuch). */
+export function isSolved(t: Attempts): boolean {
+  return t.correct_1 === true || t.correct_2 === true || t.correct_3 === true;
+}
+
+/** Erledigt: richtig gelöst oder Lösungsweg aufgedeckt. */
+export function isDone(t: Done): boolean {
+  return isSolved(t) || t.revealed_at !== null;
+}
+
+/** Welcher Versuch steht an? null = erledigt bzw. keine Versuche mehr. */
+export function attemptOf(t: Done): 1 | 2 | 3 | null {
+  if (isDone(t)) return null;
+  const n = attemptsUsed(t) + 1;
+  return n <= MAX_ATTEMPTS ? (n as 1 | 2 | 3) : null;
+}
+
+/** Benutzte Tipps: „Tipp zeigen“ vor dem ersten Versuch zählt mit. */
+export function tipsUsed(t: Pick<StepTask, "hint_shown" | "tips">): number {
+  return (t.hint_shown ? 1 : 0) + (t.tips?.length ?? 0);
+}
+
+/** „Tipp bitte“ geht nach einem falschen Versuch: höchstens ein KI-Tipp pro falschem Versuch, insgesamt 2 Tipps. */
+export function canTip(t: Done & Pick<StepTask, "hint_shown" | "tips">): boolean {
+  if (isDone(t)) return false;
+  const wrong = attemptsUsed(t);
+  return wrong >= 1 && tipsUsed(t) < MAX_TIPS && (t.tips?.length ?? 0) < wrong;
 }
 
 /** Die aktuelle Aufgabe: die erste, die noch nicht erledigt ist (null = alle erledigt). */
-export function currentIdx(tasks: Pick<StepTask, "idx" | "correct_1" | "correct_2">[]): number | null {
-  return [...tasks].sort((a, b) => a.idx - b.idx).find((t) => !isResolved(t))?.idx ?? null;
+export function currentIdx(tasks: (Done & { idx: number })[]): number | null {
+  return [...tasks].sort((a, b) => a.idx - b.idx).find((t) => !isDone(t))?.idx ?? null;
 }
 
-/**
- * Musterlösung erst nach dem letzten Versuch dieser Aufgabe: im zweiten Versuch richtig, oder – nach einem
- * falschen zweiten Versuch bzw. „Versteh ich nicht“ – erst wenn die ausführliche Hilfe abgeschlossen ist.
- * Im ersten Versuch richtig: keine Lösung nötig.
- */
-export function solutionVisible(t: Pick<StepTask, "correct_1" | "correct_2">, help: HelpStatus | null): boolean {
-  if (!isResolved(t) || t.correct_1 === true) return false;
-  if (t.correct_2 === true && help === null) return true;
-  return help === "understood" || help === "parents";
+/** Musterlösung (Lösungsweg) nur, wenn sie aufgedeckt ist – per Knopf, nach dem 3. Fehlversuch oder für die Eltern. */
+export function solutionVisible(t: Pick<StepTask, "revealed_at">): boolean {
+  return t.revealed_at !== null;
 }
 
-export type Next = "next" | "retry" | "help";
+export type Next = "next" | "retry" | "revealed";
 
-/** Was nach „Prüfen“ passiert: richtig → weiter; erster Versuch falsch → Hinweis, nochmal; sonst Hilfe. */
-export function nextAfter(attempt: 1 | 2, correct: boolean, stuck: boolean): Next {
-  if (stuck) return "help";
+/** Was nach „Prüfen“ passiert: richtig → weiter; falsch mit Versuchen übrig → Knöpfe; 3. falsch → Lösungsweg. */
+export function nextAfter(attempt: 1 | 2 | 3, correct: boolean): Next {
   if (correct) return "next";
-  return attempt === 1 ? "retry" : "help";
+  return attempt >= MAX_ATTEMPTS ? "revealed" : "retry";
+}
+
+/** Erklärung läuft gerade (alte Zeilen: auch eine offene Prüfaufgabe). */
+export function helpOpen(help: HelpStatus | null): boolean {
+  return help === "explaining" || help === "checking";
+}
+
+export type Outcome = "ok" | "tip" | "help" | "revealed";
+
+/** Markierung für Kind und Eltern: richtig, mit Tipp, mit Erklärung, Lösung angesehen (null = noch offen). */
+export function outcomeOf(t: Done & Pick<StepTask, "hint_shown" | "tips">, help: HelpStatus | null): Outcome | null {
+  if (isSolved(t)) {
+    if (help !== null) return "help";
+    return tipsUsed(t) > 0 ? "tip" : "ok";
+  }
+  return t.revealed_at !== null ? "revealed" : null;
+}
+
+/** Alle Aufgaben erledigt und keine Erklärung mehr offen → weiter zur Zusammenfassung. */
+export function allDone(tasks: (Done & { idx: number })[], helpOf: Map<number, HelpStatus>): boolean {
+  return tasks.length > 0 && tasks.every((t) => isDone(t) && !helpOpen(helpOf.get(t.idx) ?? null));
 }
 
 export { isStuckAnswer };
 
-/** Was das Kind von einer Aufgabe sieht. */
-/** Ausführliche Hilfe steht an (oder läuft): zweiter Versuch falsch bzw. festgesteckt, Hilfe noch nicht abgeschlossen. */
-export function needsHelp(t: Pick<StepTask, "correct_1" | "correct_2" | "answer_1">, help: HelpStatus | null): boolean {
-  if (help === "understood" || help === "parents") return false;
-  if (help === "explaining" || help === "checking") return true;
-  if (t.correct_1 === true || t.correct_2 === true) return false;
-  return t.correct_2 === false || (t.correct_1 === false && isStuckAnswer(t.answer_1));
-}
-
+/** Was das Kind von einer Aufgabe sieht – die Musterlösung nur, wenn aufgedeckt. */
 export function publicTask(t: StepTask, help: HelpStatus | null) {
   return {
     idx: t.idx,
@@ -64,19 +113,67 @@ export function publicTask(t: StepTask, help: HelpStatus | null) {
     hint: t.hint,
     answer_1: t.answer_1,
     correct_1: t.correct_1,
-    comment_1: t.comment_1,
     answer_2: t.answer_2,
     correct_2: t.correct_2,
-    comment_2: t.comment_2,
+    answer_3: t.answer_3,
+    correct_3: t.correct_3,
+    comment: [t.comment_3, t.comment_2, t.comment_1].find((c) => c !== null && c !== "") ?? null,
     hint_shown: t.hint_shown,
-    solution: solutionVisible(t, help) ? t.solution : undefined,
+    tips: (t.tips ?? []).map((x) => x.text),
+    can_tip: canTip(t),
+    attempts: attemptsUsed(t),
+    revealed: t.revealed_at !== null,
+    reveal_reason: t.reveal_reason,
+    solution: solutionVisible(t) ? t.solution : undefined,
     help_status: help,
-    needs_help: needsHelp(t, help),
+    outcome: outcomeOf(t, help),
   };
 }
 
-export const CHECK_RULES = (attempt: 1 | 2, withScratch: boolean, withPhoto: boolean) => `Prüfe die Antwort des Kindes auf genau diese eine Aufgabe (Versuch ${attempt} von 2).
+/** Ergebnis aus der Musterlösung: Zeile „Ergebnis: …“, sonst die letzte Zeile (nach dem letzten „=“). */
+export function resultOf(solution: string): string {
+  const lines = solution.split("\n").map((l) => l.trim()).filter(Boolean);
+  const tagged = lines.find((l) => /^(ergebnis|lösung|antwort)\s*:/i.test(l));
+  const line = tagged ? tagged.replace(/^[^:]*:\s*/, "") : (lines[lines.length - 1] ?? "");
+  const afterEq = line.includes("=") ? line.slice(line.lastIndexOf("=") + 1) : line;
+  return afterEq.replace(/^\d+\.\s+/, "").replace(/[.!]+$/, "").trim();
+}
+
+function tokens(s: string): string[] {
+  return s.toLowerCase().replace(/(\d),(\d)/g, "$1.$2").replace(/[^\p{L}\p{N}.\/]+/gu, " ").trim().split(" ").filter(Boolean);
+}
+
+/**
+ * Verrät der Tipp das Ergebnis? Das Ergebnis (als Wortfolge) kommt im Tipp vor. Nur für kurze Ergebnisse
+ * (bis 6 Wörter); bei langen Antworten (Sätzen) prüft die KI-Regel allein.
+ */
+export function leaksResult(tip: string, solution: string): boolean {
+  const res = tokens(resultOf(solution).replace(/\.$/, ""));
+  if (!res.length || res.length > 6) return false;
+  const t = tokens(tip).map((w) => w.replace(/\.$/, ""));
+  for (let i = 0; i + res.length <= t.length; i++) {
+    if (res.every((w, j) => t[i + j] === w.replace(/\.$/, ""))) return true;
+  }
+  return false;
+}
+
+export const CHECK_RULES = (attempt: number, withScratch: boolean, withPhoto: boolean) => `Prüfe die Antwort des Kindes auf genau diese eine Aufgabe (Versuch ${attempt} von ${MAX_ATTEMPTS}).
 – Bewertet wird das Ergebnis. Gleichwertige Schreibweisen (z. B. 0,5 = 1/2 = ,5; Groß-/Kleinschreibung; Einheit weggelassen, wenn eindeutig) und kleine Tippfehler gelten als richtig.
-${withScratch || withPhoto ? `– ${withScratch ? "Das Bild zeigt den Notizblock des Kindes (Nebenrechnungen)" : "Das Foto zeigt den Rechenweg des Kindes"}. Beziehe den Weg in deinen Kommentar ein (z. B. „Dein Ansatz ist richtig, nur beim Kürzen …“), bewertet wird aber nur das Ergebnis. Ist auf dem Bild nichts Lesbares, ignoriere es.\n` : ""}– Bei richtig: „kommentar“ höchstens ein kurzer Satz zum Weg, sonst leer.
-– Bei falsch: ein konkreter Hinweis, wo der Fehler liegt oder worauf das Kind achten soll. Verrate die Lösung NICHT. Höchstens 25 Wörter.
+${withScratch || withPhoto ? `– ${withScratch ? "Das Bild zeigt den Notizblock des Kindes (Nebenrechnungen)" : "Das Foto zeigt den Rechenweg des Kindes"}. Bewertet wird nur das Ergebnis. Ist auf dem Bild nichts Lesbares, ignoriere es.\n` : ""}– Bei richtig: „kommentar“ höchstens ein kurzer Satz zum Weg${withScratch || withPhoto ? " (beziehe den Weg auf dem Bild ein)" : ""}, sonst leer.
+– Bei falsch: „kommentar“ leer lassen. Keine Erklärung, kein Hinweis, keine Lösung – das Kind holt sich selbst einen Tipp, wenn es einen möchte.
 – „sorge“ = true nur bei Anzeichen von Belastung oder Gefahr.`;
+
+export const TIP_RULES = (n: number) => `Das Kind hat diese Aufgabe falsch gelöst und bittet um einen Tipp (Tipp ${n} von höchstens ${MAX_TIPS}).
+– Genau EIN kurzer Hinweis zu genau dieser Aufgabe: 1–2 Sätze, höchstens 30 Wörter.
+– Der Hinweis stößt den nächsten Schritt an (z. B. „Was musst du zuerst ausrechnen?“, „Schau, welche Zeitform das Signalwort verlangt.“).
+– Verrate NIE das Ergebnis, nicht die Lösung, auch nicht teilweise, und rechne den Weg nicht vor. Nenne keine Zahl und kein Wort, das die Antwort ist.
+– Keine Erklärung des ganzen Themas, kein Beispiel mit Lösung, keine Aufzählung.${n >= 2 ? `
+– Das ist der zweite Tipp: Er darf konkreter sein als der erste (z. B. auf den Fehler im letzten Versuch zeigen oder den genauen nächsten Rechenschritt nennen), verrät aber trotzdem nicht das Ergebnis. Wiederhole den ersten Tipp nicht.` : ""}
+– Ton: warm und ermutigend, Du-Form.
+– „sorge“ = true nur bei Anzeichen von Belastung oder Gefahr in den Antworten.`;
+
+/** Aufgaben pro Einheit: Einstellung der Familie (3–10, Standard 4); Prüfungsmodus bzw. wiederholte Schwachstellen 2 mehr, höchstens 10. */
+export function tasksFor(perUnit: number | null | undefined, more: boolean): number {
+  const base = Number.isInteger(perUnit) && perUnit! >= 3 && perUnit! <= 10 ? perUnit! : 4;
+  return Math.min(10, base + (more ? 2 : 0));
+}

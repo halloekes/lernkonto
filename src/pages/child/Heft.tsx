@@ -7,6 +7,8 @@ import { supabase } from "../../lib/supabase";
 import { shortDate } from "../../lib/format";
 import { ReadAloud } from "../../components/ReadAloud";
 import { HeftReactions } from "../../components/Reactions";
+import { taskOutcome } from "../../lib/taskOutcome";
+import { OUTCOME_LABEL } from "../../lib/wording";
 
 interface Entry {
   id: string;
@@ -84,6 +86,11 @@ interface Task {
   answer_2: string | null;
   correct_2: boolean | null;
   comment_2: string | null;
+  answer_3: string | null;
+  correct_3: boolean | null;
+  hint_shown: boolean;
+  tips: { text: string }[];
+  revealed_at: string | null;
 }
 
 function HeftEntry() {
@@ -100,7 +107,7 @@ function HeftEntry() {
       const [{ data: sess }, { data: msgs }, { data: t }, { data: ph }] = await Promise.all([
         supabase.from("sessions").select("id, date, subject, mode, status, struggle, notes, topics, reflection").eq("id", id).maybeSingle(),
         supabase.from("session_messages").select("role, content").eq("session_id", id).order("created_at"),
-        supabase.from("session_tasks_public").select("idx, question, answer_1, correct_1, comment_1, answer_2, correct_2, comment_2").eq("session_id", id).order("idx"),
+        supabase.from("session_tasks_public").select("idx, question, answer_1, correct_1, comment_1, answer_2, correct_2, comment_2, answer_3, correct_3, hint_shown, tips, revealed_at").eq("session_id", id).order("idx"),
         supabase.from("session_photos").select("kind, storage_path").eq("session_id", id).order("created_at"),
       ]);
       setS(sess as typeof s);
@@ -152,15 +159,18 @@ function HeftEntry() {
 
         {tasks.length > 0 && <h3>Aufgaben</h3>}
         {tasks.map((t) => {
-          const final = t.correct_2 ?? t.correct_1;
+          const o = taskOutcome(t, false, s.status !== "started");
           return (
             <div key={t.idx} className="task">
-              {final !== null && <span className="mark">{final ? "✓" : "f"}</span>}
+              {o && <span className="mark">{o === "revealed" ? "👀" : "✓"}</span>}
               <div className="task-q">{t.idx}. {t.question}</div>
+              {o && o !== "ok" && <div className="small muted">{OUTCOME_LABEL[o]}</div>}
               <div className="small">Meine Antwort: {t.answer_1 ?? "–"} {t.correct_1 === true ? "✓" : t.correct_1 === false ? "✗" : ""}</div>
               {t.comment_1 && <div className="hand">{t.comment_1}</div>}
               {t.answer_2 && <div className="small">2. Versuch: {t.answer_2} {t.correct_2 ? "✓" : "✗"}</div>}
               {t.comment_2 && <div className="hand">{t.comment_2}</div>}
+              {t.answer_3 && <div className="small">3. Versuch: {t.answer_3} {t.correct_3 ? "✓" : "✗"}</div>}
+              {(t.tips ?? []).map((x, i) => <div key={i} className="small">Tipp: {x.text}</div>)}
             </div>
           );
         })}

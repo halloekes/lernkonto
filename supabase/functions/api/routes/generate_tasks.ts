@@ -4,6 +4,7 @@ import { HttpError, json, uuid } from "../../_shared/http.ts";
 import { callJson, checkDailyLimit, kindText, photoBlocks, SORGE_MESSAGE, systemPrompt } from "../../_shared/ai.ts";
 import { loadExamMemory, loadPersistentTopics, MEMORY_RULES, persistentRules } from "../../_shared/memory.ts";
 import { classbookContext } from "../../_shared/schoolday.ts";
+import { tasksFor } from "../../_shared/task_step.ts";
 
 interface Task {
   frage: string;
@@ -54,7 +55,8 @@ export default async function handler(req: Request, body: Record<string, unknown
 
   // Wiederholt festgesteckt (task_help über mehrere Einheiten): mehr Übung, gezielt zu diesen Themen
   const stuckTopics = await loadPersistentTopics(caller.userId, session.subject, session.date, session.id).catch(() => [] as string[]);
-  const n = session.mode === "exam_prep" || stuckTopics.length ? 6 : 4;
+  // Aufgaben pro Einheit (Familie, Standard 4); Prüfungsmodus bzw. wiederholte Schwachstellen: 2 mehr, höchstens 10
+  const n = tasksFor(settings.tasks_per_unit, session.mode === "exam_prep" || stuckTopics.length > 0);
   const verlauf = msgs.map((m) => (m.role === "assistant" ? `Erklärung/Antwort des Nachhilfelehrers:\n${m.content}` : `Kind:\n${m.content}`)).join("\n\n");
 
   const rules = `Erzeuge genau ${n} Übungsaufgaben zum besprochenen Stoff.
@@ -64,7 +66,7 @@ export default async function handler(req: Request, body: Record<string, unknown
 – Keine Zeichen- oder Konstruktionsaufgaben, nichts, wofür man ein Bild bräuchte.
 – Nicht identisch mit Aufgaben von den Fotos oder dem Beispiel aus der Erklärung.
 ${session.mode === "exam_prep" ? "– Prüfungsvorbereitung: Verteile die Aufgaben breit über die genannten Themen der Klassenarbeit." : ""}
-Felder: „frage“ = Aufgabentext. „tipp“ = ein Hinweis, der den Weg andeutet, ohne die Lösung zu verraten. „loesung“ = die richtige Antwort plus kurzer Rechen- oder Lösungsweg in einem Satz.
+Felder: „frage“ = Aufgabentext. „tipp“ = ein Hinweis, der den Weg andeutet, ohne die Lösung zu verraten. „loesung“ = der Lösungsweg Schritt für Schritt in kurzen, nummerierten Zeilen („1. …“, „2. …“, höchstens 5 Schritte, jeder Schritt eine Zeile, kindgerecht), danach als letzte Zeile „Ergebnis: …“ mit der richtigen Antwort. Höchstens 6 Zeilen insgesamt, Zeilen mit \\n getrennt.
 Setze „sorge“ auf true, wenn das Kind in seinen Texten Anzeichen von Belastung oder Gefahr zeigt (siehe Sicherheit); dann darf „aufgaben“ leer sein.`;
 
   // Prüfungsmodus: Gedächtnis aus früheren Einheiten (SPEC 5.2b) – Text und bis zu 6 alte Stoff-Fotos

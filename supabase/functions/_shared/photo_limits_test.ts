@@ -25,5 +25,7 @@ Deno.test("Zweck aus der Anfrage", () => {
   assertEquals(parsePurpose({ kind: "scratch", round: 1, task_idx: 4 }), { kind: "scratch", round: 1, taskIdx: 4 });
   assertEquals(parsePurpose({ kind: "scratch", round: 1 }), null);
   assertEquals(parsePurpose({ kind: "solution", round: 3 }), null);
+  assertEquals(parsePurpose({ kind: "scratch", round: 3, task_idx: 2 }), { kind: "scratch", round: 3, taskIdx: 2 });
+  assertEquals(parsePurpose({ kind: "solution", round: 4, task_idx: 2 }), null);
   assertEquals(parsePurpose({ kind: "x" }), null);
 });

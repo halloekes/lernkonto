@@ -36,9 +36,10 @@ export function parsePurpose(body: Record<string, unknown>): PhotoPurpose | null
   if (kind === "material") return { kind, round: null, taskIdx: null };
   if (kind !== "solution" && kind !== "scratch") return null;
   const round = Number(body.round);
-  if (round !== 1 && round !== 2) return null;
+  if (round !== 1 && round !== 2 && round !== 3) return null;
   const raw = body.task_idx;
-  if (raw === undefined || raw === null) return kind === "solution" ? { kind, round, taskIdx: null } : null;
+  // alte Rechenweg-Fotos pro Runde (ohne Aufgabe) gab es nur für Runde 1 und 2; pro Aufgabe bis zu 3 Versuche
+  if (raw === undefined || raw === null) return kind === "solution" && round !== 3 ? { kind, round, taskIdx: null } : null;
   const taskIdx = Number(raw);
   if (!Number.isInteger(taskIdx) || taskIdx < 1 || taskIdx > 20) return null;
   return { kind, round, taskIdx };

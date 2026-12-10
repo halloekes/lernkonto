@@ -6,6 +6,10 @@ import { shortDate } from "../../lib/format";
 import type { Child } from "./Parent";
 import { ReactionPicker } from "../../components/Reactions";
 import { OtherEntryLine, type OtherRow } from "../../components/OtherEntries";
+import { taskOutcome } from "../../lib/taskOutcome";
+import { OUTCOME_LABEL } from "../../lib/wording";
+
+const REVEAL_WHY = { button: "per Knopf „Lösungsweg zeigen“", auto: "nach 3 falschen Versuchen", parents: "nach drei Erklärungen, für dich markiert" } as const;
 
 interface SessionRow {
   id: string;
@@ -120,6 +124,13 @@ interface TaskRow {
   answer_2: string | null;
   correct_2: boolean | null;
   comment_2: string | null;
+  comment_3?: string | null;
+  answer_3: string | null;
+  correct_3: boolean | null;
+  hint_shown: boolean;
+  tips: { text: string }[] | null;
+  revealed_at: string | null;
+  reveal_reason: "button" | "auto" | "parents" | null;
 }
 
 interface ParentHelp {
@@ -203,16 +214,21 @@ function SessionDetail({ children, myId }: { children: Child[]; myId: string }) 
 
         {tasks.length > 0 && <h3>Aufgaben</h3>}
         {tasks.map((t) => {
-          const final = t.correct_2 ?? t.correct_1;
+          const o = taskOutcome(t, helps.some((h) => h.task_idx === t.idx && h.explanations.length > 0), s.status !== "started");
           return (
             <div key={t.idx} className="task">
-              {final !== null && <span className="mark">{final ? "✓" : "f"}</span>}
+              {o && <span className="mark">{o === "revealed" ? "👀" : "✓"}</span>}
               <div className="task-q">{t.idx}. {t.question}</div>
+              {o && <div className={`small outcome-${o}`} data-testid="parent-outcome" data-outcome={o}><strong>{OUTCOME_LABEL[o]}</strong>{o === "revealed" && t.reveal_reason ? ` (${REVEAL_WHY[t.reveal_reason]})` : ""}</div>}
               <div className="small">1. Versuch: {t.answer_1 ?? "–"} {t.correct_1 === true ? "✓" : t.correct_1 === false ? "✗" : ""}</div>
               {t.comment_1 && <div className="hand">{t.comment_1}</div>}
               {t.answer_2 && <div className="small">2. Versuch: {t.answer_2} {t.correct_2 ? "✓" : "✗"}</div>}
               {t.comment_2 && <div className="hand">{t.comment_2}</div>}
-              <div className="small muted">Lösung: {t.solution}</div>
+              {t.answer_3 && <div className="small">3. Versuch: {t.answer_3} {t.correct_3 ? "✓" : "✗"}</div>}
+              {t.comment_3 && <div className="hand">{t.comment_3}</div>}
+              {t.hint_shown && <div className="small">Tipp (vor dem ersten Versuch): {t.hint}</div>}
+              {(t.tips ?? []).map((x, i) => <div key={i} className="small" data-testid="parent-tip">Tipp auf Wunsch: {x.text}</div>)}
+              <div className="small muted" style={{ whiteSpace: "pre-line" }}>Lösung: {t.solution}</div>
               {ofTask(t.idx, "scratch").length > 0 && (
                 <div className="small" data-testid="parent-scratch"><strong>Notizblock:</strong><PhotoRow photos={ofTask(t.idx, "scratch")} onOpen={setBig} label="Notizblock" /></div>
               )}
@@ -256,8 +272,8 @@ function PhotoRow({ photos, onOpen, label = "Foto" }: { photos: Photo[]; onOpen:
 
 /** Ausführliche Hilfe zu einer Aufgabe: Erklärungen, Prüfaufgaben und Ergebnis (nur Elternansicht). */
 function HelpDetails({ help }: { help: ParentHelp }) {
-  const why = { button: "„Versteh ich nicht“ getippt", stuck: "„keine Ahnung“ o. Ä. geantwortet", wrong_twice: "zweimal falsch" }[help.reason] ?? help.reason;
-  const result = { understood: "am Ende verstanden ✓", parents: "noch nicht verstanden – für dich markiert", explaining: "Erklärung noch offen", checking: "Prüfaufgabe noch offen" }[help.status];
+  const why = { button: "„Versteh ich nicht“ getippt", stuck: "„keine Ahnung“ o. Ä. geantwortet", wrong_twice: "zweimal falsch", after_solution: "„Versteh ich trotzdem nicht“ nach dem Lösungsweg" }[help.reason] ?? help.reason;
+  const result = { understood: "„Jetzt hab ich’s“ getippt", parents: "noch nicht verstanden – für dich markiert", explaining: "Erklärung noch offen", checking: "Prüfaufgabe noch offen" }[help.status];
   return (
     <details className="help-old" style={{ marginTop: 6 }}>
       <summary>Ausführliche Hilfe{help.topic ? ` zu „${help.topic}“` : ""}: {help.explanations.length} Erklärung(en), {result} <span className="muted">({why})</span></summary>

@@ -39,6 +39,8 @@ export interface FamilySettings {
   stars_exam_bonus: number;
   stars_week_goal: number;
   stars_blitz_per_correct: number;
+  /** Aufgaben pro Einheit (3–10) */
+  tasks_per_unit: number;
   /** Wochenziel: so viele Lerntage Mo–So */
   week_goal_days: number;
   team_goal_enabled: boolean;

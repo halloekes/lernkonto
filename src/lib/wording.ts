@@ -60,7 +60,7 @@ export const TODAY_PARENT: Record<TodayState, string> = {
 
 /** Knopf an jeder Aufgabe */
 export const HELP_BUTTON = "Versteh ich nicht";
-/** Knopf unter der Erklärung: Prüfaufgabe */
+/** Knopf unter der Erklärung: zurück zur selben Aufgabe */
 export const HELP_GOT_IT = "Jetzt hab ich’s 💡";
 /** Knopf unter der Erklärung: neue, ausführlichere Erklärung */
 export const HELP_AGAIN = "Erklär’s mir bitte nochmal ausführlicher";
@@ -218,3 +218,34 @@ export const MANUAL_STARS_BAD = "Der Betrag ist eine ganze Zahl von 1 bis 500.";
 export const MANUAL_REASON_SHORT = "Bitte schreib kurz einen Grund (3 bis 200 Zeichen).";
 export const MANUAL_NOT_MANAGED = "Nachtragen dürfen nur Eltern, die dieses Kind verwalten.";
 export const MANUAL_STARS_OFF = "Für dieses Kind ist Aura Farming ausgeschaltet.";
+
+// ---------------------------------------------------------------- Falsche Antworten: Tipp statt Erklärung (docs/DECISIONS.md 115 ff.)
+/** Kurze Meldung bei einer falschen Antwort – keine Erklärung, kein Lösungsweg. Abwechselnd. */
+export const WRONG = [
+  "Das stimmt leider noch nicht.",
+  "Noch nicht ganz.",
+  "Hm, das passt noch nicht.",
+  "Leider noch nicht richtig.",
+];
+export const wrongFor = (n: number): string => WRONG[((n % WRONG.length) + WRONG.length) % WRONG.length];
+export const TIP_BUTTON = "Tipp bitte";
+export const RETRY_BUTTON = "Nochmal versuchen";
+export const REVEAL_BUTTON = "Keine Ahnung – zeig mir den Lösungsweg";
+export const STILL_LOST_BUTTON = "Versteh ich trotzdem nicht";
+export const TIP_LOADING = "Ich überleg mir einen Tipp …";
+export const tipLabel = (n: number): string => `Tipp ${n}`;
+export const attemptsLeft = (n: number): string => (n === 1 ? "Noch 1 Versuch." : `Noch ${n} Versuche.`);
+export const TASK_WAY = "So geht’s";
+export const TASK_REVEALED_AUTO = "Drei Versuche sind um – hier ist der Lösungsweg. Schau ihn dir in Ruhe an.";
+/** Markierung erledigter Aufgaben (Kind und Eltern) */
+export const OUTCOME_LABEL: Record<"ok" | "tip" | "help" | "revealed", string> = {
+  ok: "richtig",
+  tip: "mit Tipp",
+  help: "mit Erklärung",
+  revealed: "Lösung angesehen",
+};
+export const TASKS_PER_UNIT_LABEL = "Aufgaben pro Einheit";
+// Server
+export const TIP_FALLBACK = "Lies die Aufgabe nochmal in Ruhe: Was ist gegeben, was ist gesucht? Fang mit dem ersten kleinen Schritt an.";
+export const TIP_NONE_LEFT = "Mehr Tipps gibt’s bei dieser Aufgabe nicht – versuch’s nochmal oder lass dir den Lösungsweg zeigen.";
+export const HELP_BACK_TO_TASK = "Super! Dann probier die Aufgabe jetzt nochmal selbst.";

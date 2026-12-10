@@ -1176,6 +1176,40 @@ begin
    where l.id = r2 and ol.status = 'revoked' and ol.kind = 'parent_added' and ol.created_by = p_a2;
   if n <> 1 then raise exception 'FAIL: Lerntag des Nachtrags nicht zurückgenommen'; end if; checks := checks + 1;
 
+  -- ================================================================ Tipps, Lösungsweg, Aufgaben pro Einheit (DECISIONS 115 ff.)
+  -- Kind liest Versuche, Tipps und „aufgedeckt“, aber nie die Musterlösung; höchstens 2 Tipps pro Aufgabe
+  if not has_column_privilege('authenticated', 'public.session_tasks', 'tips', 'select')
+     or not has_column_privilege('authenticated', 'public.session_tasks', 'revealed_at', 'select')
+     or has_column_privilege('authenticated', 'public.session_tasks', 'solution', 'select')
+     or has_column_privilege('authenticated', 'public.session_tasks', 'tips', 'update') then
+    raise exception 'FAIL: Spalten-Grants für Tipps/Lösungsweg falsch';
+  end if; checks := checks + 1;
+  begin
+    update public.session_tasks set tips = '[{"text":"a"},{"text":"b"},{"text":"c"}]'::jsonb where session_id = s_c1;
+    raise exception 'FAIL: drei Tipps gespeichert';
+  exception when check_violation then checks := checks + 1;
+  end;
+  begin
+    update public.session_tasks set revealed_at = now() where session_id = s_c1;
+    raise exception 'FAIL: aufgedeckt ohne Grund';
+  exception when check_violation then checks := checks + 1;
+  end;
+  -- Aufgaben pro Einheit: Standard 4, 3–10, ändern nur das Hauptkonto
+  if (select tasks_per_unit from public.family_settings where family_id = fam_b) <> 4 then
+    raise exception 'FAIL: Standard für Aufgaben pro Einheit ist nicht 4';
+  end if; checks := checks + 1;
+  begin
+    update public.family_settings set tasks_per_unit = 11 where family_id = fam_b;
+    raise exception 'FAIL: 11 Aufgaben pro Einheit gespeichert';
+  exception when check_violation then checks := checks + 1;
+  end;
+  perform set_config('request.jwt.claims', json_build_object('sub', p_a2, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  update public.family_settings set tasks_per_unit = 7 where family_id = fam_a;
+  get diagnostics n = row_count;
+  execute 'reset role';
+  if n <> 0 then raise exception 'FAIL: Nicht-Hauptkonto ändert Aufgaben pro Einheit'; end if; checks := checks + 1;
+
   -- Jede Tabelle in public hat RLS an
   select count(*) into n from pg_class c join pg_namespace ns on ns.oid = c.relnamespace
    where ns.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity;

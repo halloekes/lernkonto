@@ -25,3 +25,8 @@ export const MANUAL_STARS_BAD = "Der Betrag ist eine ganze Zahl von 1 bis 500.";
 export const MANUAL_REASON_SHORT = "Bitte schreib kurz einen Grund (3 bis 200 Zeichen).";
 export const MANUAL_NOT_MANAGED = "Nachtragen dürfen nur Eltern, die dieses Kind verwalten.";
 export const MANUAL_STARS_OFF = "Für dieses Kind ist Aura Farming ausgeschaltet.";
+
+// Falsche Antworten: Tipp statt Erklärung (docs/DECISIONS.md 115)
+export const TIP_FALLBACK = "Lies die Aufgabe nochmal in Ruhe: Was ist gegeben, was ist gesucht? Fang mit dem ersten kleinen Schritt an.";
+export const TIP_NONE_LEFT = "Mehr Tipps gibt’s bei dieser Aufgabe nicht – versuch’s nochmal oder lass dir den Lösungsweg zeigen.";
+export const HELP_BACK_TO_TASK = "Super! Dann probier die Aufgabe jetzt nochmal selbst.";

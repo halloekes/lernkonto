@@ -242,6 +242,7 @@ try {
     const st = await text(page);
     check("Einstellungen: Schalter „Aura Farming (Aura und Wunschliste)“, Verweis auf die Aura-Regeln",
       st.includes("Aura Farming (Aura und Wunschliste)") && (await page.locator("a[href*='eltern/aura']").count()) === 1 && !st.includes("Stern"), st);
+    check("Einstellungen: „Aufgaben pro Einheit“ (Standard 4)", (await page.inputValue("#tasks_per_unit")) === "4" && st.includes("Aufgaben pro Einheit"));
     check("Einstellungen: kein Taschengeld mehr (Schalter, Tagesbetrag, Serienbonus, Wochenhöchstbetrag)",
       !st.includes("Taschengeld") && !st.includes("Serienbonus") && !st.includes("Höchstens pro Woche") && !st.includes("€") &&
       (await page.locator("input[data-option='money_enabled']").count()) === 0, st);
@@ -601,9 +602,9 @@ try {
     await ctx.close();
   }
 
-  // 15) Aufgaben nacheinander mit Hilfe und Notizblock (iPhone-Größe): „Versteh ich nicht“ an der aktuellen Aufgabe,
-  // Prüfaufgabe, Lösung, weiter; Frust-Antwort → Hilfe bis zu den Eltern; erster Versuch falsch → Hinweis, zweiter
-  // Versuch; Notizblock zeichnen, nach Neuladen noch da, wird beim Prüfen mitgeschickt
+  // 15) Aufgaben nacheinander (iPhone-Größe), Ablauf bei falschen Antworten: Hilfe nur auf Wunsch und zurück zur
+  // selben Aufgabe; falsch → kurze Meldung und drei Knöpfe; Lösungsweg auf Wunsch, „Versteh ich trotzdem nicht“ bis zu
+  // den Eltern; Tipp → dieselbe Aufgabe nochmal; Notizblock zeichnen, nach Neuladen noch da, beim Prüfen mitgeschickt
   {
     execFileSync("psql", [DB_URL, "-c", "update public.family_settings set daily_ai_call_limit = 500"]);
     const { ctx, page } = await session(mail.child, phone);
@@ -619,6 +620,7 @@ try {
     check("Aufgaben: Fortschritt „Aufgabe 1 von 4“, nur eine Aufgabe sichtbar, kein Pflichtfoto",
       progress === "Aufgabe 1 von 4" && (await page.locator(".task-progress .dots li").count()) === 4 && (await page.locator("button:has-text('Versteh ich nicht')").count()) === 1 &&
         !(await text(page)).includes("Pflicht"), progress);
+    // Aufgabe 1: „Versteh ich nicht“ → Erklärung → „Jetzt hab ich’s“ → zurück zur SELBEN Aufgabe
     await page.locator("button:has-text('Versteh ich nicht')").click();
     await page.waitForSelector("button:has-text('Jetzt hab ich’s 💡')", { timeout: 30000 });
     await shot(page, "50-hilfe-erklaerung");
@@ -631,27 +633,43 @@ try {
     await box1.locator("text=Erklärung 2 von höchstens 3").waitFor({ timeout: 30000 });
     check("Hilfe: zweite Erklärung mit anderen Worten, die erste eingeklappt", (await box1.locator("details.help-old").count()) === 1);
     await page.click("button:has-text('Jetzt hab ich’s 💡')");
-    await page.waitForSelector("text=Prüfaufgabe: Was ist 4 + 4?", { timeout: 30000 });
-    await shot(page, "51-hilfe-pruefaufgabe");
-    await page.fill("textarea[id^='check-']", "8");
+    await page.locator("[placeholder='Deine Antwort']").waitFor({ timeout: 30000 });
+    const back1 = await page.innerText("[data-testid=current-task]");
+    check("Hilfe: „Jetzt hab ich’s“ führt zurück zur selben Aufgabe (keine Prüfaufgabe, keine neue Aufgabe)",
+      (await page.getAttribute("[data-testid=current-task]", "data-idx")) === "1" && back1.includes("nochmal selbst") && !back1.includes("Prüfaufgabe") &&
+        (await page.locator(".task-progress .dots li").count()) === 4, back1);
+    await shot(page, "51-hilfe-zurueck-zur-aufgabe");
+    await page.fill("[placeholder='Deine Antwort']", "5");
     await page.click("button:has-text('Prüfen')");
-    await page.waitForSelector("text=Super, jetzt hast du’s!", { timeout: 30000 });
-    await shot(page, "52-hilfe-verstanden");
-    check("Hilfe: verstanden → danach Lösung mit kurzem Weg und „Weiter“",
-      (await page.locator(".solution-box").innerText()).includes("5") && (await page.locator("button:text-is('Weiter')").count()) === 1);
+    await page.locator("[data-testid=task-feedback].right").waitFor({ timeout: 30000 });
     await page.click("button:text-is('Weiter')");
 
-    // Aufgabe 2: Frust-Antwort → Hilfe startet von selbst, nach drei Erklärungen an die Eltern
+    // Aufgabe 2: Frust-Antwort → nur kurze Meldung und drei Knöpfe, keine Erklärung von selbst
     await page.locator("[data-testid=current-task][data-idx='2']").waitFor();
-    check("Aufgaben: erledigte Aufgabe bleibt eingeklappt sichtbar („mit Hilfe“), Fortschritt 2 von 4",
-      (await page.locator("[data-testid=done-task]").count()) === 1 && (await page.innerText("[data-testid=done-task] summary")).includes("mit Hilfe") &&
+    check("Aufgaben: erledigte Aufgabe bleibt eingeklappt sichtbar („mit Erklärung“), Fortschritt 2 von 4",
+      (await page.locator("[data-testid=done-task]").count()) === 1 && (await page.innerText("[data-testid=done-task] summary")).includes("mit Erklärung") &&
         (await page.innerText("[data-testid=task-progress]")) === "Aufgabe 2 von 4");
     await page.fill("[placeholder='Deine Antwort']", "GRRR keine Ahnung");
     await page.click("button:has-text('Prüfen')");
     const box2 = page.locator("[data-testid=current-task]");
+    await box2.locator("[data-testid=wrong-actions]").waitFor({ timeout: 30000 });
+    await shot(page, "52-falsch-drei-knoepfe");
+    const w2 = await box2.innerText();
+    check("Falsch: kurze Meldung, drei Knöpfe, keine Erklärung, kein Lösungsweg, kein Antwortfeld",
+      /noch nicht/i.test(await box2.locator("[data-testid=task-feedback].wrong").innerText()) &&
+        ["Tipp bitte", "Nochmal versuchen", "Keine Ahnung – zeig mir den Lösungsweg"].every((b) => w2.includes(b)) &&
+        !w2.includes("Lass uns das in Ruhe anschauen") && !w2.includes("Ergebnis") && (await page.locator("[placeholder='Deine Antwort']").count()) === 0, w2);
+    await box2.locator("button:has-text('Keine Ahnung – zeig mir den Lösungsweg')").click();
+    await box2.locator("[data-testid=solution-way]").waitFor({ timeout: 30000 });
+    const way = await box2.locator("[data-testid=solution-way]").innerText();
+    check("Lösungsweg: Schritt für Schritt in kurzen Zeilen (höchstens 6), Ergebnis am Ende, dazu „Weiter“ und „Versteh ich trotzdem nicht“",
+      (await box2.locator("[data-testid=solution-way] li").count()) <= 6 && (await box2.locator("[data-testid=solution-way] li.way-result").innerText()).includes("7") &&
+        (await box2.locator("button:text-is('Weiter')").count()) === 1 && (await box2.locator("button:has-text('Versteh ich trotzdem nicht')").count()) === 1 &&
+        (await page.locator(".task-progress .dots li").count()) === 4, way);
+    await shot(page, "53-loesungsweg");
+    await box2.locator("button:has-text('Versteh ich trotzdem nicht')").click();
     await box2.locator("button:has-text('Erklär’s mir bitte nochmal ausführlicher')").waitFor({ timeout: 30000 });
-    await shot(page, "53-hilfe-frust");
-    check("Hilfe: Frust-Antwort wird ernst genommen und startet die Erklärung von selbst", (await box2.innerText()).includes("Verstehe, das nervt."));
+    check("„Versteh ich trotzdem nicht“ → ausführliche Erklärung", (await box2.innerText()).includes("Lass uns das in Ruhe anschauen"));
     for (const n of [2, 3]) {
       await box2.locator("button:has-text('Erklär’s mir bitte nochmal ausführlicher')").click();
       await box2.locator(`text=Erklärung ${n} von höchstens 3`).waitFor({ timeout: 30000 });
@@ -661,22 +679,37 @@ try {
     await page.locator("button:text-is('Weiter')").waitFor({ timeout: 30000 });
     await shot(page, "54-hilfe-eltern");
     const b2 = await box2.innerText();
-    check("Hilfe: nach drei Erklärungen freundlich an die Eltern, mit Lösung, weiter geht’s", b2.includes("Das schauen wir uns am besten mit Mama oder Papa an") && b2.includes("Lösung"), b2);
+    check("Hilfe: nach drei Erklärungen freundlich an die Eltern, Lösungsweg bleibt, weiter geht’s", b2.includes("Das schauen wir uns am besten mit Mama oder Papa an") && b2.includes("So geht’s"), b2);
     await page.click("button:text-is('Weiter')");
 
-    // Aufgabe 3: erster Versuch falsch → Hinweis, zweiter Versuch direkt in derselben Aufgabe
+    // Aufgabe 3: falsch → „Nochmal versuchen“ → falsch → „Tipp bitte“ → Tipp, dieselbe Aufgabe mit leerem Feld → richtig
     await page.locator("[data-testid=current-task][data-idx='3']").waitFor();
     await page.fill("[placeholder='Deine Antwort']", "1");
     await page.click("button:has-text('Prüfen')");
     await page.locator("[data-testid=task-feedback].wrong").waitFor({ timeout: 30000 });
     const t3 = await page.innerText("[data-testid=current-task]");
-    check("Sofort-Rückmeldung: falsch → konkreter Hinweis, zweiter Versuch hier, keine Lösung", t3.includes("Schau nochmal genau hin.") && t3.includes("Zweiter Versuch") && !t3.includes("Lösung:"), t3);
-    await shot(page, "55a-aufgabe-zweiter-versuch");
+    check("Falsch: keine Erklärung der KI („Schau nochmal genau hin“ bleibt weg), noch 2 Versuche", !t3.includes("Schau nochmal genau hin") && t3.includes("Noch 2 Versuche") && !t3.includes("So geht’s"), t3);
+    await page.click("button:has-text('Nochmal versuchen')");
+    await page.locator("[placeholder='Deine Antwort']").waitFor();
+    await page.fill("[placeholder='Deine Antwort']", "2");
+    await page.click("button:has-text('Prüfen')");
+    await page.locator("[data-testid=wrong-actions]").waitFor({ timeout: 30000 });
+    check("Falsch: nach jedem falschen Versuch wieder die drei Knöpfe, noch 1 Versuch", (await page.innerText("[data-testid=current-task]")).includes("Noch 1 Versuch"));
+    await page.click("button:has-text('Tipp bitte')");
+    await page.locator("[data-testid=tip]").waitFor({ timeout: 30000 });
+    await page.locator("[placeholder='Deine Antwort']").waitFor();
+    const tipText = await page.innerText("[data-testid=tip]");
+    check("Tipp: ein kurzer Hinweis ohne Ergebnis, danach dieselbe Aufgabe mit leerem Antwortfeld",
+      tipText.includes("Fang bei der ersten Zahl an") && !/\b9\b/.test(tipText) && (await page.getAttribute("[data-testid=current-task]", "data-idx")) === "3" &&
+        (await page.inputValue("[placeholder='Deine Antwort']")) === "", tipText);
+    await shot(page, "55a-tipp");
     await page.fill("[placeholder='Deine Antwort']", "9");
     await page.click("button:has-text('Prüfen')");
     await page.locator("[data-testid=task-feedback].right").waitFor({ timeout: 30000 });
     check("Sofort-Rückmeldung: richtig → kurzes Lob und „Weiter“", (await page.innerText("[data-testid=task-feedback]")).length > 0 && (await page.locator("button:text-is('Weiter')").count()) === 1);
     await page.click("button:text-is('Weiter')");
+    check("Markierung: „Lösung angesehen“ und „mit Tipp“ bei den erledigten Aufgaben",
+      (await page.locator("[data-testid=done-task][data-outcome=revealed]").count()) === 1 && (await page.locator("[data-testid=done-task][data-outcome=tip]").count()) === 1);
 
     // Aufgabe 4: Notizblock – zeichnen (Seite scrollt nicht), Neuladen, Vollbild, aufziehen, beim Prüfen mitschicken
     await page.locator("[data-testid=current-task][data-idx='4']").waitFor();
@@ -772,6 +805,8 @@ try {
     await shot(page, "56-eltern-einheit-hilfe");
     check("Eltern: Einheit zeigt die Hilfe-Verläufe", (await page.locator("text=Ausführliche Hilfe zu „Plusrechnen“").count()) === 2);
     check("Eltern: Notizblock bei der Aufgabe sichtbar", (await page.locator("[data-testid=parent-scratch]").count()) === 1 && (await page.locator("[data-testid=parent-scratch] img").count()) >= 1);
+    const marks = await page.locator("[data-testid=parent-outcome]").evaluateAll((els) => els.map((e) => e.getAttribute("data-outcome")));
+    check("Eltern: Markierung je Aufgabe (mit Erklärung, Lösung angesehen, mit Tipp, richtig)", JSON.stringify(marks) === JSON.stringify(["help", "revealed", "tip", "ok"]), JSON.stringify(marks));
     await shot(page, "57-eltern-notizblock");
     await ctx.close();
   }

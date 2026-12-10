@@ -6,7 +6,7 @@ import type { FamilySettings } from "./db.ts";
 const settings: FamilySettings = {
   family_id: "f", exam_lead_days: 10,
   photo_required_subjects: [], daily_ai_call_limit: 40, school_state: "SN",
-  stars_per_unit: 10, stars_other: null, stars_exam_bonus: 5, stars_week_goal: 20, stars_blitz_per_correct: 2, week_goal_days: 5,
+  stars_per_unit: 10, stars_other: null, stars_exam_bonus: 5, stars_week_goal: 20, stars_blitz_per_correct: 2, tasks_per_unit: 4, week_goal_days: 5,
   team_goal_enabled: false, team_goal_units: 8, team_goal_reward: null,
   ai_price_table: { checked_on: "2026-12-05", models: {} }, monthly_ai_budget_usd: 20,
 };

@@ -525,7 +525,8 @@ try {
       const p2Budget = await parent2.client.from("family_settings").update({ monthly_ai_budget_usd: 999 }).eq("family_id", familyId).select("family_id");
       check("KI-Verbrauch: zweites Elternteil kann das Budget nicht ändern", (p2Budget.data ?? []).length === 0, p2Budget);
 
-      // Ausführliche Hilfe (DECISIONS 88 ff.): Knopf, Feststecken, Prüfaufgabe, Abbruch nach drei Erklärungen
+      // Ausführliche Hilfe nur auf Wunsch (DECISIONS 88 ff., 115 ff.): Knopf, Feststecken, zurück zur selben Aufgabe,
+      // Abbruch nach drei Erklärungen. Keine Prüfaufgaben mehr.
       await sql`update public.family_settings set daily_ai_call_limit = 500 where family_id = ${familyId}`;
       const prep = async (subject: string) => {
         const st = await call("session", { action: "start", subject, struggle: "Ich verstehe Plusrechnen nicht ganz" }, child.token);
@@ -536,32 +537,34 @@ try {
       };
       const hs = await prep("Biologie");
       const help = (action: string, idx: number, extra: Record<string, unknown> = {}) => call("help", { action, session_id: hs.id, idx, ...extra }, child.token);
+      const htask = (action: string, extra: Record<string, unknown> = {}) => call("task", { action, session_id: hs.id, ...extra }, child.token);
+      type HT = { idx: number; outcome: string | null; solution?: string; attempts: number };
       const h1 = await help("start", 1);
-      const h1d = h1.data.help as { status: string; explanations: string[]; topic: string; check_question: string | null; max: number };
+      const h1d = h1.data.help as { status: string; explanations: string[]; topic: string; max: number };
       check("Hilfe: Knopf „Versteh ich nicht“ startet ausführliche Erklärung mit Thema", h1.status === 200 && h1d.status === "explaining" && h1d.explanations.length === 1 && h1d.topic === "Plusrechnen" && h1d.max === 3, h1.data);
       const h1b = await help("again", 1);
       check("Hilfe: „nochmal ausführlicher“ → zweite Erklärung, die erste bleibt", (h1b.data.help as { explanations: string[] }).explanations.length === 2 &&
         (h1b.data.help as { explanations: string[] }).explanations[1].startsWith("Erklärung 2"), h1b.data);
+      const whileHelp = await htask("check", { idx: 1, answer: "5" });
+      check("Hilfe: während der Erklärung wird nicht geprüft", whileHelp.status === 409, whileHelp.data);
       const h1c = await help("got_it", 1);
-      const h1cd = h1c.data.help as { status: string; check_question: string };
-      check("Hilfe: „Jetzt hab ich’s“ → Prüfaufgabe ohne Lösung", h1cd.status === "checking" && h1cd.check_question.includes("4 + 4") && !JSON.stringify(h1c.data).includes("solution") && !JSON.stringify(h1c.data).includes("\"8\""), h1c.data);
-      const h1w = await help("answer", 1, { answer: "7" });
-      check("Hilfe: Prüfaufgabe falsch → zurück zur Erklärung (dritte), keine Lösung verraten", h1w.data.outcome === "explain" && (h1w.data.help as { explanations: string[]; status: string }).explanations.length === 3 &&
-        (h1w.data.help as { status: string }).status === "explaining" && !JSON.stringify(h1w.data).includes("\"8\""), h1w.data);
-      await help("got_it", 1);
-      const h1ok = await help("answer", 1, { answer: "8" });
-      check("Hilfe: Prüfaufgabe richtig (auch nach der dritten Erklärung) → verstanden mit Lob", h1ok.data.outcome === "understood" && (h1ok.data.help as { status: string }).status === "understood" && String(h1ok.data.message).includes("jetzt hast du"), h1ok.data);
-      const [t1] = await sql`select correct_1, correct_2 from public.session_tasks where session_id = ${hs.id} and idx = 1`;
-      check("Hilfe: gelöste Prüfaufgabe zählt wie ein richtiger zweiter Versuch", t1.correct_1 === false && t1.correct_2 === true, t1);
-      // Runde 1: Aufgabe 2 mit Frust-Antwort, 3 und 4 normal
-      const g1 = await call("grade", { session_id: hs.id, round: 1, answers: [{ idx: 2, answer: "keine Ahnung … GAR NICHT VERSTANDEN" }, { idx: 3, answer: "9" }, { idx: 4, answer: "11" }] }, child.token);
-      const r2 = ((g1.data.results ?? []) as { idx: number; comment_1: string | null; correct_1: boolean | null }[]).find((r) => r.idx === 2);
-      check("Hilfe: Frust-Antwort wird nicht bewertet, sondern ernst genommen und Hilfe angeboten", g1.status === 200 && (g1.data.help as number[]).includes(2) && r2?.correct_1 === false &&
-        r2.comment_1 === "Verstehe, das nervt. Ich erklär’s dir in Ruhe." && g1.data.next === "round2", g1.data);
+      const st1 = await htask("state");
+      const t1s = (st1.data.tasks as HT[])[0];
+      check("Hilfe: „Jetzt hab ich’s“ → zurück zur SELBEN Aufgabe, keine Prüfaufgabe, keine neue Aufgabe, keine Lösung",
+        h1c.data.outcome === "understood" && h1c.data.back === true && String(h1c.data.message).includes("nochmal selbst") && !("check_question" in (h1c.data.help as object)) &&
+        st1.data.current === 1 && (st1.data.tasks as HT[]).length === 4 && t1s.outcome === null && t1s.solution === undefined, { h1c: h1c.data, st1: st1.data });
+      const h1ok = await htask("check", { idx: 1, answer: "5" });
+      check("Hilfe: danach selbst gelöst → zählt als richtig „mit Erklärung“", h1ok.data.correct === true && (h1ok.data.tasks as HT[])[0].outcome === "help", h1ok.data);
+      // Aufgabe 2: Frust-Antwort zählt als Versuch (ohne KI), keine Erklärung von selbst
+      const f2 = await htask("check", { idx: 2, answer: "keine Ahnung … GAR NICHT VERSTANDEN" });
+      check("Hilfe: Frust-Antwort → kurz „falsch“, keine Erklärung startet von selbst", f2.data.correct === false && f2.data.next === "retry" && f2.data.comment === "" &&
+        Number((await sql`select count(*)::int as n from public.task_help where session_id = ${hs.id} and task_idx = 2`)[0].n) === 0, f2.data);
       const h2 = await help("start", 2);
       check("Hilfe: Grund „festgesteckt“ wird erkannt", h2.status === 200, h2.data);
       const [why] = await sql`select reason from public.task_help where session_id = ${hs.id} and task_idx = 2`;
       check("Hilfe: Verlauf gespeichert mit Grund „stuck“", why?.reason === "stuck", why);
+      await htask("check", { idx: 3, answer: "9" });
+      await htask("check", { idx: 4, answer: "11" });
       // E-Mail-Empfänger: nur wer das Kind verwaltet, trägt sie ein; das Kind liest sie nicht
       const recIns = await parent.client.from("notify_recipients").insert({ child_id: childId, emails: ["eltern-a@example.com", "eltern-b@example.com"] }).select("emails");
       const recP2 = await parent2.client.from("notify_recipients").update({ emails: ["fremd@example.com"] }).eq("child_id", childId).select("emails");
@@ -577,8 +580,10 @@ try {
       await help("again", 2);
       await help("again", 2);
       const h2end = await help("again", 2);
-      check("Hilfe: nach der dritten Erklärung freundlich an die Eltern", h2end.data.outcome === "parents" && (h2end.data.help as { status: string }).status === "parents" &&
-        String(h2end.data.message).includes("Mama oder Papa"), h2end.data);
+      const st2 = await htask("state");
+      const t2s = (st2.data.tasks as HT[])[1];
+      check("Hilfe: nach der dritten Erklärung freundlich an die Eltern, Lösungsweg aufgedeckt („Lösung angesehen“)", h2end.data.outcome === "parents" && (h2end.data.help as { status: string }).status === "parents" &&
+        String(h2end.data.message).includes("Mama oder Papa") && t2s.outcome === "revealed" && String(t2s.solution).includes("Ergebnis: 7"), { h2end: h2end.data, t2s });
       const sentMails = async () => (await (await fetch("http://127.0.0.1:8789/sent")).json()) as { to: { email: string }[]; subject: string; textContent: string; sender: { email: string } }[];
       const [logP] = await sql`select ok, recipients, kind, error from public.notification_log where session_id = ${hs.id} and kind = 'parents'`;
       const mailP = (await sentMails()).find((m) => m.subject.includes("Biologie: Plusrechnen"));
@@ -586,7 +591,7 @@ try {
         JSON.stringify(mailP?.to) === JSON.stringify([{ email: p2Mail.toLowerCase() }, { email: "eltern-a@example.com" }, { email: "eltern-b@example.com" }]) && !!mailP?.textContent.includes(`#/eltern/einheiten/${hs.id}`) &&
         mailP?.sender.email === "absender@example.com", { logP, mailP });
       const [sess] = await sql`select status, first_correct from public.sessions where id = ${hs.id}`;
-      check("Hilfe: danach sind alle Aufgaben erledigt, weiter zur Zusammenfassung", sess.status === "tasks_done" && sess.first_correct === 2, sess);
+      check("Hilfe: danach sind alle Aufgaben erledigt, weiter zur Zusammenfassung", sess.status === "tasks_done" && sess.first_correct === 3, sess);
       const hDone = await call("complete", { session_id: hs.id, summary: "Ich habe gelernt, wie man beim Plusrechnen weiterzählt. TESTSORGE" }, child.token);
       check("Hilfe: Einheit schließt normal ab (Hilfe holen fühlt sich nicht wie Verlieren an)", hDone.status === 200 && hDone.data.ok === true, hDone.data);
       const sorgeLogs = await sql`select ok from public.notification_log where session_id = ${hs.id} and kind = 'sorge'`;
@@ -612,7 +617,7 @@ try {
       check("Gedächtnis: anderes Fach bleibt bei 4 Aufgaben", other.tasks.length === 4, other.tasks.length);
       await call("session", { action: "abandon", session_id: hs3.id }, child.token);
       await call("session", { action: "abandon", session_id: other.id }, child.token);
-      // --- Aufgaben nacheinander (DECISIONS 109 ff.): prüfen pro Aufgabe, Fortsetzen, Lösung erst nach dem letzten Versuch ---
+      // --- Falsche Antworten (DECISIONS 115 ff.): kurze Meldung, Tipp auf Wunsch, gleiche Aufgabe, Lösungsweg erst auf Wunsch ---
       {
         const st = await call("session", { action: "start", subject: "Physik", struggle: "Ich verstehe Plusrechnen nicht ganz" }, child.token);
         const sid = (st.data.session as { id: string }).id;
@@ -627,33 +632,57 @@ try {
         const mat = await up("material", undefined, undefined, jpeg());
         await call("explain", { session_id: sid }, child.token);
         await call("generate_tasks", { session_id: sid }, child.token);
-        type T = { idx: number; correct_1: boolean | null; correct_2: boolean | null; solution?: string; needs_help?: boolean };
+        type T = { idx: number; outcome: string | null; solution?: string; tips: string[]; can_tip: boolean; attempts: number; revealed: boolean; reveal_reason: string | null; comment: string | null };
         const task = (action: string, extra: Record<string, unknown> = {}) => call("task", { action, session_id: sid, ...extra }, child.token);
+        const of = (r: { data: Record<string, unknown> }, idx: number) => (r.data.tasks as T[]).find((t) => t.idx === idx)!;
         const s0 = await task("state");
         const t0 = s0.data.tasks as T[];
         check("Aufgaben: Zwischenstand – 4 Aufgaben, aktuelle ist die erste, keine Lösung", s0.status === 200 && t0.length === 4 && s0.data.current === 1 &&
-          t0.every((t) => t.solution === undefined) && !JSON.stringify(s0.data).includes("solution\":\""), s0.data);
+          t0.every((t) => t.solution === undefined) && !JSON.stringify(s0.data).includes("Ergebnis"), s0.data);
         const c1 = await task("check", { idx: 1, answer: "5" });
-        check("Aufgaben: richtig → sofort Rückmeldung, weiter zur nächsten", c1.data.correct === true && c1.data.next === "next" && c1.data.current === 2, c1.data);
+        check("Aufgaben: richtig → sofort Rückmeldung, weiter zur nächsten", c1.data.correct === true && c1.data.next === "next" && c1.data.current === 2 && of(c1, 1).outcome === "ok", c1.data);
+
+        // Aufgabe 2: falsch → nur kurze Meldung (kein Kommentar, keine Lösung), gleiche Aufgabe bleibt aktuell
         const c2a = await task("check", { idx: 2, answer: "1" });
-        const t2a = (c2a.data.tasks as T[]).find((t) => t.idx === 2);
-        check("Aufgaben: erster Versuch falsch → Hinweis, zweiter Versuch in derselben Aufgabe, Lösung noch nicht",
-          c2a.data.correct === false && c2a.data.next === "retry" && t2a?.correct_1 === false && t2a.solution === undefined && String(c2a.data.comment).length > 0, c2a.data);
+        check("Falsch: keine Erklärung, kein Lösungsweg, keine neue Aufgabe – dieselbe Aufgabe bleibt", c2a.data.correct === false && c2a.data.next === "retry" &&
+          c2a.data.comment === "" && c2a.data.attempts_left === 2 && c2a.data.current === 2 && of(c2a, 2).solution === undefined && of(c2a, 2).can_tip === true &&
+          (c2a.data.tasks as T[]).length === 4 && !JSON.stringify(c2a.data).includes("Ergebnis"), c2a.data);
+        const tip1 = await task("tip", { idx: 2 });
+        check("Tipp: genau ein kurzer Hinweis ohne Ergebnis, danach dieselbe Aufgabe", tip1.status === 200 && typeof tip1.data.tip === "string" && String(tip1.data.tip).length < 200 &&
+          !/\b7\b/.test(String(tip1.data.tip)) && of(tip1, 2).tips.length === 1 && of(tip1, 2).can_tip === false && tip1.data.current === 2 && of(tip1, 2).solution === undefined, tip1.data);
+        const tipAgain = await task("tip", { idx: 2 });
+        check("Tipp: höchstens einer pro falschem Versuch", tipAgain.data.limit === true && of(tipAgain, 2).tips.length === 1, tipAgain.data);
         const s1 = await task("state");
-        check("Aufgaben: Fortsetzen nach Neuladen bei der offenen Aufgabe (2, zweiter Versuch)", s1.data.current === 2 &&
-          (s1.data.tasks as T[])[1].correct_1 === false && (s1.data.tasks as T[])[1].correct_2 === null, s1.data);
-        const c2b = await task("check", { idx: 2, answer: "2" });
-        const t2b = (c2b.data.tasks as T[]).find((t) => t.idx === 2);
-        check("Aufgaben: zweiter Versuch falsch → Hilfe an dieser Aufgabe, Lösung erst danach", c2b.data.next === "help" && t2b?.needs_help === true && t2b.solution === undefined, c2b.data);
-        const blocked = await task("check", { idx: 3, answer: "9" });
-        check("Aufgaben: nächste Aufgabe darf schon geprüft werden (Server), Einheit noch nicht fertig", blocked.status === 200 && blocked.data.done === false, blocked.data);
-        await call("help", { action: "start", session_id: sid, idx: 2 }, child.token);
-        const s2 = await task("state");
-        check("Aufgaben: während der Hilfe keine Lösung", (s2.data.tasks as T[])[1].solution === undefined && (s2.data.tasks as T[])[1].needs_help === true, s2.data);
-        await call("help", { action: "got_it", session_id: sid, idx: 2 }, child.token);
-        await call("help", { action: "answer", session_id: sid, idx: 2, answer: "8" }, child.token);
+        check("Aufgaben: Fortsetzen nach Neuladen bei derselben Aufgabe mit Tipp", s1.data.current === 2 && of(s1, 2).attempts === 1 && of(s1, 2).tips.length === 1, s1.data);
+        // zweiter Versuch falsch; der zweite Tipp würde das Ergebnis verraten (Mock) → Server nimmt einen Ersatz-Tipp
+        const c2b = await task("check", { idx: 2, answer: "TIPPLECK" });
+        const tip2 = await task("tip", { idx: 2 });
+        check("Tipp: verrät die KI das Ergebnis, kommt ein Ersatz-Tipp ohne Ergebnis", c2b.data.next === "retry" && tip2.status === 200 &&
+          !String(tip2.data.tip).includes("7") && of(tip2, 2).tips.length === 2 && of(tip2, 2).can_tip === false, { c2b: c2b.data, tip2: tip2.data });
+        const [dbTips] = await sql`select jsonb_array_length(tips) as n from public.session_tasks where session_id = ${sid} and idx = 2`;
+        check("Grenzen: höchstens 2 Tipps pro Aufgabe", dbTips.n === 2, dbTips);
+        // dritter Versuch falsch → Lösungsweg automatisch
+        const c2c = await task("check", { idx: 2, answer: "3" });
+        check("Grenzen: 3. Versuch falsch → Lösungsweg automatisch (nummeriert, mit Ergebnis), dann weiter",
+          c2c.data.next === "revealed" && of(c2c, 2).revealed === true && of(c2c, 2).reveal_reason === "auto" && of(c2c, 2).outcome === "revealed" &&
+          String(of(c2c, 2).solution).startsWith("1. ") && String(of(c2c, 2).solution).includes("Ergebnis: 7") && c2c.data.current === 3, c2c.data);
+        const c2d = await task("check", { idx: 2, answer: "7" });
+        check("Grenzen: kein 4. Versuch", c2d.data.repeated === true, c2d.data);
+
+        // Aufgabe 3: „Keine Ahnung – zeig mir den Lösungsweg“ → Lösungsweg, weiter; „Versteh ich trotzdem nicht“ → Erklärung
+        const c3 = await task("check", { idx: 3, answer: "1" });
+        const kidSol = await child.client.from("session_tasks").select("solution").eq("session_id", sid);
+        check("Musterlösung: vor dem Knopf nicht lesbar (weder Antwort noch Tabelle)", of(c3, 3).solution === undefined && !!kidSol.error, { c3: c3.data, kidSol: kidSol.error?.message });
+        const r3 = await task("reveal", { idx: 3 });
+        check("„Keine Ahnung“: Lösungsweg erst jetzt, Aufgabe zählt als „Lösung angesehen“, weiter zur nächsten",
+          String(of(r3, 3).solution).includes("Ergebnis: 9") && of(r3, 3).outcome === "revealed" && of(r3, 3).reveal_reason === "button" && r3.data.current === 4, r3.data);
+        const lost = await call("help", { action: "start", session_id: sid, idx: 3 }, child.token);
+        const [why3] = await sql`select reason from public.task_help where session_id = ${sid} and task_idx = 3`;
+        check("„Versteh ich trotzdem nicht“: führt zur ausführlichen Erklärung", lost.status === 200 && why3?.reason === "after_solution", { lost: lost.data, why3 });
         const s3 = await task("state");
-        check("Aufgaben: nach der Hilfe Lösung mit kurzem Weg", (s3.data.tasks as T[])[1].solution === "7" && (s3.data.tasks as T[])[1].needs_help === false, s3.data);
+        check("Aufgaben: während der Erklärung ist die Einheit nicht fertig", s3.data.done === false, s3.data);
+        const back3 = await call("help", { action: "got_it", session_id: sid, idx: 3 }, child.token);
+        check("Hilfe: Aufgabe schon aufgedeckt → „Jetzt hab ich’s“ führt weiter (nicht zurück)", back3.data.back === false, back3.data);
 
         // Notizblock zu Aufgabe 4 (mit Exif wie aus WebKit) → ohne Metadaten gespeichert, KI sieht den Weg
         const sc = await up("scratch", 1, 4, jpeg([EXIF_GPS]));
@@ -661,6 +690,8 @@ try {
         const scText = new TextDecoder("latin1").decode(new Uint8Array(await scBlob!.arrayBuffer()));
         const [scRow] = await sql`select kind, round, task_idx from public.session_photos where storage_path = ${String((sc as { path: string }).path)}`;
         check("Notizblock: Upload ohne Metadaten, gehört zu Aufgabe 4 / Versuch 1", sc.status === 200 && !scText.includes("Exif") && scRow?.kind === "scratch" && scRow.task_idx === 4 && scRow.round === 1, { sc, scRow });
+        const sc3 = await call("upload_url", { action: "sign", session_id: sid, kind: "scratch", round: 3, task_idx: 4 }, child.token);
+        check("Notizblock: auch zum 3. Versuch möglich", sc3.status === 200, sc3.data);
         // Foto-Grenzen pro Zweck: Stoff-Foto zählt nicht mit, 4 Rechenweg-Fotos zu Aufgabe 4 gehen, das 5. nicht (mit Zahl)
         const sols = [];
         for (let i = 0; i < 4; i++) sols.push(await up("solution", 1, 4, jpeg()));
@@ -668,20 +699,38 @@ try {
         check("Fotos: Grenze pro Zweck – 1 Stoff-Foto + 4 Rechenweg-Fotos gehen, das 5. nicht, Meldung nennt die Zahl",
           mat.status === 200 && sols.every((r) => r.status === 200) && fifth.status === 409 && String(fifth.data.error).includes("schon 4 Fotos") && String(fifth.data.error).includes("Aufgabe 4"),
           { sols: sols.map((r) => r.status), fifth: fifth.data });
-        const other = await call("upload_url", { action: "sign", session_id: sid, kind: "solution", round: 1, task_idx: 3 }, child.token);
-        check("Fotos: andere Aufgabe hat ihre eigene Grenze", other.status === 200, other.data);
         await task("hint", { idx: 4 });
         const c4 = await task("check", { idx: 4, answer: "11" });
-        check("Notizblock: KI bezieht den Weg ein, bewertet das Ergebnis", c4.data.correct === true && String(c4.data.comment).includes("Notizblock"), c4.data);
+        check("Notizblock: KI bezieht den Weg ein, bewertet das Ergebnis; mit „Tipp zeigen“ → „mit Tipp“", c4.data.correct === true && String(c4.data.comment).includes("Notizblock") && of(c4, 4).outcome === "tip", c4.data);
         const asParent = await call("task", { action: "check", session_id: sid, idx: 4, answer: "11" }, parent.token);
         check("Aufgaben: nur das Kind selbst prüft", asParent.status === 403, asParent);
         const [ss] = await sql`select status, first_correct, task_count, hints_used from public.sessions where id = ${sid}`;
         const s4 = await task("state");
-        check("Aufgaben: alle erledigt → Zusammenfassung, Kennzahlen gespeichert", s4.data.done === true && ss.status === "tasks_done" && ss.first_correct === 3 && ss.task_count === 4 && ss.hints_used === 1, { ss, s4: s4.data });
+        const [extra] = await sql`select count(*)::int as n, count(check_question)::int as cq from public.task_help where session_id = ${sid}`;
+        check("Aufgaben: alle erledigt (gelöst oder Lösung angesehen) → Zusammenfassung; keine Folge- oder Prüfaufgaben",
+          s4.data.done === true && ss.status === "tasks_done" && ss.first_correct === 2 && ss.task_count === 4 && ss.hints_used === 2 && (s4.data.tasks as T[]).length === 4 && extra.cq === 0,
+          { ss, s4: s4.data, extra });
+        const pt = await parent.client.rpc("parent_session_tasks", { p_session: sid });
+        const p2t = ((pt.data ?? []) as { idx: number; reveal_reason: string | null; tips: unknown[] }[]).find((r) => r.idx === 2);
+        check("Eltern: sehen Tipps und warum die Lösung aufgedeckt wurde", p2t?.reveal_reason === "auto" && p2t.tips.length === 2, pt.data);
         const doneSum = await call("complete", { session_id: sid, summary: "Ich habe gelernt, wie man beim Plusrechnen weiterzählt." }, child.token);
-        check("Aufgaben: Abschluss wie bisher", doneSum.data.ok === true, doneSum.data);
+        check("Aufgaben: Abschluss wie bisher (Aura fürs Dranbleiben)", doneSum.data.ok === true, doneSum.data);
         const parentPhotos = await parent.client.from("session_photos").select("kind, task_idx").eq("session_id", sid).eq("kind", "scratch");
         check("Notizblock: im Elternbereich lesbar", (parentPhotos.data ?? []).length === 1 && parentPhotos.data?.[0].task_idx === 4, parentPhotos);
+      }
+      // --- Aufgaben pro Einheit (Familie, Standard 4, 3–10) ---
+      {
+        const [fs0] = await sql`select tasks_per_unit from public.family_settings where family_id = ${familyId}`;
+        const set5 = await parent.client.from("family_settings").update({ tasks_per_unit: 5 }).eq("family_id", familyId).select("tasks_per_unit");
+        const bad = await parent.client.from("family_settings").update({ tasks_per_unit: 11 }).eq("family_id", familyId).select("tasks_per_unit");
+        const p2set = await parent2.client.from("family_settings").update({ tasks_per_unit: 9 }).eq("family_id", familyId).select("tasks_per_unit");
+        const kidSet = await child.client.from("family_settings").update({ tasks_per_unit: 9 }).eq("family_id", familyId).select("tasks_per_unit");
+        const five = await prep("Chemie");
+        check("Aufgaben pro Einheit: Standard 4, Hauptkonto stellt 5 ein → 5 Aufgaben; 11 abgelehnt; andere dürfen nicht",
+          fs0.tasks_per_unit === 4 && (set5.data ?? []).length === 1 && !!bad.error && (p2set.data ?? []).length === 0 && (kidSet.data ?? []).length === 0 && five.tasks.length === 5,
+          { fs0, set5: set5.data, bad: bad.error?.message, p2set: p2set.data, kidSet: kidSet.data, n: five.tasks.length });
+        await call("session", { action: "abandon", session_id: five.id }, child.token);
+        await parent.client.from("family_settings").update({ tasks_per_unit: 4 }).eq("family_id", familyId);
       }
       await parent.client.from("family_settings").update({ monthly_ai_budget_usd: 20, ai_price_table: table }).eq("family_id", familyId);
     }
