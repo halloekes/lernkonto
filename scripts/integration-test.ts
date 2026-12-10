@@ -548,17 +548,17 @@ try {
       const whileHelp = await htask("check", { idx: 1, answer: "5" });
       check("Hilfe: während der Erklärung wird nicht geprüft", whileHelp.status === 409, whileHelp.data);
       const h1c = await help("got_it", 1);
-      const st1 = await htask("state");
-      const t1s = (st1.data.tasks as HT[])[0];
+      const hst1 = await htask("state");
+      const t1s = (hst1.data.tasks as HT[])[0];
       check("Hilfe: „Jetzt hab ich’s“ → zurück zur SELBEN Aufgabe, keine Prüfaufgabe, keine neue Aufgabe, keine Lösung",
         h1c.data.outcome === "understood" && h1c.data.back === true && String(h1c.data.message).includes("nochmal selbst") && !("check_question" in (h1c.data.help as object)) &&
-        st1.data.current === 1 && (st1.data.tasks as HT[]).length === 4 && t1s.outcome === null && t1s.solution === undefined, { h1c: h1c.data, st1: st1.data });
+        hst1.data.current === 1 && (hst1.data.tasks as HT[]).length === 4 && t1s.outcome === null && t1s.solution === undefined, { h1c: h1c.data, hst1: hst1.data });
       const h1ok = await htask("check", { idx: 1, answer: "5" });
       check("Hilfe: danach selbst gelöst → zählt als richtig „mit Erklärung“", h1ok.data.correct === true && (h1ok.data.tasks as HT[])[0].outcome === "help", h1ok.data);
       // Aufgabe 2: Frust-Antwort zählt als Versuch (ohne KI), keine Erklärung von selbst
-      const f2 = await htask("check", { idx: 2, answer: "keine Ahnung … GAR NICHT VERSTANDEN" });
-      check("Hilfe: Frust-Antwort → kurz „falsch“, keine Erklärung startet von selbst", f2.data.correct === false && f2.data.next === "retry" && f2.data.comment === "" &&
-        Number((await sql`select count(*)::int as n from public.task_help where session_id = ${hs.id} and task_idx = 2`)[0].n) === 0, f2.data);
+      const hf2 = await htask("check", { idx: 2, answer: "keine Ahnung … GAR NICHT VERSTANDEN" });
+      check("Hilfe: Frust-Antwort → kurz „falsch“, keine Erklärung startet von selbst", hf2.data.correct === false && hf2.data.next === "retry" && hf2.data.comment === "" &&
+        Number((await sql`select count(*)::int as n from public.task_help where session_id = ${hs.id} and task_idx = 2`)[0].n) === 0, hf2.data);
       const h2 = await help("start", 2);
       check("Hilfe: Grund „festgesteckt“ wird erkannt", h2.status === 200, h2.data);
       const [why] = await sql`select reason from public.task_help where session_id = ${hs.id} and task_idx = 2`;
