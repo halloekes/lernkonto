@@ -113,3 +113,22 @@ Deno.test("Aufgaben pro Einheit einstellbar (3–10, Standard 4, Prüfungsmodus 
   assertEquals(tasksFor(null, false), 4);
   assertEquals(tasksFor(2, false), 4);
 });
+
+import { completeGate, firstOpen } from "./task_step.ts";
+
+Deno.test("Abschluss: alte App hielt Aufgabe nach dem 2. Fehlversuch für erledigt – Server sagt, welche noch offen ist", () => {
+  // genau der Fall vom 10.12.2026: Aufgabe 5 zweimal falsch, kein 3. Versuch, kein Lösungsweg
+  const list = [t({ idx: 4, correct_1: false, correct_2: true }), t({ idx: 5, correct_1: false, correct_2: false }), t({ idx: 6, correct_1: true })];
+  assertEquals(completeGate("started", list, new Map()), { ok: false, openIdx: 5 });
+  assertEquals(firstOpen(list, new Map()), 5);
+});
+
+Deno.test("Abschluss: alles erledigt, Status aber noch „started“ → selbst nachziehen", () => {
+  const list = [t({ idx: 1, correct_1: true }), t({ idx: 2, correct_1: false, revealed_at: NOW, reveal_reason: "button" })];
+  assertEquals(completeGate("started", list, new Map()), { ok: true, heal: true });
+  assertEquals(completeGate("tasks_done", list, new Map()), { ok: true, heal: false });
+  // Erklärung läuft noch → offen
+  assertEquals(completeGate("started", list, new Map<number, HelpStatus>([[2, "explaining"]])), { ok: false, openIdx: 2 });
+  // ohne Aufgaben nicht abschließbar
+  assertEquals(completeGate("started", [], new Map()), { ok: false, openIdx: null });
+});

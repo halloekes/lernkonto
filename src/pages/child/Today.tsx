@@ -19,6 +19,7 @@ import {
   OTHER_NUDGE_YESTERDAY, OTHER_NUDGE_YESTERDAY_LINK,
 } from "../../lib/wording";
 import { AuraNotes, type AuraNote } from "../../components/AuraNotes";
+import { WishNews, type WishNewsItem } from "../../components/WishNews";
 
 interface Exam {
   id: string;
@@ -44,6 +45,7 @@ interface TodayStatus {
   other_options?: { today: boolean; yesterday: boolean };
   yesterday_school?: boolean;
   aura_notes?: AuraNote[];
+  wish_news?: WishNewsItem[];
   other_entries?: OtherEntry[];
   nickname?: string | null;
   progress?: Progress | null;
@@ -122,6 +124,7 @@ export default function Today({ profile }: { profile: Profile }) {
       {error && <p className="error" role="alert">{error}</p>}
       {status?.reactions_new && <NewReactions reactions={status.reactions_new} />}
       {status?.aura_notes && status.aura_notes.length > 0 && <AuraNotes notes={status.aura_notes} />}
+      {status?.wish_news && status.wish_news.length > 0 && <WishNews items={status.wish_news} />}
 
       <section className="card" aria-label="Dein Konto">
         {status ? (

@@ -38,7 +38,7 @@ function check(name: string, ok: boolean, detail?: unknown) {
 async function call(route: string, body: unknown, token?: string): Promise<{ status: number; data: Record<string, unknown> }> {
   const res = await fetch(`${API_URL}/functions/v1/api/${route}`, {
     method: "POST",
-    headers: { "content-type": "application/json", apikey: ANON, ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    headers: { "content-type": "application/json", apikey: ANON, "x-sigma-api": "2", ...(token ? { authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify(body),
   });
   const text = await res.text();
@@ -732,6 +732,34 @@ try {
         await call("session", { action: "abandon", session_id: five.id }, child.token);
         await parent.client.from("family_settings").update({ tasks_per_unit: 4 }).eq("family_id", familyId);
       }
+      // --- Versionsabgleich und Abschluss (DECISIONS 118 f.): Fall vom 10.12.2026 nachgestellt ---
+      {
+        const raw = await fetch(`${API_URL}/functions/v1/api/today`, {
+          method: "POST", headers: { "content-type": "application/json", apikey: ANON, authorization: `Bearer ${child.token}` }, body: "{}",
+        });
+        const rj = await raw.json();
+        check("Version: alte App (ohne Versions-Header) → 426, neu laden", raw.status === 426 && rj.reload === true && String(rj.error).includes("neue Version"), rj);
+        const vst = await call("session", { action: "start", subject: "Geschichte", struggle: "Ich verstehe Plusrechnen nicht ganz" }, child.token);
+        const vid = (vst.data.session as { id: string }).id;
+        await call("explain", { session_id: vid }, child.token);
+        await call("generate_tasks", { session_id: vid }, child.token);
+        const vt = (action: string, extra: Record<string, unknown> = {}) => call("task", { action, session_id: vid, ...extra }, child.token);
+        await vt("check", { idx: 1, answer: "5" });
+        await vt("check", { idx: 2, answer: "1" });
+        await vt("check", { idx: 2, answer: "2" });
+        await vt("check", { idx: 3, answer: "9" });
+        await vt("check", { idx: 4, answer: "11" });
+        const summary = "Ich habe gelernt, wie man beim Plusrechnen weiterzählt.";
+        const early = await call("complete", { session_id: vid, summary }, child.token);
+        check("Abschluss: Aufgabe 2 erst zweimal falsch (alte App hielt sie für erledigt) → verständliche Meldung mit der offenen Aufgabe",
+          early.status === 409 && early.data.open_idx === 2 && String(early.data.error) === "Aufgabe 2 ist noch offen – ich bring dich hin.", early.data);
+        await vt("reveal", { idx: 2 });
+        // Status nicht nachgezogen (z. B. alte App, Abbruch mittendrin) – Serverlogik sagt: alles erledigt
+        await sql`update public.sessions set status = 'started' where id = ${vid}`;
+        const healed = await call("complete", { session_id: vid, summary }, child.token);
+        const [vs] = await sql`select status from public.sessions where id = ${vid}`;
+        check("Abschluss: alles erledigt, Status noch „started“ → selbst nachgezogen und abgeschlossen", healed.status === 200 && healed.data.ok === true && vs.status === "completed", { healed: healed.data, vs });
+      }
       await parent.client.from("family_settings").update({ monthly_ai_budget_usd: 20, ai_price_table: table }).eq("family_id", familyId);
     }
   }
@@ -791,6 +819,58 @@ try {
     const { data: olDump } = await admin.rpc("backup_dump");
     check("Anders gelernt: in der Sicherung enthalten", ((olDump?.other_learning ?? []) as { child_id: string }[]).filter((r) => r.child_id === olId).length === 2);
     await sql`update public.family_settings set week_goal_days = 5 where family_id = ${familyId}`;
+  }
+
+
+  // --- Wunschvorschläge (docs/DECISIONS.md 120 ff.): eigenes Kind ---
+  {
+    const wvMail = `it-wv-${stamp}@example.com`;
+    const wvCreated = await call("family_admin", { action: "create_child", display_name: "Wunschkind Test", grade: 5, email: wvMail, password: pw }, parent.token);
+    const wvId = String(wvCreated.data.id);
+    const wv = await signIn(wvMail, pw);
+    const [owner] = await sql`select id from public.profiles where family_id = ${familyId} and is_owner`;
+    const off = await call("wish_proposal", { title: "Kino" }, wv.token);
+    check("Vorschläge: ohne Aura Farming nicht möglich", off.status === 409, off.data);
+    await parent.client.from("child_settings").update({ stars_enabled: true }).eq("child_id", wvId);
+    await parent.client.from("notify_optin").insert({ parent_id: String(owner.id), child_id: wvId, enabled: true });
+    const mailsBefore = (await (await fetch("http://127.0.0.1:8789/sent")).json()) as { subject: string }[];
+    const p1 = await call("wish_proposal", { title: "Kinobesuch", emoji: "🎬", note: "https://example.com/film", stars: 300 }, wv.token);
+    const p2 = await call("wish_proposal", { title: "Neues Buch", stars: "" }, wv.token);
+    const bad = await call("wish_proposal", { title: "" }, wv.token);
+    const asParent = await call("wish_proposal", { title: "Elternwunsch" }, parent.token);
+    check("Vorschläge: Kind schlägt vor (Titel Pflicht), Eltern können das nicht über die Kind-Route", p1.status === 200 && p2.status === 200 && bad.status === 400 && asParent.status === 403, { p1: p1.data, p2: p2.data, bad: bad.data });
+    const mailsAfter = (await (await fetch("http://127.0.0.1:8789/sent")).json()) as { subject: string; textContent: string }[];
+    const wishMails = mailsAfter.slice(mailsBefore.length).filter((m) => m.subject.includes("hat einen Wunsch vorgeschlagen"));
+    check("Vorschläge: E-Mail an Eltern mit eingeschalteten E-Mails, höchstens eine pro Tag und Kind", p1.data.mailed === true && p2.data.mailed === false && wishMails.length === 1 &&
+      wishMails[0].textContent.includes("„Kinobesuch“"), { mailed: [p1.data.mailed, p2.data.mailed], wishMails });
+    for (const t of ["Drei", "Vier", "Fünf"]) await call("wish_proposal", { title: t }, wv.token);
+    const sixth = await call("wish_proposal", { title: "Sechs" }, wv.token);
+    check("Vorschläge: höchstens 5 offene", sixth.status === 409 && String(sixth.data.error).includes("5 Vorschläge"), sixth.data);
+    const kidView = await wv.client.from("wish_proposals").select("id, title, status, suggested_stars").order("created_at");
+    const kidWishes = await wv.client.from("wishes").select("id").eq("child_id", wvId);
+    check("Vorschläge: Kind sieht sie als offen, sie sind noch keine (einlösbaren) Wünsche", (kidView.data ?? []).length === 5 && (kidView.data ?? []).every((r) => r.status === "open") && (kidWishes.data ?? []).length === 0, kidView.data);
+    const first = (kidView.data ?? [])[0] as { id: string };
+    const kidApprove = await wv.client.rpc("approve_wish_proposal", { p_id: first.id, p_stars: 1, p_title: null, p_emoji: null });
+    const kidUpdate = await wv.client.from("wish_proposals").update({ suggested_stars: 1 }).eq("id", first.id).select("id");
+    check("Vorschläge: Kind kann nicht selbst freigeben oder den Preis setzen", !!kidApprove.error && (!!kidUpdate.error || (kidUpdate.data ?? []).length === 0), { kidApprove: kidApprove.error?.message, kidUpdate });
+    const ok = await parent.client.rpc("approve_wish_proposal", { p_id: first.id, p_stars: 350, p_title: "Kinobesuch mit Popcorn", p_emoji: "🍿" });
+    const declined = await parent.client.rpc("decline_wish_proposal", { p_id: (kidView.data ?? [])[1].id, p_message: "Bücher kaufen wir so." });
+    const t1 = await call("today", {}, wv.token);
+    const news = (t1.data.wish_news ?? []) as { title: string; stars: number }[];
+    check("Vorschläge: Freigabe mit Elternpreis → normaler Wunsch, Hinweis beim Kind", !ok.error && declined.data === "declined" &&
+      news.length === 1 && news[0].title === "Kinobesuch mit Popcorn" && news[0].stars === 350, { ok, declined, news });
+    const redeem = await wv.client.rpc("redeem_wish", { p_wish: ok.data });
+    check("Vorschläge: freigegebener Wunsch ist ein ganz normaler Wunsch (einlösbar, sobald genug Aura da ist)", !!redeem.error && String(redeem.error.message).includes("not enough"), redeem.error);
+    await wv.client.rpc("mark_proposals_seen");
+    const t2 = await call("today", {}, wv.token);
+    const decl = await wv.client.from("wish_proposals").select("decline_message, hidden").eq("status", "declined").single();
+    await wv.client.rpc("hide_wish_proposal", { p_id: (kidView.data ?? [])[1].id });
+    const [hidden] = await sql`select hidden, status from public.wish_proposals where id = ${(kidView.data ?? [])[1].id}`;
+    check("Vorschläge: Hinweis nur einmal; Ablehnung mit Nachricht sichtbar, ausblendbar, nichts gelöscht",
+      ((t2.data.wish_news ?? []) as unknown[]).length === 0 && decl.data?.decline_message === "Bücher kaufen wir so." && hidden.hidden === true && hidden.status === "declined",
+      { t2: t2.data.wish_news, decl: decl.data, hidden });
+    const { data: wvDump } = await admin.rpc("backup_dump");
+    check("Vorschläge: in der Sicherung enthalten", ((wvDump?.wish_proposals ?? []) as { child_id: string }[]).filter((r) => r.child_id === wvId).length === 5);
   }
 
   // --- Aura-Regeln und Aura nachtragen (docs/DECISIONS.md 112 f.): eigenes Kind, eigenes drittes Elternteil ---

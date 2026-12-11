@@ -371,3 +371,13 @@ describe("Falsche Antworten und Markierung", () => {
     expect(OUTCOME_LABEL.revealed).toBe("Lösung angesehen");
   });
 });
+
+import { API_LEVEL, reloadAllowed } from "./version";
+describe("Versionsabgleich", () => {
+  it("lädt höchstens einmal pro Minute neu (keine Schleife)", () => {
+    expect(reloadAllowed(null, 1000)).toBe(true);
+    expect(reloadAllowed(1000, 30_000)).toBe(false);
+    expect(reloadAllowed(1000, 62_000)).toBe(true);
+    expect(API_LEVEL).toBeGreaterThanOrEqual(2);
+  });
+});

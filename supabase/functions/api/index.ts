@@ -3,7 +3,9 @@
 // sync_school, school_admin, blitz_start, blitz_finish, set_look, ai_usage, help, other_learning, task.
 // verify_jwt ist aus, weil Ersteinrichtung und Backup ohne Nutzer-JWT laufen;
 // jede Route prüft ihre Berechtigung selbst (getCaller / Einmal-Code / Backup-Token).
-import { serve, HttpError } from "../_shared/http.ts";
+import { corsHeaders, serve, HttpError } from "../_shared/http.ts";
+import { clientTooOld, VERSION_HEADER } from "../_shared/version.ts";
+import { CLIENT_TOO_OLD } from "../_shared/wording.ts";
 import session from "./routes/session.ts";
 import uploadUrl from "./routes/upload_url.ts";
 import explain from "./routes/explain.ts";
@@ -22,6 +24,7 @@ import help from "./routes/help.ts";
 import task from "./routes/task.ts";
 import otherLearning from "./routes/other_learning.ts";
 import auraManual from "./routes/aura_manual.ts";
+import wishProposal from "./routes/wish_proposal.ts";
 
 type Handler = (req: Request, body: Record<string, unknown>) => Promise<Response>;
 
@@ -45,6 +48,7 @@ const routes: Record<string, Handler> = {
   task,
   other_learning: otherLearning,
   aura_manual: auraManual,
+  wish_proposal: wishProposal,
 };
 
 serve((req, body) => {
@@ -53,5 +57,11 @@ serve((req, body) => {
   const handler = routes[name];
   if (!handler) throw new HttpError(404, "Unbekannte Funktion.");
   if (req.method !== "POST") throw new HttpError(405, "Nur POST.");
+  // Alte, zwischengespeicherte App: nicht mit neuer Serverlogik bedienen, sondern neu laden lassen
+  if (clientTooOld(name, req.headers.get(VERSION_HEADER))) {
+    return Promise.resolve(new Response(JSON.stringify({ error: CLIENT_TOO_OLD, reload: true }), {
+      status: 426, headers: { ...corsHeaders, "Content-Type": "application/json; charset=utf-8" },
+    }));
+  }
   return handler(req, body);
 });

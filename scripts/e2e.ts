@@ -33,7 +33,7 @@ async function token(c: SupabaseClient) {
   return (await c.auth.getSession()).data.session!.access_token;
 }
 async function api(c: SupabaseClient | null, route: string, body: Record<string, unknown>) {
-  const headers: Record<string, string> = { "Content-Type": "application/json", apikey: KEY };
+  const headers: Record<string, string> = { "Content-Type": "application/json", apikey: KEY, "x-sigma-api": "2" };
   if (c) headers.Authorization = `Bearer ${await token(c)}`;
   const res = await fetch(`${API}/${route}`, { method: "POST", headers, body: JSON.stringify(body) });
   const text = await res.text();
@@ -48,7 +48,7 @@ async function api(c: SupabaseClient | null, route: string, body: Record<string,
 async function explain(c: SupabaseClient, body: Record<string, unknown>) {
   const res = await fetch(`${API}/explain`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", apikey: KEY, Authorization: `Bearer ${await token(c)}` },
+    headers: { "Content-Type": "application/json", apikey: KEY, "x-sigma-api": "2", Authorization: `Bearer ${await token(c)}` },
     body: JSON.stringify(body),
   });
   const text = await res.text();

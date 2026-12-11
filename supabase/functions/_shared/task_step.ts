@@ -177,3 +177,20 @@ export function tasksFor(perUnit: number | null | undefined, more: boolean): num
   const base = Number.isInteger(perUnit) && perUnit! >= 3 && perUnit! <= 10 ? perUnit! : 4;
   return Math.min(10, base + (more ? 2 : 0));
 }
+
+/** Erste Aufgabe, die noch nicht erledigt ist oder deren Erklärung noch läuft (null = alles erledigt). */
+export function firstOpen(tasks: (Done & { idx: number })[], helpOf: Map<number, HelpStatus>): number | null {
+  return [...tasks].sort((a, b) => a.idx - b.idx).find((t) => !isDone(t) || helpOpen(helpOf.get(t.idx) ?? null))?.idx ?? null;
+}
+
+export type CompleteGate = { ok: true; heal: boolean } | { ok: false; openIdx: number | null };
+
+/**
+ * Darf die Einheit abgeschlossen werden? „tasks_done“ → ja. Noch „started“, aber nach Serverlogik alles erledigt
+ * (z. B. Status nicht nachgezogen) → ja, Status selbst nachziehen. Sonst: welche Aufgabe noch offen ist.
+ */
+export function completeGate(status: string, tasks: (Done & { idx: number })[], helpOf: Map<number, HelpStatus>): CompleteGate {
+  if (status === "tasks_done") return { ok: true, heal: false };
+  if (status === "started" && allDone(tasks, helpOf)) return { ok: true, heal: true };
+  return { ok: false, openIdx: firstOpen(tasks, helpOf) };
+}

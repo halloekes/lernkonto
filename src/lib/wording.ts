@@ -249,3 +249,31 @@ export const TASKS_PER_UNIT_LABEL = "Aufgaben pro Einheit";
 export const TIP_FALLBACK = "Lies die Aufgabe nochmal in Ruhe: Was ist gegeben, was ist gesucht? Fang mit dem ersten kleinen Schritt an.";
 export const TIP_NONE_LEFT = "Mehr Tipps gibt’s bei dieser Aufgabe nicht – versuch’s nochmal oder lass dir den Lösungsweg zeigen.";
 export const HELP_BACK_TO_TASK = "Super! Dann probier die Aufgabe jetzt nochmal selbst.";
+
+// Versionsabgleich und Abschluss (docs/DECISIONS.md 118 f.)
+export const CLIENT_TOO_OLD = "Es gibt eine neue Version der App – sie lädt gleich neu. Falls nicht: App einmal ganz schließen und wieder öffnen.";
+/** {n} = Nummer der offenen Aufgabe */
+export const TASK_STILL_OPEN = "Aufgabe {n} ist noch offen – ich bring dich hin.";
+export const TASKS_NOT_READY = "Die Aufgaben sind noch nicht fertig – ich bring dich hin.";
+
+// Wunschvorschläge der Kinder (docs/DECISIONS.md 120 ff.)
+export const PROPOSAL_TITLE_BAD = "Gib deinem Wunsch einen Namen (höchstens 60 Zeichen).";
+export const PROPOSAL_NOTE_LONG = "Die Notiz ist zu lang (höchstens 300 Zeichen).";
+export const PROPOSAL_STARS_BAD = "Der Aura-Vorschlag ist eine ganze Zahl von 1 bis 10000 – oder lass das Feld leer.";
+export const PROPOSAL_STARS_OFF = "Wünsche vorschlagen geht nur mit Aura Farming.";
+export const PROPOSAL_LIMIT = "Du hast schon 5 Vorschläge, die auf Freigabe warten. Warte, bis Mama oder Papa sie angeschaut haben.";
+export const PROPOSAL_SAVED = "Danke! Dein Vorschlag wartet jetzt auf Freigabe.";
+export const PROPOSE_BUTTON = "Wunsch vorschlagen";
+export const PROPOSE_TITLE = "Wunsch vorschlagen";
+export const PROPOSE_INTRO = "Mama oder Papa schauen sich deinen Vorschlag an und legen fest, wie viel Aura er kostet.";
+export const PROPOSE_SUBMIT = "Vorschlagen";
+export const PROPOSALS_TITLE = "Meine Vorschläge";
+export const PROPOSAL_WAITING = "wartet auf Freigabe";
+export const PROPOSAL_DECLINED = "nicht freigegeben";
+export const PROPOSAL_HIDE = "Ausblenden";
+export const proposalApprovedNote = (title: string, stars: number): string => `Dein Wunsch ‚${title}‘ ist jetzt auf der Liste – ${stars} Aura`;
+export const PROPOSAL_NOTE_OK = "Super!";
+export const PARENT_PROPOSALS_TITLE = "Wunschvorschläge";
+export const PROPOSAL_APPROVE = "Freigeben";
+export const PROPOSAL_DECLINE = "Ablehnen";
+export const PROPOSAL_DECLINE_MESSAGE = "Kurze Nachricht ans Kind (optional)";

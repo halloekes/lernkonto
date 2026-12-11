@@ -1210,6 +1210,78 @@ begin
   execute 'reset role';
   if n <> 0 then raise exception 'FAIL: Nicht-Hauptkonto ändert Aufgaben pro Einheit'; end if; checks := checks + 1;
 
+  -- ================================================================ Wunschvorschläge (wish_proposals)
+  if has_function_privilege('authenticated', 'public.propose_wish(uuid, text, text, text, int)', 'execute')
+     or has_table_privilege('authenticated', 'public.wish_proposals', 'insert')
+     or has_table_privilege('authenticated', 'public.wish_proposals', 'update') then
+    raise exception 'FAIL: Vorschläge direkt schreibbar';
+  end if; checks := checks + 1;
+  for i in 1..5 loop
+    r1 := public.propose_wish(c1, 'Wunsch ' || i, '🎁', null, 100 * i);
+  end loop;
+  begin
+    perform public.propose_wish(c1, 'Wunsch 6', null, null, null);
+    raise exception 'FAIL: sechster offener Vorschlag';
+  exception when sqlstate 'P0005' then checks := checks + 1;
+  end;
+  -- Kind: sieht eigene Vorschläge, kann nicht selbst freigeben, keinen Preis setzen, nicht direkt schreiben
+  perform set_config('request.jwt.claims', json_build_object('sub', c1, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.wish_proposals;
+  if n <> 5 then raise exception 'FAIL: Kind sieht % eigene Vorschläge statt 5', n; end if; checks := checks + 1;
+  begin
+    perform public.approve_wish_proposal(r1, 1, null, null);
+    raise exception 'FAIL: Kind gibt eigenen Vorschlag frei';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  begin
+    update public.wish_proposals set status = 'approved', suggested_stars = 1 where id = r1;
+    raise exception 'FAIL: Kind ändert Vorschlag direkt';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  begin
+    insert into public.wish_proposals (child_id, title) values (c1, 'direkt');
+    raise exception 'FAIL: Kind legt Vorschlag direkt an';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  execute 'reset role';
+  -- Geschwisterkind und fremde Familie sehen nichts; Elternteil, das das Kind nicht verwaltet, entscheidet nicht
+  perform set_config('request.jwt.claims', json_build_object('sub', c2, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.wish_proposals;
+  if n <> 0 then raise exception 'FAIL: Geschwisterkind sieht fremde Vorschläge'; end if; checks := checks + 1;
+  execute 'reset role';
+  perform set_config('request.jwt.claims', json_build_object('sub', p_b, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  select count(*) into n from public.wish_proposals;
+  if n <> 0 then raise exception 'FAIL: fremde Familie sieht Vorschläge'; end if; checks := checks + 1;
+  begin
+    perform public.approve_wish_proposal(r1, 100, null, null);
+    raise exception 'FAIL: fremde Familie gibt frei';
+  exception when insufficient_privilege then checks := checks + 1;
+  end;
+  execute 'reset role';
+  -- verwaltendes Elternteil (p_a2 verwaltet c1): Preis festlegen → normaler Wunsch; Ablehnen mit Nachricht
+  perform set_config('request.jwt.claims', json_build_object('sub', p_a2, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  r2 := public.approve_wish_proposal(r1, 250, 'Neuer Titel', '📚');
+  txt := public.decline_wish_proposal((select id from public.wish_proposals where child_id = c1 and status = 'open' order by created_at limit 1), 'Lieber nicht');
+  execute 'reset role';
+  select count(*) into n from public.wishes where id = r2 and child_id = c1 and stars = 250 and title = 'Neuer Titel' and active;
+  if n <> 1 then raise exception 'FAIL: Freigabe hat keinen Wunsch mit Elternpreis angelegt'; end if; checks := checks + 1;
+  select count(*) into n from public.wish_proposals where id = r1 and status = 'approved' and wish_id = r2 and decided_by = p_a2 and suggested_stars = 500;
+  if n <> 1 then raise exception 'FAIL: Vorschlag nicht freigegeben (Vorschlag des Kindes bleibt erhalten)'; end if; checks := checks + 1;
+  select count(*) into n from public.wish_proposals where child_id = c1 and status = 'declined' and decline_message = 'Lieber nicht';
+  if n <> 1 then raise exception 'FAIL: Ablehnung nicht gespeichert'; end if; checks := checks + 1;
+  -- Kind blendet den abgelehnten aus (bleibt gespeichert), markiert die Freigabe als gesehen
+  perform set_config('request.jwt.claims', json_build_object('sub', c1, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+  perform public.hide_wish_proposal((select id from public.wish_proposals where child_id = c1 and status = 'declined'));
+  perform public.mark_proposals_seen();
+  execute 'reset role';
+  select count(*) into n from public.wish_proposals where child_id = c1 and ((status = 'declined' and hidden) or (status = 'approved' and seen_at is not null));
+  if n <> 2 then raise exception 'FAIL: Ausblenden/gesehen hat nicht gewirkt (oder etwas wurde gelöscht)'; end if; checks := checks + 1;
+
   -- Jede Tabelle in public hat RLS an
   select count(*) into n from pg_class c join pg_namespace ns on ns.oid = c.relnamespace
    where ns.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity;

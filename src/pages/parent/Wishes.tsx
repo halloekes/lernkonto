@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { supabase, type Profile } from "../../lib/supabase";
 import type { Child } from "./Parent";
 import { AURA, AURA_SYSTEM, aura } from "../../lib/wording";
+import { WishProposals } from "../../components/WishProposals";
 
 interface Wish { id: string; child_id: string; title: string; emoji: string | null; stars: number; active: boolean }
 
@@ -20,6 +21,7 @@ export default function ParentWishes({ profile, children }: { profile: Profile; 
   if (!children.length) return <p className="muted">Noch keine Kinder angelegt.</p>;
   return (
     <>
+      <WishProposals children={children} onChanged={load} />
       {children.map((c) => (
         <section className="page" key={c.id}>
           <h2>Wünsche von {c.display_name}</h2>

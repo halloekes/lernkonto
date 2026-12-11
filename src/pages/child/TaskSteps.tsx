@@ -16,7 +16,7 @@ import { hasInk, loadScratch, saveScratch, type ScratchState } from "../../lib/s
 import {
   attemptsLeft, HELP_BUTTON, HELP_OPEN_HINT, HELP_PARENTS, OUTCOME_LABEL, praiseFor, RETRY_BUTTON, REVEAL_BUTTON, SCRATCH_BUTTON, SCRATCH_CLOSE,
   SOLUTION_PHOTO_BUTTON, SOLUTION_PHOTO_HINT, STILL_LOST_BUTTON, TASK_CHECK, TASK_EMPTY, TASK_NEXT, TASK_REVEALED_AUTO, TASK_TO_SUMMARY,
-  TASK_WAY, taskProgress, TIP_BUTTON, TIP_LOADING, tipLabel, wrongFor,
+  TASK_STILL_OPEN, TASK_WAY, TASKS_NOT_READY, taskProgress, TIP_BUTTON, TIP_LOADING, tipLabel, wrongFor,
 } from "../../lib/wording";
 
 type Outcome = "ok" | "tip" | "help" | "revealed";
@@ -301,6 +301,19 @@ export function TaskSteps(props: {
     }
   }
 
+  /** Zur Zusammenfassung nur, wenn der Server die Aufgaben als erledigt meldet; sonst zur offenen Aufgabe. */
+  async function goSummary() {
+    setError("");
+    try {
+      const s = await loadState();
+      if (s.done) return props.onDone();
+      next();
+      setError(s.current ? TASK_STILL_OPEN.replace("{n}", String(s.current)) : TASKS_NOT_READY);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
   function next() {
     setShownIdx(null);
     setPraise(null);
@@ -319,7 +332,7 @@ export function TaskSteps(props: {
   const isLast = !!current && sorted[sorted.length - 1].idx === current.idx;
   const wrongState = !!current && current.outcome === null && current.attempts > 0 && !retryOpen.has(current.idx);
   const nextButton = allDone && (isLast || sorted.filter((t) => !finished(t)).length === 0)
-    ? <p><button type="button" className="block" onClick={props.onDone}>{TASK_TO_SUMMARY}</button></p>
+    ? <p><button type="button" className="block" onClick={goSummary}>{TASK_TO_SUMMARY}</button></p>
     : <p><button type="button" className="block" onClick={next}>{TASK_NEXT}</button></p>;
 
   return (
@@ -453,7 +466,7 @@ export function TaskSteps(props: {
       )}
 
       {!current && allDone && (
-        <p><button type="button" className="block" onClick={props.onDone}>{TASK_TO_SUMMARY}</button></p>
+        <p><button type="button" className="block" onClick={goSummary}>{TASK_TO_SUMMARY}</button></p>
       )}
     </div>
   );

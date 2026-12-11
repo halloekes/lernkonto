@@ -30,7 +30,7 @@ const check = (name, ok, detail) => {
 async function api(route, body, token) {
   const res = await fetch(`${API_URL}/functions/v1/api/${route}`, {
     method: "POST",
-    headers: { "content-type": "application/json", apikey: ANON, ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    headers: { "content-type": "application/json", apikey: ANON, "x-sigma-api": "2", ...(token ? { authorization: `Bearer ${token}` } : {}) },
     body: JSON.stringify(body),
   });
   return { status: res.status, data: await res.json().catch(() => ({})) };
@@ -971,6 +971,70 @@ try {
       const sum = execFileSync("psql", [DB_URL, "-tAc", `select coalesce(sum(stars), 0) from public.star_ledger where child_id = '${kzId}' and kind in ('manual', 'manual_revoke')`]).toString().trim();
       check("Nachtragen: Zurücknehmen per Gegenbuchung (Summe 0, nichts gelöscht)", sum === "0", sum);
       await shot(page, "66-eltern-nachtrag-zurueck");
+      await ctx.close();
+    }
+  }
+  // 18) Wunsch vorschlagen: Kind schlägt vor, Eltern geben mit Preis frei bzw. lehnen ab, Kind sieht den Hinweis
+  {
+    {
+      const { ctx, page } = await session(mail.child, phone);
+      await page.goto(BASE + "#/wuensche");
+      await page.click("button:has-text('Wunsch vorschlagen')");
+      await page.fill("#proposal-title", "Kinobesuch");
+      await page.fill("#proposal-emoji", "🎬");
+      await page.fill("#proposal-stars", "300");
+      await shot(page, "67-kind-wunsch-vorschlagen");
+      await page.click("button:has-text('Vorschlagen')");
+      await page.waitForSelector("text=Dein Vorschlag wartet jetzt auf Freigabe", { timeout: 15000 });
+      await page.click("button:has-text('Wunsch vorschlagen')");
+      await page.fill("#proposal-title", "Neues Buch");
+      await page.click("button:has-text('Vorschlagen')");
+      await page.locator("[data-testid=proposal]").nth(1).waitFor({ timeout: 15000 });
+      const waiting = await page.locator("[data-testid=proposal][data-status=open]").count();
+      check("Vorschlag: erscheint beim Kind als „wartet auf Freigabe“, ist noch nicht auf der Wunschliste",
+        waiting === 2 && (await page.innerText("[data-testid=proposals]")).includes("wartet auf Freigabe") && (await page.locator(".wish", { hasText: "Kinobesuch" }).count()) === 0);
+      await ctx.close();
+    }
+    {
+      const { ctx, page } = await session(mail.parent, desk);
+      const row = page.locator("[data-testid=parent-proposal]", { hasText: "Kinobesuch" });
+      await row.waitFor({ timeout: 15000 });
+      check("Vorschlag: Eltern sehen ihn in der Übersicht, Aura-Vorschlag des Kindes vorausgefüllt", (await row.locator("[data-testid=proposal-stars]").inputValue()) === "300");
+      await row.locator("[data-testid=proposal-stars]").fill("350");
+      await shot(page, "68-eltern-vorschlag");
+      await row.locator("button:has-text('Freigeben')").click();
+      await row.waitFor({ state: "detached", timeout: 15000 });
+      const other = page.locator("[data-testid=parent-proposal]", { hasText: "Neues Buch" });
+      await other.locator("button:has-text('Ablehnen')").click();
+      await other.locator("input[placeholder^='Kurze Nachricht']").fill("Bücher holen wir aus der Bücherei.");
+      await other.locator("button:has-text('Ablehnen')").click();
+      await other.waitFor({ state: "detached", timeout: 15000 });
+      await page.goto(BASE + "#/eltern/wuensche");
+      await page.waitForSelector("text=Kinobesuch", { timeout: 15000 });
+      check("Vorschlag: freigegeben → normaler Wunsch mit Elternpreis auf der Wunschliste", (await text(page)).includes("350"));
+      await ctx.close();
+    }
+    {
+      const { ctx, page } = await session(mail.child, phone);
+      const news = page.locator("[data-testid=wish-news]");
+      await news.waitFor({ timeout: 15000 });
+      check("Vorschlag: Kind bekommt den Hinweis „… ist jetzt auf der Liste – 350 Aura“", (await news.innerText()).includes("Dein Wunsch ‚Kinobesuch‘ ist jetzt auf der Liste – 350 Aura"), await news.innerText());
+      await shot(page, "69-kind-wunsch-freigegeben");
+      await Promise.all([
+        page.waitForResponse((r) => r.url().includes("rpc/mark_proposals_seen"), { timeout: 15000 }),
+        news.locator("button:has-text('Super!')").click(),
+      ]);
+      await page.goto(BASE + "#/wuensche");
+      await page.waitForSelector("text=Kinobesuch", { timeout: 15000 });
+      const declined = page.locator("[data-testid=proposal][data-status=declined]");
+      check("Vorschlag: abgelehnter mit Nachricht sichtbar, freigegebener auf der Liste",
+        (await declined.innerText()).includes("Bücher holen wir aus der Bücherei.") && (await page.locator(".wish", { hasText: "Kinobesuch" }).count()) === 1);
+      await declined.locator("button:has-text('Ausblenden')").click();
+      await declined.waitFor({ state: "detached", timeout: 15000 });
+      check("Vorschlag: abgelehnten ausgeblendet (bleibt gespeichert)", execFileSync("psql", [DB_URL, "-tAc", "select count(*) from public.wish_proposals where hidden and status = 'declined'"]).toString().trim() !== "0");
+      await page.goto(BASE + "#/");
+      await page.waitForSelector("[data-testid=today-state]");
+      check("Vorschlag: Hinweis nur einmal", (await page.locator("[data-testid=wish-news]").count()) === 0);
       await ctx.close();
     }
   }

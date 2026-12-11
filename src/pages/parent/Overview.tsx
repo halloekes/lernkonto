@@ -9,6 +9,7 @@ import { AURA, AURA_SYSTEM, aura, auraBadge, STUCK_TITLE, TODAY_PARENT, type Tod
 import { AuraForm } from "../../components/AuraForm";
 import { OtherEntryLine, type OtherRow } from "../../components/OtherEntries";
 import { ManualList } from "../../components/ManualList";
+import { WishProposals } from "../../components/WishProposals";
 import { STUCK_DAYS, stuckSummary, type HelpRow, type StuckTopic } from "../../lib/help";
 import { CONSOLE_USAGE_URL, monthName, percent, usd, type AiUsage } from "../../lib/aiUsage";
 
@@ -122,6 +123,7 @@ export default function Overview({ children }: { children: Child[] }) {
         </p>
       )}
 
+      <WishProposals children={children} />
       <OpenRedemptions children={children} onChanged={load} />
       {team && (team.reached
         ? <p className="notice" role="status">Teamziel erreicht 🎉 {team.units} von {team.of}{team.reward && <> – {team.reward}</>}</p>

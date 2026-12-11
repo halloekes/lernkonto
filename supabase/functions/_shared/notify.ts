@@ -157,3 +157,73 @@ export async function notifyParents(o: {
     return false;
   }
 }
+
+// ---------------------------------------------------------------- Wunschvorschläge (docs/DECISIONS.md 121)
+
+/** Neue Wunschvorschläge eines Kindes (alle offenen, gesammelt in einer Mail). */
+export function wishMail(o: { child: string; titles: string[]; link: string }): Mail {
+  const list = o.titles.map((t) => `„${t}“`).join(", ");
+  const lines = [
+    `${o.child} hat ${o.titles.length === 1 ? "einen Wunsch" : `${o.titles.length} Wünsche`} für die Wunschliste vorgeschlagen: ${list}.`,
+    `Du kannst ihn in der App freigeben und den Aura-Preis festlegen – oder ablehnen, gern mit einem kurzen Satz.`,
+    `Weitere Vorschläge von heute siehst du ebenfalls in der App; diese E-Mail kommt höchstens einmal am Tag.`,
+  ];
+  return {
+    subject: `Sigma Brain: ${o.child} hat einen Wunsch vorgeschlagen`,
+    text: `${lines.join("\n\n")}\n\nZu den Wünschen: ${o.link}`,
+    html: html(lines, o.link, "Zu den Wünschen"),
+  };
+}
+
+/**
+ * E-Mail an die Eltern, die für dieses Kind „Meine E-Mails“ eingeschaltet haben – höchstens eine pro Tag und Kind
+ * (dedupe über notification_log), mit allen offenen Vorschlägen. Wirft nie.
+ */
+export async function notifyWishProposal(childId: string, today: string): Promise<boolean> {
+  try {
+    const { data: logRow } = await db().from("notification_log").insert({
+      child_id: childId, session_id: null, kind: "wish", dedupe_key: `wish:${childId}:${today}`, topic: "",
+    }).select("id").maybeSingle();
+    if (!logRow) return false; // heute schon gesendet
+    const [{ data: child }, { data: optin }, { data: open }] = await Promise.all([
+      db().from("profiles").select("display_name, nickname, family_id").eq("id", childId).maybeSingle(),
+      db().from("notify_optin").select("parent_id").eq("child_id", childId).eq("enabled", true),
+      db().from("wish_proposals").select("title").eq("child_id", childId).eq("status", "open").order("created_at"),
+    ]);
+    const ids = (optin ?? []).map((o) => o.parent_id as string);
+    const { data: parents } = ids.length
+      ? await db().from("profiles").select("login_email").in("id", ids).eq("role", "parent").eq("active", true).eq("family_id", child?.family_id ?? "")
+      : { data: [] as { login_email: string | null }[] };
+    // nur eingeschaltete Elternkonten (die weiteren Adressen sind für Hilfe/Sorge gedacht)
+    const to = recipientList((parents ?? []).map((p) => p.login_email as string | null), []);
+    if (!to.length) {
+      await logPatch(logRow.id, { ok: false, error: "keine Empfänger (niemand hat E-Mails eingeschaltet)" });
+      return false;
+    }
+    const key = Deno.env.get("BREVO_API_KEY");
+    const from = Deno.env.get("NOTIFY_FROM_EMAIL");
+    if (!key || !from) {
+      await logPatch(logRow.id, { ok: false, recipients: to.length, error: "E-Mail-Versand nicht eingerichtet (BREVO_API_KEY, NOTIFY_FROM_EMAIL)" });
+      return false;
+    }
+    const name = (child?.nickname as string | null)?.trim() || ((child?.display_name as string | undefined) ?? "Dein Kind").split(" ")[0];
+    const link = `${(Deno.env.get("APP_URL") || APP_URL_DEFAULT).replace(/\/?$/, "/")}#/eltern/wuensche`;
+    const mail = wishMail({ child: name, titles: (open ?? []).map((r) => r.title as string), link });
+    const base = (Deno.env.get("BREVO_BASE_URL") || "https://api.brevo.com").replace(/\/$/, "");
+    const res = await fetch(`${base}/v3/smtp/email`, {
+      method: "POST",
+      headers: { "api-key": key, "content-type": "application/json", accept: "application/json" },
+      body: JSON.stringify(brevoRequest({ from, to, mail })),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (res.status === 201 || res.status === 202) {
+      await logPatch(logRow.id, { ok: true, recipients: to.length, sent_at: new Date().toISOString() });
+      return true;
+    }
+    await logPatch(logRow.id, { ok: false, recipients: to.length, error: `Brevo ${res.status}`.slice(0, 300) });
+    return false;
+  } catch (e) {
+    console.error("notify/wish:", e instanceof Error ? e.name : "Fehler");
+    return false;
+  }
+}

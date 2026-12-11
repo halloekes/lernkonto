@@ -64,7 +64,7 @@ jobs:
           supabase functions serve --no-verify-jwt --env-file functions.env > functions.log 2>&1 &
           eval "$(supabase status -o env)"
           for i in $(seq 1 60); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API_URL/functions/v1/api/today" -H "apikey: $ANON_KEY" || true)
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$API_URL/functions/v1/api/today" -H "apikey: $ANON_KEY" -H "x-sigma-api: 2" || true)
             if [ "$code" = "401" ]; then echo "bereit"; exit 0; fi
             sleep 2
           done

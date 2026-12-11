@@ -14,7 +14,7 @@ const dump = JSON.parse(await Deno.readTextFile(`${dir}/db/dump.json`));
 const TABLES = [
   "families", "profiles", "child_managers", "child_settings", "family_settings", "school_holidays", "school_links", "lessons",
   "school_events", "school_free_days", "sessions", "session_messages", "session_photos", "session_tasks", "reactions",
-  "ledger", "wishes", "wish_redemptions", "other_learning", "star_ledger", "blitz_runs", "task_help", "notify_recipients", "notify_optin", "notification_log", "ai_calls", "backup_runs",
+  "ledger", "wishes", "wish_redemptions", "wish_proposals", "other_learning", "star_ledger", "blitz_runs", "task_help", "notify_recipients", "notify_optin", "notification_log", "ai_calls", "backup_runs",
 ];
 
 const sql = postgres(url, { max: 1, onnotice: () => {} });

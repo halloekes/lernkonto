@@ -6,6 +6,7 @@ import { supabase } from "../../lib/supabase";
 import { shortDate } from "../../lib/format";
 import { AURA, AURA_ICON, AURA_SYSTEM, aura, auraBadge } from "../../lib/wording";
 import { AuraHistory } from "../../components/AuraHistory";
+import { ProposeWish } from "../../components/ProposeWish";
 
 interface Wish { id: string; title: string; emoji: string | null; stars: number }
 interface Redemption { id: string; wish_id: string; stars: number; status: string; requested_at: string; note: string | null }
@@ -118,6 +119,7 @@ export default function Wishes() {
           </ul>
         </section>
       )}
+      <ProposeWish />
       <AuraHistory />
     </main>
   );

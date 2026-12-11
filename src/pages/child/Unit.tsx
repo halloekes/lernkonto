@@ -1,7 +1,7 @@
 // Lerneinheit (SPEC 5.2): Stoff → Erklärung → Aufgaben → Zusammenfassung → Gutschrift.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { api, streamExplain } from "../../lib/api";
+import { api, ApiError, streamExplain } from "../../lib/api";
 import { dayWord } from "../../lib/format";
 import { prepareImage, uploadPhoto, type PreparedImage } from "../../lib/image";
 import { supabase, type Profile } from "../../lib/supabase";
@@ -204,6 +204,10 @@ export default function Unit({ profile }: { profile: Profile }) {
           onDone={(r) => {
             setResult(r);
             setStep("fertig");
+          }}
+          onOpenTask={(message) => {
+            setStep("aufgaben");
+            setError(message);
           }}
         />
       )}
@@ -458,7 +462,11 @@ function ExplainStep(props: {
 
 // ---------------------------------------------------------------- Schritt 4: Zusammenfassung
 
-function SummaryStep({ sessionId, setError, onDone }: { sessionId: string; setError: (s: string) => void; onDone: (r: CompleteResult) => void }) {
+function SummaryStep({ sessionId, setError, onDone, onOpenTask }: {
+  sessionId: string; setError: (s: string) => void; onDone: (r: CompleteResult) => void;
+  /** Server meldet: eine Aufgabe ist noch offen → zurück zu den Aufgaben (mit Meldung) */
+  onOpenTask: (message: string) => void;
+}) {
   const [text, setText] = useState("");
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
@@ -473,7 +481,8 @@ function SummaryStep({ sessionId, setError, onDone }: { sessionId: string; setEr
       if (r.ok) onDone(r);
       else setFeedback(r.kommentar);
     } catch (err) {
-      setError((err as Error).message);
+      if (err instanceof ApiError && err.status === 409 && "open_idx" in err.data) onOpenTask(err.message);
+      else setError((err as Error).message);
     } finally {
       setBusy(false);
     }

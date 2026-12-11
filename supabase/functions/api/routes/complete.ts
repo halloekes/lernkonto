@@ -10,7 +10,9 @@ import { bookUnitStars, learnedThisWeek, starStatus } from "../../_shared/stars.
 import { blitzInfo } from "../../_shared/blitz.ts";
 import { reachedNow, teamStatus } from "../../_shared/team.ts";
 import { decide, precheck, SUMMARY_RULES } from "../../_shared/summary.ts";
-import { SUMMARY_EXCUSE, SUMMARY_SHORT } from "../../_shared/wording.ts";
+import { SUMMARY_EXCUSE, SUMMARY_SHORT, TASK_STILL_OPEN, TASKS_NOT_READY } from "../../_shared/wording.ts";
+import { completeGate } from "../../_shared/task_step.ts";
+import { loadState } from "../../_shared/task_store.ts";
 
 const SCHEMA = {
   type: "object",
@@ -36,6 +38,22 @@ export default async function handler(req: Request, body: Record<string, unknown
       ...withoutAuraForm(await accountStatus(caller.userId, settings), opts.stars_enabled),
       ...(opts.stars_enabled ? { stars: await starStatus(caller.userId) } : {}),
     });
+  }
+  if (session.status === "started" || session.status === "tasks_done") {
+    // Selbstheilung (docs/DECISIONS.md 119): alles erledigt, aber Status noch „started“ → nachziehen und abschließen;
+    // ist wirklich noch eine Aufgabe offen, sagt die Antwort welche, und die App springt hin.
+    const { tasks: rows, helpOf } = await loadState(session.id);
+    const gate = completeGate(session.status, rows, helpOf);
+    if (!gate.ok) {
+      return json({
+        error: gate.openIdx ? TASK_STILL_OPEN.replace("{n}", String(gate.openIdx)) : TASKS_NOT_READY,
+        open_idx: gate.openIdx,
+      }, 409);
+    }
+    if (gate.heal) {
+      await db().from("sessions").update({ status: "tasks_done" }).eq("id", session.id).eq("status", "started");
+      session.status = "tasks_done";
+    }
   }
   requireStatus(session, "tasks_done");
 

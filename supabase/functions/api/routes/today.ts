@@ -64,6 +64,8 @@ export default async function handler(req: Request, body: Record<string, unknown
       ...(await otherInfo(caller.userId, status.today)),
       // von Eltern nachgetragene Aura, die das Kind noch nicht gesehen hat (kleiner Hinweis)
       ...(opts.stars_enabled ? { aura_notes: await auraNotes(caller.userId).catch(() => []) } : {}),
+      // freigegebene Wunschvorschläge, deren Hinweis das Kind noch nicht gesehen hat
+      ...(opts.stars_enabled ? { wish_news: await wishNews(caller.userId).catch(() => []) } : {}),
       photo_required_subjects: settings.photo_required_subjects,
       school,
     });
@@ -131,4 +133,16 @@ async function auraNotes(childId: string) {
     reason: r.reason as string,
     by: (r.by as unknown as { display_name: string } | null)?.display_name ?? "",
   }));
+}
+
+/** Freigegebene Wunschvorschläge, deren Hinweis das Kind noch nicht gesehen hat (mit dem festgelegten Preis). */
+async function wishNews(childId: string) {
+  const { data, error } = await db().from("wish_proposals")
+    .select("id, wish:wishes!wish_proposals_wish_id_fkey(title, emoji, stars)")
+    .eq("child_id", childId).eq("status", "approved").is("seen_at", null).order("decided_at", { ascending: false }).limit(5);
+  if (error) throw error;
+  return (data ?? []).map((r) => {
+    const w = r.wish as unknown as { title: string; emoji: string | null; stars: number } | null;
+    return { id: r.id as string, title: w?.title ?? "", emoji: w?.emoji ?? null, stars: w?.stars ?? 0 };
+  }).filter((x) => x.title);
 }
