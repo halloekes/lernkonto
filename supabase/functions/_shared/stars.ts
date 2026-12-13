@@ -24,7 +24,7 @@ export function starsForUnit(settings: FamilySettings, isExam: boolean, weekCoun
 }
 
 // other = „anders gelernt“, other_revoke = dessen Rücknahme durch die Eltern (negativ, gleicht aus)
-const EARNED_KINDS = new Set(["unit", "exam_bonus", "week_goal", "blitz", "other", "other_revoke"]);
+const EARNED_KINDS = new Set(["unit", "exam_bonus", "week_goal", "blitz", "other", "other_revoke", "extra_round"]);
 
 /** Gutschriften dieser Woche (Mo–So): Einheiten, anders gelernt, Prüfungsbonus, Wochenziel, Blitzrunde. Einlösungen,
  *  Rückgaben und Korrekturen zählen nicht – „+X Aura diese Woche“ zeigt nur Verdientes. */

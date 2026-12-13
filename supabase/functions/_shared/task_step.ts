@@ -25,6 +25,10 @@ export interface StepTask {
   tips: { text: string; at: string }[];
   revealed_at: string | null;
   reveal_reason: "button" | "auto" | "parents" | null;
+  /** 0 = Aufgaben der Einheit, 1–3 = Extra-Schwung Nr. (DECISIONS 125) */
+  batch?: number;
+  /** ein Satz zum tatsächlichen Fehler des Kindes, beim Aufdecken erzeugt (DECISIONS 123) */
+  reveal_note?: string | null;
 }
 
 type Attempts = Pick<StepTask, "correct_1" | "correct_2" | "correct_3">;
@@ -125,6 +129,8 @@ export function publicTask(t: StepTask, help: HelpStatus | null) {
     revealed: t.revealed_at !== null,
     reveal_reason: t.reveal_reason,
     solution: solutionVisible(t) ? t.solution : undefined,
+    reveal_note: solutionVisible(t) ? t.reveal_note ?? null : null,
+    batch: t.batch ?? 0,
     help_status: help,
     outcome: outcomeOf(t, help),
   };
@@ -180,8 +186,55 @@ export const TIP_RULES = (n: number) => `Das Kind hat diese Aufgabe falsch gelö
 – Verrate NIE das Ergebnis, nicht die Lösung, auch nicht teilweise, und rechne den Weg nicht vor. Nenne keine Zahl und kein Wort, das die Antwort ist.
 – Keine Erklärung des ganzen Themas, kein Beispiel mit Lösung, keine Aufzählung.${n >= 2 ? `
 – Das ist der zweite Tipp: Er darf konkreter sein als der erste (z. B. auf den Fehler im letzten Versuch zeigen oder den genauen nächsten Rechenschritt nennen), verrät aber trotzdem nicht das Ergebnis. Wiederhole den ersten Tipp nicht.` : ""}
+– Bezieh dich auf die tatsächlichen Antworten des Kindes (unten) und auf seinen konkreten Fehler, nicht auf allgemeine Fehler, die es gar nicht gemacht hat. Beispiel: Hat das Kind „She were not …“ geschrieben, passt „Schau, welche Form von ‚to be‘ zu ‚she‘ gehört.“ – nicht „Denk an didn't“, wenn es nie „didn't“ geschrieben hat.
 – Ton: warm und ermutigend, Du-Form.
 – „sorge“ = true nur bei Anzeichen von Belastung oder Gefahr in den Antworten.`;
+
+/** Die bisherigen Versuche des Kindes für den Prompt (Tipp, Fehler-Satz zum Lösungsweg). */
+export function attemptLines(t: Pick<StepTask, "answer_1" | "answer_2" | "answer_3" | "correct_1" | "correct_2" | "correct_3">, wrap: (s: string) => string): string[] {
+  const answers = [t.answer_1, t.answer_2, t.answer_3];
+  const correct = [t.correct_1, t.correct_2, t.correct_3];
+  return answers.flatMap((a, i) => a === null ? [] : [`${i + 1}. Versuch des Kindes (${correct[i] === true ? "richtig" : "falsch"}): ${wrap(a)}`]);
+}
+
+/** Hat das Kind echte Antworten gegeben (nicht nur „keine Ahnung“)? Dann lohnt ein Satz zu seinem Fehler. */
+export function hasRealAttempt(t: Pick<StepTask, "answer_1" | "answer_2" | "answer_3">): boolean {
+  return [t.answer_1, t.answer_2, t.answer_3].some((a) => a !== null && a.trim() !== "" && !isStuckAnswer(a));
+}
+
+export const REVEAL_RULES = `Das Kind bekommt gleich den Lösungsweg zu dieser Aufgabe. Schreib davor GENAU EINEN kurzen Satz (höchstens 25 Wörter) zu seinem tatsächlichen Fehler.
+– Bezieh dich nur auf das, was das Kind wirklich geschrieben hat (seine Versuche stehen unten), nicht auf allgemeine Fehler, die es nicht gemacht hat.
+– Beispiel: Musterlösung „She wasn't in the kitchen.“, Kind schrieb „She were not in the kitchen“ → „Bei ‚she‘ heißt es was, nicht were.“ Nicht: „Achtung, kein didn't!“, wenn das Kind nie didn't geschrieben hat.
+– Kein Vorwurf, Du-Form, freundlich. Hat das Kind nichts Verwertbares geschrieben, lass „fehler“ leer.
+– „sorge“ = true nur bei Anzeichen von Belastung oder Gefahr in den Antworten.`;
+
+export const MAX_EXTRA_ROUNDS = 3;
+
+/** Aufgaben pro Extra-Schwung: 3 bei kleinen Einheiten (bis 4 Aufgaben), sonst 4. */
+export function extraTaskCount(perUnit: number | null | undefined): number {
+  return (perUnit ?? 4) <= 4 ? 3 : 4;
+}
+
+/** Größter Schwung (0 = nur die Aufgaben der Einheit). */
+export function lastBatch(tasks: { batch?: number }[]): number {
+  return tasks.reduce((m, t) => Math.max(m, t.batch ?? 0), 0);
+}
+
+/** Extra-Schwünge, deren Aufgaben alle erledigt sind (für die Aura, die erst nach Abschluss kommt). */
+export function finishedBatches(tasks: (Done & { idx: number; batch?: number })[], helpOf: Map<number, HelpStatus>): number[] {
+  const batches = [...new Set(tasks.map((t) => t.batch ?? 0))].filter((b) => b > 0);
+  return batches.filter((b) => allDone(tasks.filter((t) => (t.batch ?? 0) === b), helpOf)).sort();
+}
+
+/** „Noch ein Schwung?“ anbieten: alles erledigt, weniger als 3 Extra-Schwünge, nicht schon „Nein“ gesagt. */
+export function extraOffer(s: { extra_rounds?: number; extra_declined?: boolean; status: string }, done: boolean): boolean {
+  return done && (s.status === "started" || s.status === "tasks_done") && (s.extra_rounds ?? 0) < MAX_EXTRA_ROUNDS && !s.extra_declined;
+}
+
+/** Aufgaben mit Fehlern (für den nächsten Schwung: bevorzugt diese Aufgabentypen). */
+export function mistakeTasks<T extends Attempts & Pick<StepTask, "revealed_at">>(tasks: T[]): T[] {
+  return tasks.filter((t) => t.correct_1 === false || (t.revealed_at !== null && !isSolved(t)));
+}
 
 /** Aufgaben pro Einheit: Einstellung der Familie (3–10, Standard 4); Prüfungsmodus bzw. wiederholte Schwachstellen 2 mehr, höchstens 10. */
 export function tasksFor(perUnit: number | null | undefined, more: boolean): number {

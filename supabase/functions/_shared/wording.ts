@@ -32,13 +32,17 @@ export const TIP_NONE_LEFT = "Mehr Tipps gibt’s bei dieser Aufgabe nicht – v
 export const HELP_BACK_TO_TASK = "Super! Dann probier die Aufgabe jetzt nochmal selbst.";
 
 // Versionsabgleich und Abschluss (docs/DECISIONS.md 118 f.)
-export const CLIENT_TOO_OLD = "Es gibt eine neue Version der App – sie lädt gleich neu. Falls nicht: App einmal ganz schließen und wieder öffnen.";
+export const CLIENT_TOO_OLD = "Sigma Brain wird aktualisiert …";
 /** {n} = Nummer der offenen Aufgabe */
 export const TASK_STILL_OPEN = "Aufgabe {n} ist noch offen – ich bring dich hin.";
 export const TASKS_NOT_READY = "Die Aufgaben sind noch nicht fertig – ich bring dich hin.";
 
 // Fairere Bewertung (docs/DECISIONS.md 122): richtig, aber anders geschrieben als üblich. {x} = übliche Form
 export const ANSWER_FORM_NOTE = "Kleiner Tipp: Üblich schreibt man „{x}“.";
+
+// „Noch ein Schwung?“ (docs/DECISIONS.md 125)
+export const EXTRA_NOT_YET = "Mach erst die Aufgaben fertig, dann gibt’s Nachschub.";
+export const EXTRA_LIMIT = "Drei Extra-Schwünge sind geschafft – jetzt noch die Zusammenfassung.";
 
 // Wunschvorschläge der Kinder (docs/DECISIONS.md 120 ff.)
 export const PROPOSAL_TITLE_BAD = "Gib deinem Wunsch einen Namen (höchstens 60 Zeichen).";

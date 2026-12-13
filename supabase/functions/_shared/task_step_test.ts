@@ -1,6 +1,6 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import {
-  allDone, attemptOf, canTip, CHECK_RULES, currentIdx, isDone, leaksResult, nextAfter, outcomeOf, publicTask, resultOf, tasksFor,
+  allDone, attemptLines, attemptOf, canTip, CHECK_RULES, extraOffer, extraTaskCount, finishedBatches, hasRealAttempt, lastBatch, mistakeTasks, REVEAL_RULES, currentIdx, isDone, leaksResult, nextAfter, outcomeOf, publicTask, resultOf, tasksFor,
   TIP_RULES, tipsUsed, type StepTask,
 } from "./task_step.ts";
 import type { HelpStatus } from "./help.ts";
@@ -131,4 +131,46 @@ Deno.test("Abschluss: alles erledigt, Status aber noch „started“ → selbst 
   assertEquals(completeGate("started", list, new Map<number, HelpStatus>([[2, "explaining"]])), { ok: false, openIdx: 2 });
   // ohne Aufgaben nicht abschließbar
   assertEquals(completeGate("started", [], new Map()), { ok: false, openIdx: null });
+});
+
+Deno.test("Tipp und Lösungsweg: die tatsächlichen Versuche des Kindes gehen in den Prompt", () => {
+  const task = t({ answer_1: "She were not in the kitchen", correct_1: false, answer_2: "She are not", correct_2: false });
+  const lines = attemptLines(task, (s) => `<kind>${s}</kind>`);
+  assertEquals(lines, [
+    "1. Versuch des Kindes (falsch): <kind>She were not in the kitchen</kind>",
+    "2. Versuch des Kindes (falsch): <kind>She are not</kind>",
+  ]);
+  assert(hasRealAttempt(task));
+  assert(!hasRealAttempt(t({ answer_1: "keine Ahnung", correct_1: false })));
+  assert(!hasRealAttempt(t({})));
+  // Regeln verlangen den Bezug auf die eigenen Antworten, mit dem Beispiel aus dem Auftrag
+  assert(REVEAL_RULES.includes("tatsächlichen Fehler") && REVEAL_RULES.includes("Bei ‚she‘ heißt es was, nicht were.") && REVEAL_RULES.includes("nie didn't"));
+  assert(TIP_RULES(1).includes("tatsächlichen Antworten des Kindes") && TIP_RULES(1).includes("nicht auf allgemeine Fehler"));
+});
+
+Deno.test("Extra-Schwünge: höchstens 3, Angebot erst wenn alles erledigt, nicht nach „Nein“", () => {
+  assert(extraOffer({ status: "tasks_done", extra_rounds: 0, extra_declined: false }, true));
+  assert(!extraOffer({ status: "tasks_done", extra_rounds: 0, extra_declined: false }, false));
+  assert(extraOffer({ status: "tasks_done", extra_rounds: 2 }, true));
+  assert(!extraOffer({ status: "tasks_done", extra_rounds: 3 }, true));
+  assert(!extraOffer({ status: "tasks_done", extra_rounds: 1, extra_declined: true }, true));
+  assert(!extraOffer({ status: "completed", extra_rounds: 0 }, true));
+  assertEquals(extraTaskCount(4), 3);
+  assertEquals(extraTaskCount(null), 3);
+  assertEquals(extraTaskCount(6), 4);
+});
+
+Deno.test("Extra-Schwünge: Aura erst, wenn ALLE Aufgaben des Schwungs bearbeitet sind", () => {
+  const help = new Map<number, HelpStatus>();
+  const base = [t({ idx: 1, correct_1: true }), t({ idx: 2, correct_1: false, revealed_at: NOW, reveal_reason: "button" })];
+  const r1 = [t({ idx: 3, batch: 1, correct_1: true }), t({ idx: 4, batch: 1 }), t({ idx: 5, batch: 1 })];
+  assertEquals(finishedBatches([...base, ...r1], help), []);
+  const r1done = [t({ idx: 3, batch: 1, correct_1: true }), t({ idx: 4, batch: 1, correct_1: false, correct_2: true }), t({ idx: 5, batch: 1, revealed_at: NOW, reveal_reason: "button" })];
+  assertEquals(finishedBatches([...base, ...r1done], help), [1]);
+  // offene Erklärung: Schwung zählt noch nicht als abgeschlossen
+  assertEquals(finishedBatches([...base, ...r1done], new Map([[4, "explaining" as HelpStatus]])), []);
+  assertEquals(lastBatch([...base, ...r1done]), 1);
+  assertEquals(lastBatch(base), 0);
+  // für den nächsten Schwung: Aufgaben mit Fehlern (auch „Keine Ahnung“ ohne Versuch)
+  assertEquals(mistakeTasks([...base, ...r1done]).map((x) => x.idx), [2, 4, 5]);
 });

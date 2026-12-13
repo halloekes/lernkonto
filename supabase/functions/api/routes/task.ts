@@ -4,17 +4,18 @@
 // Ahnung – zeig mir den Lösungsweg“). Höchstens 3 Versuche und 2 Tipps; nach dem 3. falschen Versuch wird der
 // Lösungsweg automatisch aufgedeckt. Die Musterlösung verlässt den Server erst dann (solutionVisible).
 import type Anthropic from "npm:@anthropic-ai/sdk@1.14.0";
-import { db, loadOwnSession, loadSettings, requireChild, requireStatus, setFlagged, type Caller, type SessionRow } from "../../_shared/db.ts";
+import { db, loadChildSettings, loadOwnSession, loadSettings, requireChild, requireStatus, setFlagged, type Caller, type SessionRow } from "../../_shared/db.ts";
 import { HttpError, json, str, uuid } from "../../_shared/http.ts";
 import { callJson, checkDailyLimit, kindText, photoBlocks, systemPrompt } from "../../_shared/ai.ts";
 import type { HelpStatus } from "../../_shared/help.ts";
 import {
-  allDone, attemptOf, attemptsUsed, canTip, CHECK_RULES, currentIdx, helpOpen, isDone, isStuckAnswer, leaksResult, MAX_ATTEMPTS,
+  allDone, attemptLines, attemptOf, attemptsUsed, canTip, extraOffer, extraTaskCount, hasRealAttempt, lastBatch, MAX_EXTRA_ROUNDS, mistakeTasks, REVEAL_RULES, CHECK_RULES, currentIdx, helpOpen, isDone, isStuckAnswer, leaksResult, MAX_ATTEMPTS,
   nextAfter, publicTask, resultOf, TIP_RULES, tipsUsed, type StepTask,
 } from "../../_shared/task_step.ts";
 import { loadState, reveal, updateSession } from "../../_shared/task_store.ts";
+import { extraRules, generateTasks } from "../../_shared/task_gen.ts";
 import { differsInForm, normalizeApostrophes, sameAnswer } from "../../_shared/answer_norm.ts";
-import { ANSWER_FORM_NOTE, HELP_OPEN_HINT, TIP_FALLBACK, TIP_NONE_LEFT } from "../../_shared/wording.ts";
+import { ANSWER_FORM_NOTE, EXTRA_LIMIT, EXTRA_NOT_YET, HELP_OPEN_HINT, TIP_FALLBACK, TIP_NONE_LEFT } from "../../_shared/wording.ts";
 
 const SCHEMA = {
   type: "object",
@@ -35,6 +36,17 @@ const TIP_SCHEMA = {
   additionalProperties: false,
 };
 
+/** „Noch ein Schwung?“: wie viele schon, ob anbieten, wie viel Aura ein abgeschlossener Schwung bringt (0 = ohne Aura). */
+async function extraInfo(caller: Caller, session: SessionRow, done: boolean) {
+  const [opts, settings] = await Promise.all([loadChildSettings(caller.userId), loadSettings(caller.profile.family_id)]);
+  return {
+    rounds: session.extra_rounds ?? 0,
+    max: MAX_EXTRA_ROUNDS,
+    offer: extraOffer(session, done),
+    stars: opts.stars_enabled ? settings.stars_extra_round ?? 10 : 0,
+  };
+}
+
 function stateJson(tasks: StepTask[], helpOf: Map<number, HelpStatus>) {
   return {
     tasks: tasks.map((t) => publicTask(t, helpOf.get(t.idx) ?? null)),
@@ -50,12 +62,22 @@ export default async function handler(req: Request, body: Record<string, unknown
 
   if (action === "state") {
     const { tasks, helpOf } = await loadState(session.id);
-    return json(stateJson(tasks, helpOf));
+    const st = stateJson(tasks, helpOf);
+    return json({ ...st, extra: await extraInfo(caller, session, st.done) });
   }
+
+  if (action === "no_more") {
+    // „Nein, Schluss für heute“: nach Neuladen direkt zur Zusammenfassung
+    requireStatus(session, "started", "tasks_done");
+    await db().from("sessions").update({ extra_declined: true }).eq("id", session.id);
+    return json({ ok: true });
+  }
+
+  if (action === "more") return await moreTasks(caller, session);
 
   requireStatus(session, "started");
   const idx = Number(body.idx);
-  if (!Number.isInteger(idx) || idx < 1 || idx > 20) throw new HttpError(400, "Die Anfrage war ungültig.", "bad idx");
+  if (!Number.isInteger(idx) || idx < 1 || idx > 40) throw new HttpError(400, "Die Anfrage war ungültig.", "bad idx");
   const { tasks, helpOf } = await loadState(session.id);
   const task = tasks.find((t) => t.idx === idx);
   if (!task) throw new HttpError(404, "Diese Aufgabe gibt es nicht.");
@@ -73,10 +95,13 @@ export default async function handler(req: Request, body: Record<string, unknown
 
   if (action === "reveal") {
     // „Keine Ahnung – zeig mir den Lösungsweg“: erst jetzt verlässt die Musterlösung den Server
-    if (!isDone(task)) await reveal(session.id, idx, "button");
+    if (!isDone(task)) {
+      await reveal(session.id, idx, "button");
+      await addRevealNote(caller, session, task);
+    }
     const fresh = await loadState(session.id);
-    await updateSession(session, fresh.tasks, fresh.helpOf);
-    return json({ ...stateJson(fresh.tasks, fresh.helpOf), idx, next: "revealed" });
+    const extraBooked = await updateSession(session, fresh.tasks, fresh.helpOf);
+    return json({ ...stateJson(fresh.tasks, fresh.helpOf), idx, next: "revealed", extra_booked: extraBooked });
   }
 
   if (action === "tip") {
@@ -171,10 +196,13 @@ export default async function handler(req: Request, body: Record<string, unknown
   if (sorge) await setFlagged(session.id);
   const next = nextAfter(attempt, correct);
   // 3. Versuch falsch: Lösungsweg automatisch aufdecken
-  if (next === "revealed") await reveal(session.id, idx, "auto");
+  if (next === "revealed") {
+    await reveal(session.id, idx, "auto");
+    await addRevealNote(caller, session, { ...task, [`answer_${attempt}`]: answer, [`correct_${attempt}`]: false });
+  }
 
   const fresh = await loadState(session.id);
-  await updateSession(session, fresh.tasks, fresh.helpOf);
+  const extraBooked = await updateSession(session, fresh.tasks, fresh.helpOf);
   return json({
     ...stateJson(fresh.tasks, fresh.helpOf),
     idx,
@@ -185,7 +213,84 @@ export default async function handler(req: Request, body: Record<string, unknown
     note,
     next,
     flagged: sorge,
+    extra_booked: extraBooked,
   });
+}
+
+// ---------------------------------------------------------------- „Noch ein Schwung?“ (DECISIONS 125)
+
+async function moreTasks(caller: Caller, session: SessionRow): Promise<Response> {
+  requireStatus(session, "started", "tasks_done");
+  const { tasks, helpOf } = await loadState(session.id);
+  const done = allDone(tasks, helpOf);
+  const round = (session.extra_rounds ?? 0) + 1;
+  // schon da (doppelt angetippt): Stand zurückgeben
+  if (lastBatch(tasks) >= round) return json({ ...stateJson(tasks, helpOf), round });
+  if (!done) throw new HttpError(409, EXTRA_NOT_YET);
+  if (round > MAX_EXTRA_ROUNDS) throw new HttpError(409, EXTRA_LIMIT);
+  const settings = await loadSettings(caller.profile.family_id);
+  await checkDailyLimit(caller.userId, settings);
+  const n = extraTaskCount(settings.tasks_per_unit);
+  const mistakes = mistakeTasks(tasks).map((t) => t.question).slice(0, 6);
+  const result = await generateTasks({
+    caller, session, settings, n, purpose: `extra_round_${round}`,
+    extra: extraRules(round, mistakes, tasks.map((t) => t.question).slice(-12)),
+  });
+  if (result.sorge) {
+    await setFlagged(session.id);
+    return json({ ...stateJson(tasks, helpOf), flagged: true });
+  }
+  const start = tasks.reduce((m, t) => Math.max(m, t.idx), 0);
+  const rows = result.aufgaben.map((t, i) => ({
+    session_id: session.id, idx: start + i + 1, batch: round,
+    question: t.frage.trim(), hint: t.tipp.trim(), solution: t.loesung.trim(),
+  }));
+  const { error } = await db().from("session_tasks").upsert(rows, { onConflict: "session_id,idx", ignoreDuplicates: true });
+  if (error) throw new HttpError(500, "Die Aufgaben konnten nicht gespeichert werden.", error.message);
+  // Schwung zählen (nur einmal, auch bei doppelter Anfrage) und die Einheit wieder öffnen
+  await db().from("sessions").update({ extra_rounds: round, extra_declined: false, status: "started" })
+    .eq("id", session.id).eq("extra_rounds", round - 1);
+  const fresh = await loadState(session.id);
+  await updateSession({ ...session, status: "started" }, fresh.tasks, fresh.helpOf);
+  return json({ ...stateJson(fresh.tasks, fresh.helpOf), round });
+}
+
+// ---------------------------------------------------------------- Lösungsweg: ein Satz zum Fehler des Kindes
+
+const REVEAL_SCHEMA = {
+  type: "object",
+  properties: { fehler: { type: "string" }, sorge: { type: "boolean" } },
+  required: ["fehler", "sorge"],
+  additionalProperties: false,
+};
+
+/** Beim Aufdecken: ein Satz zum tatsächlichen Fehler (nur wenn das Kind echte Antworten gegeben hat). Fehler → ohne Satz. */
+async function addRevealNote(caller: Caller, session: SessionRow, task: StepTask) {
+  if (!hasRealAttempt(task)) return;
+  try {
+    const settings = await loadSettings(caller.profile.family_id);
+    const lines = [
+      `Fach: ${session.subject}`,
+      `Aufgabe: ${task.question}`,
+      `Lösungsweg (bekommt das Kind gleich zu sehen): ${task.solution}`,
+      ...attemptLines(task, kindText),
+    ];
+    const r = await callJson<{ fehler: string; sorge: boolean }>({
+      caller, sessionId: session.id, purpose: "reveal_note", kind: "quick",
+      system: systemPrompt(caller.profile.grade, REVEAL_RULES, settings.school_state),
+      messages: [{ role: "user", content: lines.join("\n") }],
+      schema: REVEAL_SCHEMA, maxTokens: 600, effort: "low",
+      validate: (v) => {
+        const o = v as { fehler?: unknown; sorge?: unknown };
+        if (typeof o?.fehler !== "string") return null;
+        return { fehler: o.fehler.trim().slice(0, 300), sorge: o.sorge === true };
+      },
+    });
+    if (r.sorge) await setFlagged(session.id);
+    if (r.fehler) await db().from("session_tasks").update({ reveal_note: r.fehler }).eq("session_id", session.id).eq("idx", task.idx);
+  } catch (e) {
+    console.error("task/reveal_note:", e instanceof Error ? e.message : String(e));
+  }
 }
 
 // ---------------------------------------------------------------- KI: ein kurzer Tipp ohne Ergebnis
@@ -198,7 +303,7 @@ async function makeTip(
     `Fach: ${session.subject}`,
     `Aufgabe: ${task.question}`,
     `Musterlösung (nur für dich, NICHT verraten): ${task.solution}`,
-    ...[task.answer_1, task.answer_2, task.answer_3].filter((a) => a !== null).map((a, i) => `${i + 1}. Versuch des Kindes (falsch): ${kindText(a)}`),
+    ...attemptLines(task, kindText),
     ...(task.hint_shown ? [`Schon gezeigter Tipp: ${task.hint}`] : []),
     ...task.tips.map((t, i) => `Bisheriger Tipp ${i + 1}: ${t.text}`),
   ];

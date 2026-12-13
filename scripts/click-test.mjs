@@ -157,6 +157,8 @@ async function unit(page, label) {
     await page.click("button:text-is('Weiter')");
     await page.waitForFunction((w) => document.querySelector("[data-testid=current-task]")?.getAttribute("data-idx") !== w, was);
   }
+  // „Noch ein Schwung?“ → „Nein, Schluss für heute“
+  await page.click("button:has-text('Nein, Schluss für heute')", { timeout: 30000 });
   await page.fill("#summary", "Ich habe gelernt, wie man beim Plusrechnen einfach weiterzählt.");
   await page.click("button:has-text('Fertig')");
   await page.waitForSelector("text=Geschafft", { timeout: 30000 });
@@ -620,6 +622,7 @@ try {
     check("Aufgaben: Fortschritt „Aufgabe 1 von 4“, nur eine Aufgabe sichtbar, kein Pflichtfoto",
       progress === "Aufgabe 1 von 4" && (await page.locator(".task-progress .dots li").count()) === 4 && (await page.locator("button:has-text('Versteh ich nicht')").count()) === 1 &&
         !(await text(page)).includes("Pflicht"), progress);
+    check("Rechenweg-Foto: bei einer Rechenaufgabe in Biologie angeboten", (await page.locator("[data-testid=work-photo]").count()) === 1);
     // Aufgabe 1: „Versteh ich nicht“ → Erklärung → „Jetzt hab ich’s“ → zurück zur SELBEN Aufgabe
     await page.locator("button:has-text('Versteh ich nicht')").click();
     await page.waitForSelector("button:has-text('Jetzt hab ich’s 💡')", { timeout: 30000 });
@@ -684,6 +687,13 @@ try {
 
     // Aufgabe 3: falsch → „Nochmal versuchen“ → falsch → „Tipp bitte“ → Tipp, dieselbe Aufgabe mit leerem Feld → richtig
     await page.locator("[data-testid=current-task][data-idx='3']").waitFor();
+    // Fortsetzen nach Neuladen: mitten in Aufgabe 3 neu laden → wieder Aufgabe 3, angefangener Text noch da
+    await page.fill("[placeholder='Deine Antwort']", "Mein angefangener Text");
+    await page.waitForTimeout(300);
+    await page.reload();
+    await page.locator("[data-testid=current-task][data-idx='3']").waitFor({ timeout: 30000 });
+    check("Fortsetzen: nach Neuladen wieder in Aufgabe 3, angefangener Text noch im Feld",
+      (await page.inputValue("[placeholder='Deine Antwort']")) === "Mein angefangener Text" && (await page.innerText("[data-testid=task-progress]")) === "Aufgabe 3 von 4");
     await page.fill("[placeholder='Deine Antwort']", "1");
     await page.click("button:has-text('Prüfen')");
     await page.locator("[data-testid=task-feedback].wrong").waitFor({ timeout: 30000 });
@@ -788,6 +798,26 @@ try {
     check("Notizblock: als Bild gespeichert (privater Speicher)", Number(meta) >= 1, meta);
     await shot(page, "56c-notizblock-geprueft");
     await page.click("button:has-text('Weiter zur Zusammenfassung')");
+    // „Noch ein Schwung?“: Ja → 3 ähnliche Aufgaben im selben Ablauf → Frage erneut → Nein → Zusammenfassung
+    const offer = page.locator("[data-testid=extra-offer]");
+    await offer.waitFor({ timeout: 30000 });
+    check("Noch ein Schwung: Frage mit „Ja, her damit!“ und „Nein, Schluss für heute“",
+      (await offer.innerText()).includes("Willst du noch einen Schwung ähnlicher Übungsaufgaben?") && (await offer.locator("button:has-text('Ja, her damit!')").count()) === 1 &&
+        (await offer.locator("button:has-text('Nein, Schluss für heute')").count()) === 1);
+    await shot(page, "57a-noch-ein-schwung");
+    await offer.locator("button:has-text('Ja, her damit!')").click();
+    await page.locator("[data-testid=current-task][data-idx='5']").waitFor({ timeout: 30000 });
+    check("Noch ein Schwung: neue Aufgaben im selben Ablauf", (await page.innerText("[data-testid=current-task]")).includes("Extra 1"));
+    for (const [idx, a] of [[5, "5"], [6, "7"], [7, "9"]]) {
+      await page.locator(`[data-testid=current-task][data-idx='${idx}']`).waitFor({ timeout: 30000 });
+      await page.fill("[placeholder='Deine Antwort']", a);
+      await page.click("button:has-text('Prüfen')");
+      await page.locator("[data-testid=task-feedback].right").waitFor({ timeout: 30000 });
+      await page.click(idx === 7 ? "button:has-text('Weiter zur Zusammenfassung')" : "button:text-is('Weiter')");
+    }
+    await page.locator("[data-testid=extra-offer][data-rounds='1']").waitFor({ timeout: 30000 });
+    check("Noch ein Schwung: danach erneut die Frage", (await page.locator("[data-testid=extra-offer]").count()) === 1);
+    await page.click("button:has-text('Nein, Schluss für heute')");
     await page.fill("#summary", "Ich habe gelernt, wie man beim Plusrechnen einfach weiterzählt.");
     await page.click("button:has-text('Fertig')");
     await page.waitForSelector("text=Geschafft", { timeout: 30000 });
@@ -806,7 +836,8 @@ try {
     check("Eltern: Einheit zeigt die Hilfe-Verläufe", (await page.locator("text=Ausführliche Hilfe zu „Plusrechnen“").count()) === 2);
     check("Eltern: Notizblock bei der Aufgabe sichtbar", (await page.locator("[data-testid=parent-scratch]").count()) === 1 && (await page.locator("[data-testid=parent-scratch] img").count()) >= 1);
     const marks = await page.locator("[data-testid=parent-outcome]").evaluateAll((els) => els.map((e) => e.getAttribute("data-outcome")));
-    check("Eltern: Markierung je Aufgabe (mit Erklärung, Lösung angesehen, mit Tipp, richtig)", JSON.stringify(marks) === JSON.stringify(["help", "revealed", "tip", "ok"]), JSON.stringify(marks));
+    check("Eltern: Markierung je Aufgabe (mit Erklärung, Lösung angesehen, mit Tipp, richtig; dazu der Extra-Schwung)", JSON.stringify(marks) === JSON.stringify(["help", "revealed", "tip", "ok", "ok", "ok", "ok"]), JSON.stringify(marks));
+    check("Eltern: sehen bei der Einheit, wie viele Extra-Schwünge gemacht wurden", (await page.locator("[data-testid=extra-rounds]").innerText()).includes("1 Extra-Schwung"));
     await shot(page, "57-eltern-notizblock");
     await ctx.close();
   }
@@ -1050,6 +1081,7 @@ try {
     await page.click("button:has-text('Erklär’s mir')");
     await page.click("button:has-text('Ich probier die Aufgaben')", { timeout: 30000 });
     await page.locator("[data-testid=current-task][data-idx='1']").waitFor({ timeout: 30000 });
+    check("Rechenweg-Foto: in Sprachen ausgeblendet, Notizblock bleibt", (await page.locator("[data-testid=work-photo]").count()) === 0 && (await page.locator("button:has-text('Notizblock')").count()) === 1);
     execFileSync("psql", [DB_URL, "-c", `update public.session_tasks set solution = E'1. was + not.\\nErgebnis: She wasn''t in the kitchen.' where session_id in (select s.id from public.sessions s join auth.users u on u.id = s.child_id where u.email = '${mail.child}' and s.subject = 'Englisch' and s.status = 'started')`]);
     await page.fill("[placeholder='Deine Antwort']", "She was’nt in the kitchen");
     await page.click("button:has-text('Prüfen')");

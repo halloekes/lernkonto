@@ -15,6 +15,8 @@ import { SORGE_TEXT } from "../../lib/care";
 import { auraBadge, auraPlus } from "../../lib/wording";
 import { TaskSteps } from "./TaskSteps";
 import { AutoTextarea } from "../../components/AutoTextarea";
+import { clearDraft, useDraft } from "../../lib/drafts";
+import { setUnitActive } from "../../lib/pwa";
 
 type Step = "stoff" | "erklaerung" | "aufgaben" | "zusammenfassung" | "fertig" | "sorge" | "beendet";
 
@@ -25,6 +27,8 @@ interface SessionRow {
   follow_ups: number;
   flagged: boolean;
   mode: string;
+  extra_rounds?: number;
+  extra_declined?: boolean;
 }
 
 interface Msg {
@@ -78,6 +82,12 @@ export default function Unit({ profile }: { profile: Profile }) {
   }, [result, profile.id]);
   const startedExplain = useRef(false);
 
+  // Während die Einheit offen ist, wartet ein App-Update (pwa.ts); es kommt beim Verlassen der Einheit.
+  useEffect(() => {
+    setUnitActive(true);
+    return () => setUnitActive(false);
+  }, []);
+
   const runExplain = useCallback(async (sessionId: string, question?: string) => {
     setError("");
     setStreaming(true);
@@ -107,7 +117,7 @@ export default function Unit({ profile }: { profile: Profile }) {
   useEffect(() => {
     if (!id) return;
     (async () => {
-      const { data: s } = await supabase.from("sessions").select("id, subject, status, follow_ups, flagged, mode").eq("id", id).maybeSingle();
+      const { data: s } = await supabase.from("sessions").select("id, subject, status, follow_ups, flagged, mode, extra_rounds, extra_declined").eq("id", id).maybeSingle();
       if (!s) {
         setError("Diese Einheit gibt es nicht.");
         setStep("beendet");
@@ -123,7 +133,8 @@ export default function Unit({ profile }: { profile: Profile }) {
       // Der erste Nutzer-Eintrag ist die technische Einleitung – nur Nachfragen anzeigen
       setMessages(m.filter((x, i) => !(i === 0 && x.role === "user")).map((x) => ({ ...x, content: x.content.replace(/^Nachfrage: <kind>|<\/kind>$/g, "") })));
       if (s.status === "completed") return setStep("fertig");
-      if (s.status === "tasks_done") return setStep("zusammenfassung");
+      // alle Aufgaben erledigt: noch an der Frage „Noch ein Schwung?“ (dann Aufgaben-Schritt) oder bei der Zusammenfassung
+      if (s.status === "tasks_done") return setStep(!s.extra_declined && (s.extra_rounds ?? 0) < 3 ? "aufgaben" : "zusammenfassung");
       if ((t ?? []).length) return setStep("aufgaben");
       if (m.length) return setStep(s.flagged ? "sorge" : "erklaerung");
       setStep("erklaerung");
@@ -178,6 +189,7 @@ export default function Unit({ profile }: { profile: Profile }) {
 
       {step === "erklaerung" && session && (
         <ExplainStep
+          sessionId={session.id}
           messages={messages}
           streaming={streaming}
           followUpsLeft={MAX_FOLLOW_UPS - session.follow_ups}
@@ -190,6 +202,7 @@ export default function Unit({ profile }: { profile: Profile }) {
       {step === "aufgaben" && session && (
         <TaskSteps
           sessionId={session.id}
+          subject={session.subject}
           setError={setError}
           setBusy={setBusy}
           onFlagged={() => setStep("sorge")}
@@ -297,10 +310,16 @@ function StoffStep({ initialSubject, examEventId, initialTopics, initialNotes, o
   setError: (s: string) => void;
 }) {
   const [subject, setSubject] = useState(initialSubject);
-  const [struggle, setStruggle] = useState("");
-  const [notes, setNotes] = useState(initialNotes);
+  // angefangene Texte bleiben im Gerät, bis die Einheit angelegt ist (auch nach Neuladen)
+  const [struggle, setStruggle] = useDraft("stoff:struggle");
+  const [notes, setNotes] = useDraft("stoff:notes");
   const [exam, setExam] = useState(!!examEventId);
-  const [topics, setTopics] = useState(initialTopics);
+  const [topics, setTopics] = useDraft("stoff:topics");
+  // Vorbelegung aus dem Link (Stundenplan, Klassenarbeit), wenn nichts Angefangenes da ist
+  useEffect(() => {
+    if (!notes && initialNotes) setNotes(initialNotes);
+    if (!topics && initialTopics) setTopics(initialTopics);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [photos, setPhotos] = useState<PreparedImage[]>([]);
   const [busy, setBusy] = useState("");
 
@@ -342,6 +361,7 @@ function StoffStep({ initialSubject, examEventId, initialTopics, initialNotes, o
         await uploadPhoto(session.id, photos[i], "material");
       }
       setBusy("");
+      for (const k of ["stoff:struggle", "stoff:notes", "stoff:topics"]) clearDraft(k);
       onStarted(session.id);
     } catch (err) {
       setBusy("");
@@ -403,6 +423,7 @@ function StoffStep({ initialSubject, examEventId, initialTopics, initialNotes, o
 // ---------------------------------------------------------------- Schritt 2: Erklärung
 
 function ExplainStep(props: {
+  sessionId: string;
   messages: Msg[];
   streaming: boolean;
   followUpsLeft: number;
@@ -410,7 +431,7 @@ function ExplainStep(props: {
   onRetry: () => void;
   onNext: () => void;
 }) {
-  const [q, setQ] = useState("");
+  const [q, setQ] = useDraft(`followup:${props.sessionId}`);
   const { messages, streaming } = props;
   const hasExplanation = messages.some((m) => m.role === "assistant" && m.content);
 
@@ -467,7 +488,7 @@ function SummaryStep({ sessionId, setError, onDone, onOpenTask }: {
   /** Server meldet: eine Aufgabe ist noch offen → zurück zu den Aufgaben (mit Meldung) */
   onOpenTask: (message: string) => void;
 }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useDraft(`summary:${sessionId}`);
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -478,8 +499,10 @@ function SummaryStep({ sessionId, setError, onDone, onOpenTask }: {
     setBusy(true);
     try {
       const r = await api<CompleteResult>("complete", { session_id: sessionId, summary: text });
-      if (r.ok) onDone(r);
-      else setFeedback(r.kommentar);
+      if (r.ok) {
+        clearDraft(`summary:${sessionId}`);
+        onDone(r);
+      } else setFeedback(r.kommentar);
     } catch (err) {
       if (err instanceof ApiError && err.status === 409 && "open_idx" in err.data) onOpenTask(err.message);
       else setError((err as Error).message);

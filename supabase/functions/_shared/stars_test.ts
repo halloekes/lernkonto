@@ -4,6 +4,7 @@ import { auraThisWeek, learnedThisWeek, starsForUnit } from "./stars.ts";
 import type { FamilySettings } from "./db.ts";
 
 const settings: FamilySettings = {
+  stars_extra_round: 10,
   family_id: "f", exam_lead_days: 10,
   photo_required_subjects: [], daily_ai_call_limit: 40, school_state: "SN",
   stars_per_unit: 10, stars_other: null, stars_exam_bonus: 5, stars_week_goal: 20, stars_blitz_per_correct: 2, tasks_per_unit: 4, week_goal_days: 5,

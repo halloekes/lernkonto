@@ -7,7 +7,7 @@ import type { Child } from "./Parent";
 import { ReactionPicker } from "../../components/Reactions";
 import { OtherEntryLine, type OtherRow } from "../../components/OtherEntries";
 import { taskOutcome } from "../../lib/taskOutcome";
-import { OUTCOME_LABEL } from "../../lib/wording";
+import { extraRoundsLabel, OUTCOME_LABEL } from "../../lib/wording";
 
 const REVEAL_WHY = { button: "per Knopf „Lösungsweg zeigen“", auto: "nach 3 falschen Versuchen", parents: "nach drei Erklärungen, für dich markiert" } as const;
 
@@ -27,6 +27,8 @@ interface SessionRow {
   first_correct: number | null;
   task_count: number | null;
   reflection: string | null;
+  /** freiwillige Extra-Schwünge („Noch ein Schwung?“) */
+  extra_rounds?: number;
 }
 
 const STATUS: Record<string, string> = {
@@ -101,6 +103,7 @@ function SessionList({ children }: { children: Child[] }) {
             {STATUS[s.status] ?? s.status}
             {s.task_count ? ` · erster Versuch ${s.first_correct ?? 0}/${s.task_count}` : ""}
             {` · Tipps ${s.hints_used} · Nachfragen ${s.follow_ups}`}
+            {s.extra_rounds ? ` · ${extraRoundsLabel(s.extra_rounds)}` : ""}
           </div>
         </Link>
         </div>
@@ -196,7 +199,7 @@ function SessionDetail({ children, myId }: { children: Child[]; myId: string }) 
       <div className="page">
         <h2>{name} · {s.subject} · {shortDate(s.date)}</h2>
         {s.flagged && <p className="notice">Die KI hat hier Anzeichen von Belastung bemerkt und das Kind ermutigt, mit euch zu sprechen.</p>}
-        <p className="small muted">{STATUS[s.status] ?? s.status} · Tipps {s.hints_used} · Nachfragen {s.follow_ups}{s.task_count ? ` · erster Versuch ${s.first_correct ?? 0}/${s.task_count}` : ""}</p>
+        <p className="small muted">{STATUS[s.status] ?? s.status} · Tipps {s.hints_used} · Nachfragen {s.follow_ups}{s.task_count ? ` · erster Versuch ${s.first_correct ?? 0}/${s.task_count}` : ""}{s.extra_rounds ? <span data-testid="extra-rounds">{` · ${extraRoundsLabel(s.extra_rounds)}`}</span> : null}</p>
         <h3>Hing bei</h3>
         <p>{s.struggle}</p>
         {s.notes && <><h3>Worum es ging</h3><p>{s.notes}</p></>}

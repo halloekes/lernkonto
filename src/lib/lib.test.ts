@@ -332,7 +332,7 @@ describe("Lob nach richtiger Antwort", () => {
 
 import { auraRulesPreview, manualLine, manualSaved, weeklyAura } from "./wording";
 describe("Aura-Regeln und Nachträge", () => {
-  const r = { stars_per_unit: 10, stars_other: null, stars_exam_bonus: 5, stars_week_goal: 20, stars_blitz_per_correct: 2, week_goal_days: 5 };
+  const r = { stars_per_unit: 10, stars_other: null, stars_exam_bonus: 5, stars_week_goal: 20, stars_blitz_per_correct: 2, week_goal_days: 5, stars_extra_round: 10 };
   it("Wochenvorschau bei 5 Lerntagen: 5 × Lerntag + Wochenziel, Blitzrunde getrennt", () => {
     expect(weeklyAura(r)).toEqual({ base: 70, blitzMax: 50 });
     expect(auraRulesPreview(r)).toBe("So viel Aura gibt es ungefähr pro Woche bei 5 Lerntagen: 70 Aura, mit Blitzrunden bis zu 120.");
@@ -379,5 +379,34 @@ describe("Versionsabgleich", () => {
     expect(reloadAllowed(1000, 30_000)).toBe(false);
     expect(reloadAllowed(1000, 62_000)).toBe(true);
     expect(API_LEVEL).toBeGreaterThanOrEqual(2);
+  });
+});
+
+import { clearDraft, loadDraft, saveDraft } from "./drafts";
+import { checkOnReturn, shouldApply } from "./version";
+describe("Entwürfe (angefangene Eingaben)", () => {
+  it("speichert, lädt und löscht; leerer Text wird nicht gespeichert", () => {
+    const m = new Map<string, string>();
+    const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+    saveDraft("answer:s1:3", "She was", store);
+    expect(loadDraft("answer:s1:3", store)).toBe("She was");
+    saveDraft("answer:s1:3", "  ", store);
+    expect(loadDraft("answer:s1:3", store)).toBe("");
+    saveDraft("summary:s1", "Ich habe gelernt", store);
+    clearDraft("summary:s1", store);
+    expect(loadDraft("summary:s1", store)).toBe("");
+  });
+});
+describe("Updates ohne Unterbrechung", () => {
+  it("nie während einer Einheit, sonst sofort", () => {
+    expect(shouldApply({ waiting: true, unitActive: false, applying: false })).toBe(true);
+    expect(shouldApply({ waiting: true, unitActive: true, applying: false })).toBe(false);
+    expect(shouldApply({ waiting: false, unitActive: false, applying: false })).toBe(false);
+    expect(shouldApply({ waiting: true, unitActive: false, applying: true })).toBe(false);
+  });
+  it("beim Zurückkehren nach mehr als 30 Minuten prüfen", () => {
+    expect(checkOnReturn(null, 1000)).toBe(false);
+    expect(checkOnReturn(0, 29 * 60_000)).toBe(false);
+    expect(checkOnReturn(0, 31 * 60_000)).toBe(true);
   });
 });

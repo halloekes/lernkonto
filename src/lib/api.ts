@@ -1,7 +1,8 @@
 // Aufrufe der Edge Function `api`. Alle Geheimnisse bleiben auf dem Server.
 import { supabase, SUPABASE_KEY, SUPABASE_URL } from "./supabase";
 import { createSseParser } from "./sse";
-import { API_LEVEL, reloadToNewVersion, VERSION_HEADER } from "./version";
+import { API_LEVEL, VERSION_HEADER } from "./version";
+import { newVersionNeeded } from "./pwa";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public data: Record<string, unknown> = {}) {
@@ -9,9 +10,9 @@ export class ApiError extends Error {
   }
 }
 
-/** Fehlerantwort auswerten; „App zu alt“ (426) → neue Version laden. */
+/** Fehlerantwort auswerten; „App zu alt“ (426) → neue Version übernehmen (nie mitten in einer Einheit, siehe pwa.ts). */
 function fail(status: number, data: Record<string, unknown>): ApiError {
-  if (status === 426 && data.reload) void reloadToNewVersion();
+  if (status === 426 && data.reload) newVersionNeeded();
   return new ApiError(status, (data.error as string | undefined) ?? "Da ist etwas schiefgelaufen.", data);
 }
 

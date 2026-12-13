@@ -36,7 +36,10 @@ function answerJson(r: Req): unknown {
     const res = /Ergebnis: ([^\\"]*)/.exec(msg)?.[1]?.trim() ?? "";
     const n = Number(/Tipp (\d) von/.exec(systemText(r))?.[1] ?? 1);
     if (msg.includes("TIPPLECK")) return { tipp: `Das Ergebnis ist ${res}.`, sorge: false };
-    return { tipp: n === 1 ? "Fang bei der ersten Zahl an und zähl Schritt für Schritt weiter." : "Zähl jetzt genau so viele Schritte weiter, wie die zweite Zahl sagt.", sorge: false };
+    // Bezug auf den tatsächlichen letzten Versuch (der Test prüft, dass er im Prompt ankommt)
+    const tries = [...msg.matchAll(/Versuch des Kindes \(falsch\): <kind>([^<]*)<\/kind>/g)].map((m) => m[1]);
+    const about = tries.length ? ` Du hattest „${tries[tries.length - 1]}“.` : "";
+    return { tipp: (n === 1 ? "Fang bei der ersten Zahl an und zähl Schritt für Schritt weiter." : "Zähl jetzt genau so viele Schritte weiter, wie die zweite Zahl sagt.") + about, sorge: false };
   }
   if ("richtig" in props && "kommentar" in props && !("ergebnisse" in props)) {
     const msg = r.messages?.map((m) => text(m.content)).join("\n") ?? "";
@@ -54,12 +57,21 @@ function answerJson(r: Req): unknown {
     const ans = /Antwort des Kindes: <kind>([^<]*)<\/kind>/.exec(r.messages?.map((m) => String(m.content)).join("\n") ?? "")?.[1]?.trim();
     return { richtig: ans === "8" };
   }
+  // Lösungsweg aufgedeckt: ein Satz zum Fehler. Der Mock zitiert den letzten Versuch des Kindes – so prüft der Test,
+  // dass die tatsächlichen Antworten im Prompt ankommen (und keine allgemeinen Fehler erfunden werden).
+  if ("fehler" in props) {
+    const tries = [...text(r.messages).matchAll(/Versuch des Kindes \(falsch\): <kind>([^<]*)<\/kind>/g)].map((m) => m[1]);
+    return { fehler: tries.length ? `Du hast „${tries[tries.length - 1]}“ geschrieben – schau auf den letzten Schritt.` : "", sorge: false };
+  }
   if ("aufgaben" in props) {
     const n = Number(/genau (\d+) Übungsaufgaben/.exec(systemText(r))?.[1] ?? 4);
+    // Extra-Schwung: andere Aufgabentexte (gleiche Ergebnisse 5, 7, 9, …), Fehler-Aufgaben stehen im Prompt
+    const extra = /Extra-Schwung (\d)/.exec(systemText(r))?.[1];
+    const focus = extra && systemText(r).includes("bei denen das Kind Fehler hatte") ? " (Fehler-Typ)" : "";
     return {
       sorge: false,
       aufgaben: Array.from({ length: n }, (_, i) => ({
-        frage: `Testaufgabe ${i + 1}: Was ist ${i + 2} + ${i + 3}?`,
+        frage: `${extra ? `Extra ${extra}${focus} – ` : ""}Testaufgabe ${i + 1}: Was ist ${i + 2} + ${i + 3}?`,
         tipp: "Zähl einfach weiter.",
         loesung: `1. Starte bei ${i + 2}.\n2. Zähl ${i + 3} weiter.\nErgebnis: ${2 * i + 5}`,
       })),

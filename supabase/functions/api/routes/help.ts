@@ -67,7 +67,7 @@ export default async function handler(req: Request, body: Record<string, unknown
 
   requireStatus(session, "started", "tasks_done");
   const idx = Number(body.idx);
-  if (!Number.isInteger(idx) || idx < 1 || idx > 20) throw new HttpError(400, "Die Anfrage war ungültig.", "bad idx");
+  if (!Number.isInteger(idx) || idx < 1 || idx > 40) throw new HttpError(400, "Die Anfrage war ungültig.", "bad idx");
   const task = await loadTask(session.id, idx);
   const { data: existing } = await db().from("task_help").select(HELP_COLS).eq("session_id", session.id).eq("task_idx", idx).maybeSingle();
   let help = existing as HelpRow | null;

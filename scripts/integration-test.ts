@@ -650,6 +650,7 @@ try {
         const tip1 = await task("tip", { idx: 2 });
         check("Tipp: genau ein kurzer Hinweis ohne Ergebnis, danach dieselbe Aufgabe", tip1.status === 200 && typeof tip1.data.tip === "string" && String(tip1.data.tip).length < 200 &&
           !/\b7\b/.test(String(tip1.data.tip)) && of(tip1, 2).tips.length === 1 && of(tip1, 2).can_tip === false && tip1.data.current === 2 && of(tip1, 2).solution === undefined, tip1.data);
+        check("Tipp: bezieht sich auf die tatsächliche Antwort des Kindes (Versuche gehen in den Prompt)", String(tip1.data.tip).includes("„1“"), tip1.data);
         const tipAgain = await task("tip", { idx: 2 });
         check("Tipp: höchstens einer pro falschem Versuch", tipAgain.data.limit === true && of(tipAgain, 2).tips.length === 1, tipAgain.data);
         const s1 = await task("state");
@@ -666,6 +667,8 @@ try {
         check("Grenzen: 3. Versuch falsch → Lösungsweg automatisch (nummeriert, mit Ergebnis), dann weiter",
           c2c.data.next === "revealed" && of(c2c, 2).revealed === true && of(c2c, 2).reveal_reason === "auto" && of(c2c, 2).outcome === "revealed" &&
           String(of(c2c, 2).solution).startsWith("1. ") && String(of(c2c, 2).solution).includes("Ergebnis: 7") && c2c.data.current === 3, c2c.data);
+        check("Lösungsweg: dazu ein Satz zum tatsächlichen Fehler (zitiert den letzten Versuch)",
+          String((of(c2c, 2) as T & { reveal_note?: string }).reveal_note).includes("„3“"), of(c2c, 2));
         const c2d = await task("check", { idx: 2, answer: "7" });
         check("Grenzen: kein 4. Versuch", c2d.data.repeated === true, c2d.data);
 
@@ -673,9 +676,11 @@ try {
         const c3 = await task("check", { idx: 3, answer: "1" });
         const kidSol = await child.client.from("session_tasks").select("solution").eq("session_id", sid);
         check("Musterlösung: vor dem Knopf nicht lesbar (weder Antwort noch Tabelle)", of(c3, 3).solution === undefined && !!kidSol.error, { c3: c3.data, kidSol: kidSol.error?.message });
+        check("Fehler-Satz: vor dem Aufdecken nicht sichtbar", !(of(c3, 3) as T & { reveal_note?: string }).reveal_note, of(c3, 3));
         const r3 = await task("reveal", { idx: 3 });
         check("„Keine Ahnung“: Lösungsweg erst jetzt, Aufgabe zählt als „Lösung angesehen“, weiter zur nächsten",
           String(of(r3, 3).solution).includes("Ergebnis: 9") && of(r3, 3).outcome === "revealed" && of(r3, 3).reveal_reason === "button" && r3.data.current === 4, r3.data);
+        check("„Keine Ahnung“ nach einem Versuch: Fehler-Satz bezieht sich auf genau diese Antwort", String((of(r3, 3) as T & { reveal_note?: string }).reveal_note).includes("„1“"), of(r3, 3));
         const lost = await call("help", { action: "start", session_id: sid, idx: 3 }, child.token);
         const [why3] = await sql`select reason from public.task_help where session_id = ${sid} and task_idx = 3`;
         check("„Versteh ich trotzdem nicht“: führt zur ausführlichen Erklärung", lost.status === 200 && why3?.reason === "after_solution", { lost: lost.data, why3 });
@@ -742,6 +747,73 @@ try {
         check("Fair: Hinweis der KI bei richtig (nicht ganz perfekt) kommt an, Aufgabe zählt als gelöst",
           f4b.data.correct === true && String(f4b.data.note).startsWith("Kleiner Tipp") && outcomeOf(f4b, 4) !== null && outcomeOf(f4b, 4) !== "revealed", f4b.data);
         await call("session", { action: "abandon", session_id: en.id }, child.token);
+      }
+      // --- „Noch ein Schwung?“ (DECISIONS 125): höchstens 3 Extra-Schwünge, Aura erst nach Abschluss eines Schwungs ---
+      {
+        await parent.client.from("child_settings").update({ stars_enabled: true }).eq("child_id", childId);
+        const old6 = await parent.client.rpc("set_aura_rules", { p_per_unit: 10, p_other: null, p_exam_bonus: 5, p_week_goal: 20, p_blitz: 2, p_week_days: 5 });
+        const new7 = await parent.client.rpc("set_aura_rules", { p_per_unit: 10, p_other: null, p_exam_bonus: 5, p_week_goal: 20, p_blitz: 2, p_week_days: 5, p_extra_round: 15 });
+        const kid7 = await child.client.rpc("set_aura_rules", { p_per_unit: 10, p_other: null, p_exam_bonus: 5, p_week_goal: 20, p_blitz: 2, p_week_days: 5, p_extra_round: 99 });
+        const [fsx] = await sql`select stars_extra_round from public.family_settings where family_id = ${familyId}`;
+        check("Aura-Regeln: Betrag für Extra-Schwung einstellbar (Standard 10), alte App (6 Werte) geht weiter, Kind darf nicht",
+          !old6.error && !new7.error && !!kid7.error && fsx.stars_extra_round === 15, { old6: old6.error, new7: new7.error, fsx });
+        const ex = await prep("Mathe");
+        type XT = { idx: number; question: string; outcome: string | null; batch: number };
+        const xt = (action: string, extra: Record<string, unknown> = {}) => call("task", { action, session_id: ex.id, ...extra }, child.token);
+        const ans = (q: string) => String(2 * Number(/Testaufgabe (\d+)/.exec(q)?.[1] ?? 0) + 3);
+        const extraRows = async () => (await sql`select count(*)::int as n, coalesce(sum(stars), 0)::int as s from public.star_ledger where session_id = ${ex.id} and kind = 'extra_round'`)[0];
+        const early = await xt("more");
+        check("Extra-Schwung: erst wenn alle Aufgaben erledigt sind", early.status === 409, early.data);
+        await xt("check", { idx: 1, answer: "1" });
+        await xt("reveal", { idx: 1 });
+        for (const t of (ex.tasks as unknown as XT[]).slice(1)) await xt("check", { idx: t.idx, answer: ans(t.question) });
+        const st0 = await xt("state");
+        const e0 = st0.data.extra as { rounds: number; max: number; offer: boolean; stars: number };
+        check("Extra-Schwung: nach der letzten Aufgabe Angebot mit Aura-Betrag", st0.data.done === true && e0.offer === true && e0.stars === 15 && e0.rounds === 0 && e0.max === 3, st0.data);
+        let total = (st0.data.tasks as XT[]).length;
+        for (let round = 1; round <= 3; round++) {
+          const m = await xt("more");
+          const all = m.data.tasks as XT[];
+          const fresh = all.filter((t) => t.batch === round);
+          const [ss] = await sql`select status, extra_rounds from public.sessions where id = ${ex.id}`;
+          check(`Extra-Schwung ${round}: 3 neue ähnliche Aufgaben im selben Ablauf, Einheit wieder offen`,
+            m.status === 200 && all.length === total + 3 && fresh.length === 3 && fresh.every((t) => t.question.startsWith(`Extra ${round}`) && t.outcome === null) &&
+            ss.status === "started" && ss.extra_rounds === round && (round > 1 || fresh[0].question.includes("(Fehler-Typ)")), { m: m.data, ss });
+          if (round === 1) {
+            const again = await xt("more");
+            check("Extra-Schwung: doppelt angetippt → kein zweiter Schwung", again.status === 409 && ((await xt("state")).data.tasks as XT[]).length === total + 3, again.data);
+          }
+          total += 3;
+          const before = await extraRows();
+          await xt("check", { idx: fresh[0].idx, answer: ans(fresh[0].question) });
+          await xt("check", { idx: fresh[1].idx, answer: "1" });
+          const mid = await extraRows();
+          check(`Extra-Schwung ${round}: noch keine Aura, solange nicht alle Aufgaben bearbeitet sind`, mid.n === before.n, { before, mid });
+          await xt("reveal", { idx: fresh[1].idx });
+          const last = await xt("check", { idx: fresh[2].idx, answer: ans(fresh[2].question) });
+          const after = await extraRows();
+          check(`Extra-Schwung ${round}: abgeschlossen → +15 Aura, einmal`, last.data.extra_booked === 15 && after.n === round && after.s === 15 * round, { last: last.data, after });
+        }
+        const stEnd = await xt("state");
+        const more4 = await xt("more");
+        await xt("check", { idx: 1, answer: "7" });
+        const rows = await extraRows();
+        check("Extra-Schwünge: höchstens 3, danach kein Angebot mehr; keine Doppelbuchung",
+          (stEnd.data.extra as { offer: boolean }).offer === false && more4.status === 409 && rows.n === 3 && rows.s === 45, { stEnd: stEnd.data.extra, more4: more4.data, rows });
+        const ex2 = await prep("Chemie");
+        for (const t of ex2.tasks as unknown as XT[]) await call("task", { action: "check", session_id: ex2.id, idx: t.idx, answer: ans(t.question) }, child.token);
+        const no = await call("task", { action: "no_more", session_id: ex2.id }, child.token);
+        const st2 = await call("task", { action: "state", session_id: ex2.id }, child.token);
+        const [s2] = await sql`select extra_declined, extra_rounds from public.sessions where id = ${ex2.id}`;
+        check("„Nein, Schluss für heute“: kein Angebot mehr, keine Extra-Aura", no.data.ok === true && s2.extra_declined === true && s2.extra_rounds === 0 &&
+          (st2.data.extra as { offer: boolean }).offer === false, { s2, st2: st2.data.extra });
+        const doneX = await call("complete", { session_id: ex.id, summary: "Ich habe gelernt, wie man beim Plusrechnen weiterzählt." }, child.token);
+        const pSess = await parent.client.from("sessions").select("extra_rounds").eq("id", ex.id).single();
+        check("Extra-Schwünge: Zusammenfassung danach wie bisher; Eltern sehen die Zahl der Extra-Schwünge", doneX.data.ok === true && pSess.data?.extra_rounds === 3, { doneX: doneX.data, pSess });
+        const kidLedger = await child.client.from("star_ledger").select("kind, stars").eq("session_id", ex.id).eq("kind", "extra_round");
+        check("Extra-Schwünge: Kind sieht die Buchungen im Aura-Verlauf", (kidLedger.data ?? []).length === 3, kidLedger);
+        await call("session", { action: "abandon", session_id: ex2.id }, child.token);
+        await parent.client.from("child_settings").update({ stars_enabled: false }).eq("child_id", childId);
       }
       // --- Aufgaben pro Einheit (Familie, Standard 4, 3–10) ---
       {

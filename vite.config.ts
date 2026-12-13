@@ -10,7 +10,7 @@ export default defineConfig({
     // App-Name kommt aus src/lib/wording.ts (index.html: %APP_NAME%)
     { name: "app-name", transformIndexHtml: (html: string) => html.split("%APP_NAME%").join(APP_NAME) },
     VitePWA({
-      registerType: "autoUpdate",
+      registerType: "prompt",
       includeAssets: ["icon-192.png", "apple-touch-icon-180.png", "sigma-brain-logo.png"],
       manifest: {
         name: APP_NAME,

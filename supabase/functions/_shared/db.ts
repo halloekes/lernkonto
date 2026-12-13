@@ -39,6 +39,8 @@ export interface FamilySettings {
   stars_exam_bonus: number;
   stars_week_goal: number;
   stars_blitz_per_correct: number;
+  /** Aura für einen abgeschlossenen Extra-Schwung (Standard 10) */
+  stars_extra_round: number;
   /** Aufgaben pro Einheit (3–10) */
   tasks_per_unit: number;
   /** Wochenziel: so viele Lerntage Mo–So */
@@ -129,6 +131,8 @@ export interface SessionRow {
   task_count: number | null;
   reflection: string | null;
   reflection_attempts: number;
+  extra_rounds: number;
+  extra_declined: boolean;
 }
 
 /** Lädt eine Einheit und stellt sicher, dass sie dem aufrufenden Kind gehört. */

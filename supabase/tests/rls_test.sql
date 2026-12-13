@@ -1301,6 +1301,24 @@ begin
   select count(*) into n from pg_policies where schemaname = 'storage' and policyname like 'photos%' and cmd in ('INSERT', 'UPDATE');
   if n <> 0 then raise exception 'FAIL: % INSERT/UPDATE-Policies auf photos', n; end if; checks := checks + 1;
 
+  -- Extra-Schwünge (DECISIONS 125): Aura nur über die Edge Function buchen; Kinder sehen die neuen Spalten, die
+  -- Musterlösung weiterhin nicht
+  if has_function_privilege('authenticated', 'public.book_extra_round(uuid, uuid, int, date, int)', 'execute')
+     or has_function_privilege('anon', 'public.book_extra_round(uuid, uuid, int, date, int)', 'execute') then
+    raise exception 'FAIL: book_extra_round für Nutzer ausführbar';
+  end if; checks := checks + 1;
+  if not has_function_privilege('service_role', 'public.book_extra_round(uuid, uuid, int, date, int)', 'execute') then
+    raise exception 'FAIL: service_role kann Extra-Schwung nicht buchen';
+  end if; checks := checks + 1;
+  if not has_column_privilege('authenticated', 'public.session_tasks', 'batch', 'select')
+     or not has_column_privilege('authenticated', 'public.session_tasks', 'reveal_note', 'select')
+     or has_column_privilege('authenticated', 'public.session_tasks', 'solution', 'select') then
+    raise exception 'FAIL: Spalten-Grants session_tasks (batch, reveal_note, solution)';
+  end if; checks := checks + 1;
+  if has_function_privilege('anon', 'public.set_aura_rules(int, int, int, int, int, int, int)', 'execute') then
+    raise exception 'FAIL: set_aura_rules für anon ausführbar';
+  end if; checks := checks + 1;
+
   raise exception 'RLS-TESTS OK: % Prüfungen', checks;
 end
 $test$;

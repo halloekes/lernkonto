@@ -528,3 +528,11 @@ button.link.strong { font-weight: 700; text-decoration: underline; }
 .solution-box ol.way { margin: 6px 0 0; padding-left: 1.4em; }
 .solution-box ol.way li { margin: 2px 0; }
 .solution-box ol.way li.way-result { list-style: none; margin-left: -1.4em; font-weight: 700; }
+
+/* Updates ohne Unterbrechung (pwa.ts): kurzer Hinweis, nur falls nötig groß über den ganzen Bildschirm */
+.update-overlay { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); z-index: 1000; background: var(--paper); border: 2px solid var(--line); border-radius: var(--radius); padding: 10px 16px; font-weight: 700; box-shadow: 0 4px 16px rgba(0, 0, 0, .15); }
+.update-overlay.stuck { inset: 0; top: 0; left: 0; transform: none; display: flex; align-items: center; justify-content: center; text-align: center; padding: 32px; font-size: 1.8rem; line-height: 1.3; border: 0; border-radius: 0; }
+.task-note { margin-top: 4px; }
+.reveal-note { margin: 8px 0; }
+.extra-offer { margin: 12px 0; text-align: center; }
+.extra-offer .row { justify-content: center; flex-wrap: wrap; gap: 8px; }

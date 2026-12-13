@@ -57,6 +57,14 @@ interface TodayStatus {
   };
 }
 
+/** Beim Öffnen der Startbildschirm-App einmal direkt in die offene Einheit (DECISIONS 128); im Browser-Tab nicht. */
+function resumeOnOpen(): boolean {
+  const standalone = window.matchMedia?.("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+  if (!standalone || sessionStorage.getItem("sigma:resumed")) return false;
+  sessionStorage.setItem("sigma:resumed", "1");
+  return true;
+}
+
 function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86400000);
 }
@@ -80,6 +88,8 @@ export default function Today({ profile }: { profile: Profile }) {
   useEffect(() => {
     api<TodayStatus>("today").then((s) => {
       setStatus(s);
+      // App vom Startbildschirm geöffnet und eine Einheit ist offen: direkt dort weitermachen (einmal pro Start)
+      if (s.open_session && resumeOnOpen()) return navigate(`/einheit/${s.open_session.id}`);
       if (s.progress) primeStickers(s.progress.stickers.filter((x) => x.earned).map((x) => x.id), `stickers:${profile.id}`);
     }).catch((e) => setError(e.message));
   }, [profile.id, reload]);

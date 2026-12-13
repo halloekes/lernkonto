@@ -9,6 +9,7 @@ import { ManualList } from "../../components/ManualList";
 import {
   AURA, AURA_RULES_INTRO, AURA_RULES_NOTE, AURA_RULES_READONLY, AURA_RULES_TITLE, BLITZ_QUESTIONS, MANUAL_INTRO,
   MANUAL_LEARN, MANUAL_SUBMIT, MANUAL_TITLE, auraRulesPreview, manualSaved, type AuraRules,
+  EXTRA_ROUND_RULE,
 } from "../../lib/wording";
 
 type Key = keyof AuraRules;
@@ -33,6 +34,9 @@ const LINES: Line[] = [
   { key: "stars_blitz_per_correct", label: `Blitzrunde: ${AURA} pro richtiger Antwort`, min: 0, max: 100,
     help: `Blitzrunde mit ${BLITZ_QUESTIONS} Fragen aus alten Aufgaben, höchstens einmal pro Tag gutgeschrieben.`,
     example: (r) => `4 von ${BLITZ_QUESTIONS} richtig: +${4 * r.stars_blitz_per_correct} ${AURA}.` },
+  { key: "stars_extra_round", label: EXTRA_ROUND_RULE, min: 0, max: 100,
+    help: "Nach der letzten Aufgabe kann das Kind freiwillig bis zu 3 Extra-Schwünge mit ähnlichen Aufgaben machen. Die Aura gibt es erst, wenn alle Aufgaben des Schwungs bearbeitet sind.",
+    example: (r) => `Zwei Extra-Schwünge fertig gemacht: +${2 * r.stars_extra_round} ${AURA}.` },
 ];
 
 export default function Aura({ children }: { children: Child[] }) {
@@ -55,7 +59,7 @@ function AuraRulesForm({ children }: { children: Child[] }) {
 
   useEffect(() => {
     supabase.from("family_settings")
-      .select("stars_per_unit, stars_other, stars_exam_bonus, stars_week_goal, stars_blitz_per_correct, week_goal_days")
+      .select("stars_per_unit, stars_other, stars_exam_bonus, stars_week_goal, stars_blitz_per_correct, week_goal_days, stars_extra_round")
       .maybeSingle().then(({ data }) => {
         if (!data) return;
         const r = data as AuraRules;
@@ -87,6 +91,7 @@ function AuraRulesForm({ children }: { children: Child[] }) {
     const { error } = await supabase.rpc("set_aura_rules", {
       p_per_unit: values.stars_per_unit, p_other: values.stars_other, p_exam_bonus: values.stars_exam_bonus,
       p_week_goal: values.stars_week_goal, p_blitz: values.stars_blitz_per_correct, p_week_days: values.week_goal_days,
+      p_extra_round: values.stars_extra_round,
     });
     if (error) return setError("Speichern hat nicht geklappt.");
     setRules(values as unknown as AuraRules);

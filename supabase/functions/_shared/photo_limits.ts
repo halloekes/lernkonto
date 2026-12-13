@@ -41,6 +41,6 @@ export function parsePurpose(body: Record<string, unknown>): PhotoPurpose | null
   // alte Rechenweg-Fotos pro Runde (ohne Aufgabe) gab es nur für Runde 1 und 2; pro Aufgabe bis zu 3 Versuche
   if (raw === undefined || raw === null) return kind === "solution" && round !== 3 ? { kind, round, taskIdx: null } : null;
   const taskIdx = Number(raw);
-  if (!Number.isInteger(taskIdx) || taskIdx < 1 || taskIdx > 20) return null;
+  if (!Number.isInteger(taskIdx) || taskIdx < 1 || taskIdx > 40) return null;
   return { kind, round, taskIdx };
 }
