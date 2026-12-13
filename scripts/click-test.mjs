@@ -938,8 +938,8 @@ try {
       await page.waitForSelector("[data-testid=aura-rules]");
       const t = await text(page);
       check("Aura-Regeln: eigener Menüpunkt mit allen Beträgen, Erklärung und Beispiel",
-        ["pro Lerntag (Einheit)", "„anders gelernt“", "Bonus fürs Üben auf eine Arbeit", "Wochenziel: Lerntage pro Woche", "fürs erreichte Wochenziel", "Blitzrunde"].every((s) => t.includes(s)) &&
-        (await page.locator(".aura-rule").count()) === 6 && t.includes("Beispiel:") && t.includes("Gilt für die ganze Familie"), t);
+        ["pro Lerntag (Einheit)", "„anders gelernt“", "Bonus fürs Üben auf eine Arbeit", "Wochenziel: Lerntage pro Woche", "fürs erreichte Wochenziel", "Blitzrunde", "pro abgeschlossenem Extra-Schwung"].every((s) => t.includes(s)) &&
+        (await page.locator(".aura-rule").count()) === 7 && t.includes("Beispiel:") && t.includes("Gilt für die ganze Familie"), t);
       const preview = page.locator("[data-testid=aura-preview]");
       check("Aura-Regeln: Vorschau pro Woche bei 5 Lerntagen", (await preview.innerText()).startsWith("So viel Aura gibt es ungefähr pro Woche bei 5 Lerntagen: 70 Aura"), await preview.innerText());
       await page.fill("#stars_per_unit", "12");
