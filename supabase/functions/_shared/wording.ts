@@ -37,6 +37,9 @@ export const CLIENT_TOO_OLD = "Es gibt eine neue Version der App – sie lädt g
 export const TASK_STILL_OPEN = "Aufgabe {n} ist noch offen – ich bring dich hin.";
 export const TASKS_NOT_READY = "Die Aufgaben sind noch nicht fertig – ich bring dich hin.";
 
+// Fairere Bewertung (docs/DECISIONS.md 122): richtig, aber anders geschrieben als üblich. {x} = übliche Form
+export const ANSWER_FORM_NOTE = "Kleiner Tipp: Üblich schreibt man „{x}“.";
+
 // Wunschvorschläge der Kinder (docs/DECISIONS.md 120 ff.)
 export const PROPOSAL_TITLE_BAD = "Gib deinem Wunsch einen Namen (höchstens 60 Zeichen).";
 export const PROPOSAL_NOTE_LONG = "Die Notiz ist zu lang (höchstens 300 Zeichen).";

@@ -55,6 +55,8 @@ interface CheckResult extends State {
   attempts_left: number;
   correct: boolean;
   comment: string;
+  /** richtig, aber nicht ganz perfekt: kurzer Lernhinweis (DECISIONS 122) */
+  note?: string;
   next: "next" | "retry" | "revealed";
   flagged?: boolean;
   repeated?: boolean;
@@ -93,7 +95,7 @@ export function TaskSteps(props: {
   const [loading, setLoading] = useState(true);
   // Rückmeldung zur gerade erledigten Aufgabe bleibt stehen, bis „Weiter“ getippt wird
   const [shownIdx, setShownIdx] = useState<number | null>(null);
-  const [praise, setPraise] = useState<{ idx: number; text: string; comment: string } | null>(null);
+  const [praise, setPraise] = useState<{ idx: number; text: string; comment: string; note: string } | null>(null);
   const [answer, setAnswer] = useState("");
   // nach einem falschen Versuch: Antwortfeld erst nach „Tipp bitte“ oder „Nochmal versuchen“ wieder zeigen
   const [retryOpen, setRetryOpen] = useState<Set<number>>(new Set());
@@ -283,7 +285,7 @@ export function TaskSteps(props: {
       if (r.flagged) return props.onFlagged();
       if (r.next === "next") {
         setShownIdx(idx);
-        setPraise({ idx, text: praiseFor(praiseCount), comment: r.comment });
+        setPraise({ idx, text: praiseFor(praiseCount), comment: r.comment, note: r.note ?? "" });
         setPraiseCount((n) => n + 1);
       } else if (r.next === "revealed") {
         setShownIdx(idx);
@@ -382,7 +384,9 @@ export function TaskSteps(props: {
             <>
               <div className="task-feedback right" role="status" data-testid="task-feedback" data-correct="true">
                 <strong>{praise?.idx === current.idx ? praise.text : `✓ ${OUTCOME_LABEL[current.outcome]}`}</strong>
-                {praise?.idx === current.idx && praise.comment && <div className="hand">{praise.comment}</div>}
+                {praise?.idx === current.idx && (praise.note
+                  ? <div className="hand task-note" data-testid="task-note">{praise.note}</div>
+                  : praise.comment && <div className="hand">{praise.comment}</div>)}
               </div>
               {nextButton}
             </>

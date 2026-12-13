@@ -158,9 +158,20 @@ export function leaksResult(tip: string, solution: string): boolean {
 }
 
 export const CHECK_RULES = (attempt: number, withScratch: boolean, withPhoto: boolean) => `Prüfe die Antwort des Kindes auf genau diese eine Aufgabe (Versuch ${attempt} von ${MAX_ATTEMPTS}).
-– Bewertet wird das Ergebnis. Gleichwertige Schreibweisen (z. B. 0,5 = 1/2 = ,5; Groß-/Kleinschreibung; Einheit weggelassen, wenn eindeutig) und kleine Tippfehler gelten als richtig.
-${withScratch || withPhoto ? `– ${withScratch ? "Das Bild zeigt den Notizblock des Kindes (Nebenrechnungen)" : "Das Foto zeigt den Rechenweg des Kindes"}. Bewertet wird nur das Ergebnis. Ist auf dem Bild nichts Lesbares, ignoriere es.\n` : ""}– Bei richtig: „kommentar“ höchstens ein kurzer Satz zum Weg${withScratch || withPhoto ? " (beziehe den Weg auf dem Bild ein)" : ""}, sonst leer.
-– Bei falsch: „kommentar“ leer lassen. Keine Erklärung, kein Hinweis, keine Lösung – das Kind holt sich selbst einen Tipp, wenn es einen möchte.
+Grundsatz: korrigieren ja, wegen Kleinigkeiten ablehnen nein.
+– Richtig ist eine Antwort, wenn sie inhaltlich bzw. grammatisch das trifft, was die Aufgabe prüft. Kleinigkeiten, die nicht Kern der Aufgabe sind, machen eine Antwort nie falsch.
+– Gleichwertig und damit richtig: andere Schreibweisen (z. B. 0,5 = 1/2 = ,5), Kurz- und Langform (wasn't = was not, didn't = did not, I'm = I am, can't = cannot), andere korrekte Formulierungen, Groß-/Kleinschreibung, fehlender oder anderer Satzpunkt, Einheit weggelassen, wenn eindeutig.
+– Apostrophe sind schon vereinheitlicht (’ ‘ \` ´ ' gelten alle gleich).
+– Kleine Schreibfehler, bei denen klar ist, dass das Kind es kann (z. B. „was'nt“ statt „wasn't“), gelten als richtig. Nur wenn genau die Schreibweise das Geprüfte ist (z. B. Rechtschreib- oder Vokabelaufgabe), zählt sie.
+– Falsch ist eine Antwort nur, wenn genau das nicht stimmt, was die Aufgabe prüft.
+– Beispiele (Musterlösung „She wasn't in the kitchen.“, geprüft wird die Verneinung von „to be“ in der Vergangenheit):
+  „She was not in the kitchen“ → richtig, hinweis: „Stimmt! Man sagt auch kurz: She wasn't in the kitchen.“
+  „She was'nt in the kitchen“ → richtig, hinweis: „Richtig! Kleiner Tipp: Man schreibt wasn't.“
+  „she wasn't in the kitchen“ → richtig, kein hinweis
+  „She were not in the kitchen“ → falsch, denn genau die Form von „to be“ wird geprüft.
+${withScratch || withPhoto ? `– ${withScratch ? "Das Bild zeigt den Notizblock des Kindes (Nebenrechnungen)" : "Das Foto zeigt den Rechenweg des Kindes"}. Bewertet wird nur das Ergebnis. Ist auf dem Bild nichts Lesbares, ignoriere es.\n` : ""}– Bei richtig, aber nicht ganz perfekt: „hinweis“ = ein kurzer, freundlicher Satz zum Lernen – was nicht ganz stimmte oder wie man es (üblicher) ausdrückt. Das ist eine Korrektur zum Lernen, kein Punktabzug: die Aufgabe zählt trotzdem als richtig gelöst (nicht als „mit Tipp“). Sonst „hinweis“ leer.
+– Bei richtig: „kommentar“ höchstens ein kurzer Satz zum Weg${withScratch || withPhoto ? " (beziehe den Weg auf dem Bild ein)" : ""}, sonst leer.
+– Bei falsch: „kommentar“ und „hinweis“ leer lassen. Keine Erklärung, kein Hinweis, keine Lösung – das Kind holt sich selbst einen Tipp, wenn es einen möchte.
 – „sorge“ = true nur bei Anzeichen von Belastung oder Gefahr.`;
 
 export const TIP_RULES = (n: number) => `Das Kind hat diese Aufgabe falsch gelöst und bittet um einen Tipp (Tipp ${n} von höchstens ${MAX_TIPS}).

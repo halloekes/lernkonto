@@ -1038,6 +1038,36 @@ try {
       await ctx.close();
     }
   }
+
+  // 19) Fairere Bewertung: iPhone-Apostroph und verrutschter Apostroph → richtig, mit freundlichem Lernhinweis
+  {
+    const { ctx, page } = await session(mail.child, phone);
+    current = page;
+    await page.goto(BASE + "#/einheit/neu?fach=Englisch");
+    await page.fill("#struggle", "Verneinung im Past Simple");
+    await page.setInputFiles("#photos", await photo(page));
+    await page.waitForTimeout(500);
+    await page.click("button:has-text('Erklär’s mir')");
+    await page.click("button:has-text('Ich probier die Aufgaben')", { timeout: 30000 });
+    await page.locator("[data-testid=current-task][data-idx='1']").waitFor({ timeout: 30000 });
+    execFileSync("psql", [DB_URL, "-c", `update public.session_tasks set solution = E'1. was + not.\\nErgebnis: She wasn''t in the kitchen.' where session_id in (select s.id from public.sessions s join auth.users u on u.id = s.child_id where u.email = '${mail.child}' and s.subject = 'Englisch' and s.status = 'started')`]);
+    await page.fill("[placeholder='Deine Antwort']", "She was’nt in the kitchen");
+    await page.click("button:has-text('Prüfen')");
+    await page.locator("[data-testid=task-feedback].right").waitFor({ timeout: 30000 });
+    const note = await page.locator("[data-testid=task-note]").innerText();
+    check("Fair: „She was’nt in the kitchen“ → richtig mit Lernhinweis zur üblichen Schreibweise", note.includes("Kleiner Tipp") && note.includes("wasn't"), note);
+    await shot(page, "72-richtig-mit-hinweis");
+    await page.click("button:text-is('Weiter')");
+    await page.locator("[data-testid=current-task][data-idx='2']").waitFor();
+    await page.fill("[placeholder='Deine Antwort']", "she wasn’t in the kitchen");
+    await page.click("button:has-text('Prüfen')");
+    await page.locator("[data-testid=task-feedback].right").waitFor({ timeout: 30000 });
+    check("Fair: nur Kleinschreibung, Punkt fehlt → richtig ohne Hinweis", (await page.locator("[data-testid=task-note]").count()) === 0);
+    const done = await page.locator("[data-testid=done-task] summary").first().innerText();
+    check("Fair: Aufgabe mit Hinweis zählt als richtig gelöst (nicht „mit Tipp“)", !done.includes("Tipp"), done);
+    execFileSync("psql", [DB_URL, "-c", `update public.sessions set status = 'abandoned' where subject = 'Englisch' and status = 'started' and child_id = (select id from auth.users where email = '${mail.child}')`]);
+    await ctx.close();
+  }
 } catch (e) {
   failed++;
   if (current) await shot(current, "99-fehler").catch(() => {});

@@ -10,19 +10,21 @@ import { callJson, checkDailyLimit, kindText, photoBlocks, systemPrompt } from "
 import type { HelpStatus } from "../../_shared/help.ts";
 import {
   allDone, attemptOf, attemptsUsed, canTip, CHECK_RULES, currentIdx, helpOpen, isDone, isStuckAnswer, leaksResult, MAX_ATTEMPTS,
-  nextAfter, publicTask, TIP_RULES, tipsUsed, type StepTask,
+  nextAfter, publicTask, resultOf, TIP_RULES, tipsUsed, type StepTask,
 } from "../../_shared/task_step.ts";
 import { loadState, reveal, updateSession } from "../../_shared/task_store.ts";
-import { HELP_OPEN_HINT, TIP_FALLBACK, TIP_NONE_LEFT } from "../../_shared/wording.ts";
+import { differsInForm, normalizeApostrophes, sameAnswer } from "../../_shared/answer_norm.ts";
+import { ANSWER_FORM_NOTE, HELP_OPEN_HINT, TIP_FALLBACK, TIP_NONE_LEFT } from "../../_shared/wording.ts";
 
 const SCHEMA = {
   type: "object",
   properties: {
     richtig: { type: "boolean" },
     kommentar: { type: "string" },
+    hinweis: { type: "string" },
     sorge: { type: "boolean" },
   },
-  required: ["richtig", "kommentar", "sorge"],
+  required: ["richtig", "kommentar", "hinweis", "sorge"],
   additionalProperties: false,
 };
 
@@ -104,9 +106,11 @@ export default async function handler(req: Request, body: Record<string, unknown
   if (attempt === null) return json({ ...stateJson(tasks, helpOf), idx, next: "next", repeated: true });
   if (helpOpen(help)) throw new HttpError(409, HELP_OPEN_HINT);
 
-  const answer = str(body, "answer", { max: 500, optional: true }).trim();
+  // Apostrophe vereinheitlichen (iPhone-Tastatur: ’), bevor geprüft und gespeichert wird
+  const answer = normalizeApostrophes(str(body, "answer", { max: 500, optional: true }).trim());
   let correct = false;
   let comment = "";
+  let note = "";
   let sorge = false;
 
   // „keine Ahnung“ o. Ä. zählt als falscher Versuch, ohne KI-Aufruf
@@ -126,7 +130,7 @@ export default async function handler(req: Request, body: Record<string, unknown
       ...images,
       { type: "text", text: `Aufgabe ${idx}: ${task.question}\nMusterlösung (nur für dich, NICHT verraten): ${task.solution}${prev}\nAntwort des Kindes: ${kindText(answer)}` },
     ];
-    const r = await callJson<{ richtig: boolean; kommentar: string; sorge: boolean }>({
+    const r = await callJson<{ richtig: boolean; kommentar: string; hinweis: string; sorge: boolean }>({
       caller,
       sessionId: session.id,
       purpose: `check_${attempt}`,
@@ -137,14 +141,25 @@ export default async function handler(req: Request, body: Record<string, unknown
       maxTokens: 1200,
       effort: "low",
       validate: (v) => {
-        const o = v as { richtig?: unknown; kommentar?: unknown; sorge?: unknown };
+        const o = v as { richtig?: unknown; kommentar?: unknown; hinweis?: unknown; sorge?: unknown };
         if (typeof o?.richtig !== "boolean" || typeof o.kommentar !== "string") return null;
-        return { richtig: o.richtig, kommentar: o.kommentar.trim(), sorge: o.sorge === true };
+        const hinweis = typeof o.hinweis === "string" ? o.hinweis.trim() : "";
+        return { richtig: o.richtig, kommentar: o.kommentar.trim(), hinweis, sorge: o.sorge === true };
       },
     });
     correct = r.richtig;
+    // Sicherheitsnetz (DECISIONS 122): gleich dem Ergebnis bis auf Kleinigkeiten → richtig, auch wenn die KI
+    // „falsch“ sagt. Macht nie aus richtig falsch.
+    const result = resultOf(task.solution);
+    const sameAsResult = sameAnswer(answer, result);
+    const rescued = !correct && sameAsResult;
+    if (rescued) correct = true;
+    // richtig, aber nicht ganz perfekt: kurzer Lernhinweis (kein Punktabzug, zählt als „richtig“, nicht „mit Tipp“).
+    // Vom Netz gerettet: Kommentar und Hinweis der KI galten einem „falsch“ und werden nicht gezeigt.
+    note = correct && !rescued ? r.hinweis : "";
+    if (correct && !note && differsInForm(answer, result)) note = ANSWER_FORM_NOTE.replace("{x}", result);
     // bei falsch keine Erklärung: der Kommentar wird gar nicht erst gespeichert
-    comment = correct ? r.kommentar : "";
+    comment = correct ? (note || (rescued ? "" : r.kommentar)) : "";
     sorge = r.sorge;
   }
 
@@ -167,6 +182,7 @@ export default async function handler(req: Request, body: Record<string, unknown
     attempts_left: correct ? 0 : MAX_ATTEMPTS - attempt,
     correct,
     comment,
+    note,
     next,
     flagged: sorge,
   });

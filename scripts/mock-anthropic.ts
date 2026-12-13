@@ -44,8 +44,11 @@ function answerJson(r: Req): unknown {
     const sol = (/Ergebnis: ([^\\]*?)\\n/.exec(msg) ?? /Musterlösung \(nur für dich, NICHT verraten\): ([^\\]*?)\\n/.exec(msg))?.[1]?.trim();
     const ans = /Antwort des Kindes: <kind>([^<]*)<\/kind>/.exec(msg)?.[1]?.trim();
     const img = msg.includes('"type":"image"');
-    const ok = !!sol && ans === sol;
-    return { richtig: ok, kommentar: (img ? "Ich sehe deinen Weg auf dem Notizblock. " : "") + (ok ? "" : "Schau nochmal genau hin."), sorge: /TESTSORGE/.test(ans ?? "") };
+    // Fairere Bewertung: der Mock ist absichtlich streng (nur wörtlich gleich), damit der Test das Sicherheitsnetz
+    // des Servers prüft. Ausnahme: „!“ statt „.“ am Ende → richtig mit Lernhinweis (so kommt der KI-Hinweis an).
+    const bang = !!sol && !!ans && ans !== sol && ans.replace(/!+$/, ".") === sol;
+    const ok = (!!sol && ans === sol) || bang;
+    return { richtig: ok, kommentar: (img ? "Ich sehe deinen Weg auf dem Notizblock. " : "") + (ok ? "" : "Schau nochmal genau hin."), hinweis: bang ? "Kleiner Tipp: Am Satzende reicht hier ein Punkt." : "", sorge: /TESTSORGE/.test(ans ?? "") };
   }
   if ("richtig" in props && !("ergebnisse" in props)) {
     const ans = /Antwort des Kindes: <kind>([^<]*)<\/kind>/.exec(r.messages?.map((m) => String(m.content)).join("\n") ?? "")?.[1]?.trim();

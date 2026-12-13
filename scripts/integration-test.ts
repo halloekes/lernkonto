@@ -718,6 +718,31 @@ try {
         const parentPhotos = await parent.client.from("session_photos").select("kind, task_idx").eq("session_id", sid).eq("kind", "scratch");
         check("Notizblock: im Elternbereich lesbar", (parentPhotos.data ?? []).length === 1 && parentPhotos.data?.[0].task_idx === 4, parentPhotos);
       }
+      // --- Fairere Bewertung (DECISIONS 122): korrigieren ja, wegen Kleinigkeiten ablehnen nein ---
+      {
+        const en = await prep("Englisch");
+        const sol = "1. Verneinung von „to be“ in der Vergangenheit: was + not.\nErgebnis: She wasn't in the kitchen.";
+        await sql`update public.session_tasks set question = 'Verneine: She was in the kitchen.', solution = ${sol} where session_id = ${en.id}`;
+        type FT = { idx: number; outcome: string | null };
+        const chk = (idx: number, answer: string) => call("task", { action: "check", session_id: en.id, idx, answer }, child.token);
+        const outcomeOf = (r: { data: Record<string, unknown> }, idx: number) => (r.data.tasks as FT[]).find((t) => t.idx === idx)?.outcome;
+        // Mock-KI sagt hier „falsch“ (nicht wörtlich gleich) – das Sicherheitsnetz erkennt die Langform
+        const f1 = await chk(1, "She was not in the kitchen");
+        check("Fair: Langform „She was not in the kitchen“ → richtig, mit Hinweis auf die Kurzform, zählt als „richtig“ (nicht „mit Tipp“)",
+          f1.data.correct === true && f1.data.next === "next" && String(f1.data.note).includes("wasn't") && outcomeOf(f1, 1) === "ok", f1.data);
+        const f2 = await chk(2, "She was’nt in the kitchen");
+        const [a2] = await sql`select answer_1, comment_1 from public.session_tasks where session_id = ${en.id} and idx = 2`;
+        check("Fair: „She was’nt in the kitchen“ (iPhone-Apostroph, verrutscht) → richtig mit Hinweis; Apostroph vereinheitlicht gespeichert, Hinweis auch für Eltern",
+          f2.data.correct === true && String(f2.data.note).length > 0 && a2.answer_1 === "She was'nt in the kitchen" && a2.comment_1 === f2.data.note, { f2: f2.data, a2 });
+        const f3 = await chk(3, "she wasn’t in the kitchen");
+        check("Fair: nur Kleinschreibung und Punkt fehlt → richtig, ohne Hinweis", f3.data.correct === true && f3.data.note === "" && outcomeOf(f3, 3) === "ok", f3.data);
+        const f4 = await chk(4, "She were not in the kitchen");
+        check("Fair: „She were not in the kitchen“ → falsch, genau das wird geprüft", f4.data.correct === false && f4.data.next === "retry" && f4.data.note === "", f4.data);
+        const f4b = await chk(4, "She wasn't in the kitchen!");
+        check("Fair: Hinweis der KI bei richtig (nicht ganz perfekt) kommt an, Aufgabe zählt als gelöst",
+          f4b.data.correct === true && String(f4b.data.note).startsWith("Kleiner Tipp") && outcomeOf(f4b, 4) !== null && outcomeOf(f4b, 4) !== "revealed", f4b.data);
+        await call("session", { action: "abandon", session_id: en.id }, child.token);
+      }
       // --- Aufgaben pro Einheit (Familie, Standard 4, 3–10) ---
       {
         const [fs0] = await sql`select tasks_per_unit from public.family_settings where family_id = ${familyId}`;

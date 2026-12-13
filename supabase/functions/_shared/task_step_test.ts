@@ -102,7 +102,7 @@ Deno.test("Prompts: Tipp ohne Ergebnis, Prüfen ohne Erklärung bei falsch", () 
   assert(p1.includes("Genau EIN kurzer Hinweis") && p1.includes("NIE das Ergebnis") && !p1.includes("zweite Tipp"));
   assert(TIP_RULES(2).includes("zweite Tipp") && TIP_RULES(2).includes("trotzdem nicht das Ergebnis"));
   const c = CHECK_RULES(2, false, false);
-  assert(c.includes("Versuch 2 von 3") && c.includes("Bei falsch: „kommentar“ leer lassen"));
+  assert(c.includes("Versuch 2 von 3") && c.includes("Bei falsch: „kommentar“ und „hinweis“ leer lassen"));
 });
 
 Deno.test("Aufgaben pro Einheit einstellbar (3–10, Standard 4, Prüfungsmodus +2 bis höchstens 10)", () => {
