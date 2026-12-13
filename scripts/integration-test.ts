@@ -835,7 +835,7 @@ try {
           method: "POST", headers: { "content-type": "application/json", apikey: ANON, authorization: `Bearer ${child.token}` }, body: "{}",
         });
         const rj = await raw.json();
-        check("Version: alte App (ohne Versions-Header) → 426, neu laden", raw.status === 426 && rj.reload === true && String(rj.error).includes("neue Version"), rj);
+        check("Version: alte App (ohne Versions-Header) → 426, neu laden", raw.status === 426 && rj.reload === true && String(rj.error).includes("wird aktualisiert") && !String(rj.error).includes("schließen"), rj);
         const vst = await call("session", { action: "start", subject: "Geschichte", struggle: "Ich verstehe Plusrechnen nicht ganz" }, child.token);
         const vid = (vst.data.session as { id: string }).id;
         await call("explain", { session_id: vid }, child.token);
